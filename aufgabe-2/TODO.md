@@ -13,7 +13,7 @@ Deliverables from `../aufgabe-2.pdf` (pages 8–9) and the general rules (pages 
 ## Setup
 - [x] Domain chosen (2026-11-29): fault reports for buildings and facilities; the AI suggests a priority (high, medium, low). It offers what Parts C and D and the screenshots expect: an entry form, an AI suggestion with an expected value that a test set can check, and a list in which each person sees only their own entries
 - [x] Prototype decisions (2026-11-29): Laravel; the AI is called from the Laravel server; a separate Claude Code session in a separate project generates it from the student's prompt
-- [ ] Prompt for the prototype written (student)
+- [x] Prompt for the prototype written (drafted with Claude, agreed by the student 2026-11-29): `docs/prototype-prompt.md`; generating session runs Claude Opus 5.5, the app uses `claude-haiku-5-5`
 - [ ] Prototype generated, copied unchanged into `aufgabe-2/prototype/` (without `vendor/`, `node_modules/`, `.env`) and committed as "raw AI output: prototype"
 - [ ] `firebase_example` in the repo (if used)
 - [ ] Prototype running locally
