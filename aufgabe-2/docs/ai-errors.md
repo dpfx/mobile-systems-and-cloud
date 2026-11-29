@@ -24,3 +24,10 @@ Categories: **Build** (build configuration, dependencies), **Code** (app code), 
 - **How it was noticed:** the user re-read the task text, didn't find such a requirement and asked where it was stated. The AI then quoted the two sentences and confirmed that they describe the task authors' prototype, not a requirement.
 - **Impact:** a wrong rule, written on 2026-11-23 and committed on 2026-11-29 (`e69c40e`), corrected the same day; and a planned decision about how to keep a key in the app safe that wasn't needed. The prototype hadn't been built yet, so no code was affected.
 - **Correction:** the rule was replaced by the two quotes and the note that they aren't requirements; the user then decided that the prototype calls the AI from the Laravel server. Passages in the task text are now labelled as quote or interpretation, and only quotes are presented as requirements.
+
+## 4 · 2026-11-29 · Tooling · Copy step lost a file through the repo's ignore rule
+
+- **What the AI did:** it copied the generated prototype into `aufgabe-2/prototype/` and staged it. The repo's root `.gitignore` rule `.env.*` (meant for secret files) also matched the prototype's `.env.example`, a template without secrets, so Git left it out. The AI's checks only looked for files that must not be committed (`.env`, `vendor/`, logs and the like), not for files that were missing. The drafted commit message said "Copied unchanged", so the prototype commit (`fdde36c`) lacked a file without anyone noticing.
+- **How it was noticed:** the A.3 review reported as finding C6 that `.env.example` isn't tracked by Git. The AI checked it (`git check-ignore`, file counts on disk and in Git) and found the cause in the repo, not in the prototype.
+- **Impact:** both reviews cite lines of `.env.example` that didn't exist in the repo; the AI review's finding C6 describes a problem caused by the copy step, not by the prototype.
+- **Correction:** the root `.gitignore` got the exception `!.env.example`, and the unchanged file was committed. After every copy into the repo, the AI now compares the number of files on disk with the number tracked by Git and lists every ignored file.
