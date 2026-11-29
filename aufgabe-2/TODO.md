@@ -14,16 +14,16 @@ Deliverables from `../aufgabe-2.pdf` (pages 8–9) and the general rules (pages 
 - [x] Domain chosen (2026-11-29): fault reports for buildings and facilities; the AI suggests a priority (high, medium, low). It offers what Parts C and D and the screenshots expect: an entry form, an AI suggestion with an expected value that a test set can check, and a list in which each person sees only their own entries
 - [x] Prototype decisions (2026-11-29): Laravel; the AI is called from the Laravel server; a separate Claude Code session in a separate project generates it from the student's prompt
 - [x] Prompt for the prototype written (drafted with Claude, agreed by the student 2026-11-29): `docs/prototype-prompt.md`; generating session runs Claude Opus 5.5, the app uses `claude-haiku-5-5`
-- [ ] Prototype generated, copied unchanged into `aufgabe-2/prototype/` (without `vendor/`, `node_modules/`, `.env`) and committed as "raw AI output: prototype"
+- [x] Prototype generated (Claude Opus 5.5, separate project), copied unchanged into `aufgabe-2/prototype/` (without `vendor/`, `node_modules/`, `.env`) and committed as "raw AI output: prototype" (`fdde36c`; `.env.example` added in `6ccd6c3`)
 - [ ] `firebase_example` in the repo (if used)
 - [ ] Prototype running locally
 - [ ] Claude API: a spend limit or cost alert for the key before the first call (PDF page 4), ideally a separate workspace with its own key (student)
 - [ ] Model chosen (student); prices at the time of writing: Claude Haiku 5.5 $0.10 / $0.50, Claude Opus 5.5 $4 / $20 per million input / output tokens
 
 ## Part A – Review of the prototype (`docs/findings.md`)
-- [ ] A.1 Findings list **without AI** (student): security, architecture and cloud operation, AI-specific risks, privacy and law, quality; per finding: location, problem, impact, severity (high/medium/low), measure. Checklists named in the PDF's "Hilfe" (not AI): OWASP Top 10 for LLM Applications, OWASP Mobile Top 10
+- [x] A.1 Findings list **without AI** (student): `docs/findings.md` (`c746c8f`), 20 findings: security, architecture and cloud operation, AI-specific risks, privacy and law, quality; per finding: location, problem, impact, severity (high/medium/low), measure. Checklists named in the PDF's "Hilfe" (not AI): OWASP Top 10 for LLM Applications, OWASP Mobile Top 10
 - [ ] A.2 Two findings proven on the locally running prototype (e.g. curl, browser dev tools)
-- [ ] A.3 AI review of the same code (raw output saved), compared: what the AI found in addition, what it missed, which of its findings are wrong or exaggerated
+- [x] A.3 AI review of the same code (raw output saved: `docs/ai-review-raw.md`, `d57e625`), compared (`findings.md`, `214a06f`): what the AI found in addition, what it missed, which of its findings are wrong or exaggerated
 
 ## Part B – Architecture decision (`docs/architecture.md`)
 - [ ] At least three variants compared ("mindestens drei"): V1 (app calls the AI directly), V2 (own backend: container on PaaS/CaaS or functions on FaaS), V3 (BaaS with managed AI; Firebase AI Logic is the PDF's example). Possible further variant: a local model (PDF page 8, Ollama). Criteria: API key protection, cost control, privacy (place of processing), vendor lock-in, latency, development effort, scalability. For vendor lock-in, note the PDF's hint on OpenAI-compatible interfaces
