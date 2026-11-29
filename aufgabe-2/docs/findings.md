@@ -160,3 +160,91 @@ Line numbers refer to the prototype as committed in "raw AI output: prototype" (
 - **Problem:** `$colors[$priority]` has no fallback and the database doesn't restrict the values, so an unexpected value causes a 500 error.
 - **Impact:** The whole list goes down and shows the debug page (S3).
 - **Measure:** A backed `Priority` enum, plus a fallback in the template.
+
+## A.3 AI review and comparison
+
+**Setup.** After the student's list was committed (`c746c8f`), Claude Opus 5.5 reviewed the same code in a sub-agent with a fresh context, without access to the student's list. It read only `aufgabe-2/prototype/`, didn't run the app and made no API calls. Its raw output is saved unchanged in [`ai-review-raw.md`](ai-review-raw.md): 38 findings, commit `d57e625`. Claude then checked the AI's findings against the code and drafted this comparison; the student reviewed it. To keep the two lists apart, the AI's IDs carry the prefix "AI-" (its categories: S security, C architecture and cloud, A AI-specific risks, P privacy, Q quality).
+
+Prompt, word for word:
+
+```
+Review the source code of the prototype in aufgabe-2/prototype/: a Laravel
+web app for reporting faults in buildings and facilities, in which a Claude
+model suggests a priority. It is a vibe-coded prototype that will later be
+turned into a production-ready cloud application. This is the AI review for
+part A.3 of a university task.
+
+List your findings in five categories: security; architecture and cloud
+operation; AI-specific risks; privacy and law; quality. For each finding give:
+location (file and line, or component), problem, impact, severity (high,
+medium or low) and measure. Report only what you can point to in the code;
+mark uncertain findings as such.
+
+Rules: read only files under aufgabe-2/prototype/. Don't run the app, install
+anything or call any API. Don't change any file except the output file. Write
+the result as Markdown, one table per category, to
+aufgabe-2/docs/ai-review-raw.md, and reply only with "done".
+```
+
+### Coverage
+
+The AI review covers all 20 of the student's findings, at least in part.
+
+| Student | AI review | Student | AI review |
+|---|---|---|---|
+| S1 | AI-S1, AI-S3, AI-P1 | K1 | AI-A3 |
+| S2 | AI-S2 | K2 | AI-A1 |
+| S3 | AI-S4 | K3 | AI-A4 |
+| S4 | AI-S5 | K4 | AI-A5, AI-A6 |
+| A1 | AI-C1, AI-C2 | D1 | AI-P2 |
+| A2 | AI-C3 | D2 | AI-P3 |
+| A3 | AI-C2, AI-C4, AI-P7 | D3 | AI-P4 |
+| A4 | only as part of AI-S2's measure | D4 | AI-P6 |
+| A5 | AI-C4, AI-C5, AI-Q2 | Q1 | AI-Q1 |
+| | | Q2 | AI-A4 |
+| | | Q3 | AI-A2, AI-Q4 |
+
+### What the AI found in addition
+
+Checked against the code and correct:
+
+- **AI-A2:** the AI's answer is only checked with `isset()` (`PrioritySuggester.php:107`); nothing checks that `priority` is one of the three allowed values or limits the length of `reason`. This is the most relevant addition, because Part C requires "serverseitige Validierung (erlaubte Werte, Längen)".
+- **AI-S6:** error messages meant for the operator reach anonymous users, e.g. "No Claude API key is set. Add ANTHROPIC_API_KEY to the .env file." (`PrioritySuggester.php:49, 85`, shown by `FaultReportController.php:63`).
+- **AI-S7:** `ai_priority` and `ai_reason` are mass-assignable (`FaultReport.php:15-16`); safe today because `store()` passes only validated fields, but a latent risk.
+- **AI-A8:** the prototype's `CLAUDE.md` and `AGENTS.md` (identical) are Laravel Boost's generic agent instructions and tell AI agents to install PHP with `curl … | bash` and to add packages. Confirmed in practice: when Claude Code worked inside `aufgabe-2/prototype/` during this comparison, it loaded the file as instructions (Claude didn't follow them).
+- **AI-A7:** `maxTokens: 1024` also has to cover the model's thinking (`PrioritySuggester.php:60-61`), and a `max_tokens` stop isn't checked, only `refusal` (`:94`).
+- **AI-C4:** permanent API errors (e.g. a retired model) appear as "Claude is not available right now. Please try again in a moment." (`PrioritySuggester.php:89`), and nobody is alerted.
+- **AI-C7:** no trusted-proxy configuration (`bootstrap/app.php:14-16`); whether it matters depends on the hosting platform.
+- **Facets of the student's findings:** repeated "Suggest priority" clicks until the wanted priority appears (AI-A1); access to other people's reports by ID even after a login is added, if `show()` gets no per-report check (AI-S3); `robots.txt` allows all crawlers (`public/robots.txt:1-2`) and the email is a `mailto:` link (`show.blade.php:24`) (AI-P1); token usage is discarded (AI-A6); the `sessions` table also stores IP address and user agent (AI-P6).
+- **Minor:** validation rules duplicated in `suggest()` and `store()` (AI-Q3); times shown in UTC (AI-Q5); unused skeleton code such as the `User` model and mail service configuration (AI-Q6); name and email mandatory, a data-minimisation question (AI-P5).
+
+### What the AI missed or saw less precisely
+
+- **Version disclosure:** the response header `X-Powered-By: PHP/8.3.6` (student S4).
+- **Health check:** `/up` checks neither the database nor the API (student A3).
+- **Measurement:** log growth measured on the running prototype, 40 requests → 375 KB (student A3).
+- **Secret management as a finding of its own** (student A4): the AI lists "the API key comes from the environment … and is not hard-coded" under "checked without finding" and mentions a spend limit only in AI-S2's measure.
+- **SDK defaults:** the AI marked the timeout and retry defaults as uncertain because `vendor/` isn't in the repo (AI-C3); the student checked them in the installed SDK.
+
+### Wrong, unconfirmed or exaggerated AI findings
+
+| AI finding | Verdict | Evidence |
+|---|---|---|
+| AI-C6: `.env.example` not tracked by Git | Wrong as a finding about the prototype | Caused by this repo's `.gitignore` rule `.env.*` when the prototype was copied in (`ai-errors.md`, entry 4); fixed in `6ccd6c3` |
+| AI-P8: web font loaded from `fonts.bunny.net` | Not confirmed for production | The build serves the font itself: `public/build/fonts-manifest.json`, three `.woff2` files, no reference to `bunny` in `public/build` |
+| AI-P7: report content in stack traces in the log | Not confirmed in this environment | `zend.exception_ignore_args` is `1` locally and the log contains no call arguments; depends on the production configuration |
+| AI-P9: accessibility duties for public-sector websites | Not checkable in the code | Depends on who operates the app; outside the prototype's scope |
+| AI-C8: no deployment artifacts; AI-P5: name and email mandatory | Correct, but specified that way | The prompt (`prototype-prompt.md`) said "Local only: no deployment, no Docker" and asked for name and email |
+
+### Different severities
+
+| Topic | Student | AI | Reasoning |
+|---|---|---|---|
+| Prompt injection | high (K1) | low (AI-A3) | AI: the reporter picks the final priority anyway. Student: the "AI suggestion" label lends the reporter's text authority for the facility team |
+| Free text sent to Anthropic | high (D1) | medium (AI-P2) | – |
+| Missing tests | high (Q1) | medium (AI-Q1) | – |
+| Security headers, cookie | low (S4) | medium (AI-S5) | – |
+
+### A blind spot of both reviews
+
+Both reviews assume that the SDK enforces a timeout (600 s plus 2 retries) and propose a short timeout through the SDK's `RequestOptions` (student A2, AI-C3). The SDK's source says otherwise (`vendor/anthropic-ai/sdk/src/RequestOptions.php:53-55`, version 1.14.0): "When unset the intended default is 600s, but that is advisory only: the timeout is enforced by the caller-supplied transport, not by this SDK, so nothing in src reads it." The real timeout depends on the HTTP client underneath, so setting it in the SDK options alone may have no effect. Part C has to check this.
