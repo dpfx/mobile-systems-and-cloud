@@ -3,28 +3,34 @@
 Deliverables from `../aufgabe-2.pdf` (pages 8–9) and the general rules (pages 4–5). Tick a box when the step is done and committed.
 
 ## Open questions (for the lecturer)
-- [ ] Where are the vibe-coded prototype and the `firebase_example`?
-- [ ] Which due date applies: 24.11.2026 (schedule, page 5) or 30.11.2026 (task text, page 9)?
-- [ ] Part A.1: minimum number of findings (missing in the PDF: "mindestens … Befunden aus den (Sicherheit, …)")
+- [x] Where is the vibe-coded prototype? **Not provided**: the student builds a prototype of any software, connects it to an AI service and evaluates it (lecturer, 2026-11-23)
+- [x] Is the domain fixed to fault reports? **No**, "any software" (lecturer, 2026-11-23)
+- [x] Which due date applies? **30.11.2026** (task text, page 9; confirmed 2026-11-23)
+- [ ] Where is the `firebase_example` from the lab ("aus dem Praktikum")?
+- [ ] Part A.1: the two values missing in the PDF ("mindestens … Befunden aus den … (Sicherheit, …)"): the minimum number of findings, and presumably the number of categories; must every category have findings?
 - [ ] Optional: is a backend stack other than the lab's (e.g. Laravel) fine?
 
 ## Setup
-- [ ] Prototype and `firebase_example` in the repo
+- [ ] Domain chosen (free; the PDF's example: fault reports with an AI-suggested priority). It must offer what Parts C and D and the screenshots expect: an entry form, an AI suggestion with an expected value that a test set can check, and a list in which each person sees only their own entries
+- [ ] Decided who vibe-codes the prototype, and how its AI key is handled (the PDF describes the prototype as V1: the app calls the AI directly, with the key in the app, Parts B and E; page 4: still no key in the source code or the repo)
+- [ ] Prototype vibe-coded and committed unchanged
+- [ ] `firebase_example` in the repo (if used)
 - [ ] Prototype running locally
-- [ ] Claude API: separate workspace with its own key and a spend limit on platform.claude.com, if the org allows it (student)
+- [ ] Claude API: a spend limit or cost alert for the key before the first call (PDF page 4), ideally a separate workspace with its own key (student)
 - [ ] Model chosen (student); prices at the time of writing: Claude Haiku 5.5 $0.10 / $0.50, Claude Opus 5.5 $4 / $20 per million input / output tokens
 
 ## Part A – Review of the prototype (`docs/findings.md`)
-- [ ] A.1 Findings list **without AI** (student): security, architecture and cloud operation, AI-specific risks, privacy and law, quality; per finding: location, problem, impact, severity (high/medium/low), measure
+- [ ] A.1 Findings list **without AI** (student): security, architecture and cloud operation, AI-specific risks, privacy and law, quality; per finding: location, problem, impact, severity (high/medium/low), measure. Checklists named in the PDF's "Hilfe" (not AI): OWASP Top 10 for LLM Applications, OWASP Mobile Top 10
 - [ ] A.2 Two findings proven on the locally running prototype (e.g. curl, browser dev tools)
 - [ ] A.3 AI review of the same code (raw output saved), compared: what the AI found in addition, what it missed, which of its findings are wrong or exaggerated
 
 ## Part B – Architecture decision (`docs/architecture.md`)
-- [ ] V1 (app calls the AI directly), V2 (own backend), V3 (BaaS with managed AI) compared on: API key protection, cost control, privacy (place of processing), vendor lock-in, latency, development effort, scalability
+- [ ] At least three variants compared ("mindestens drei"): V1 (app calls the AI directly), V2 (own backend: container on PaaS/CaaS or functions on FaaS), V3 (BaaS with managed AI; Firebase AI Logic is the PDF's example). Possible further variant: a local model (PDF page 8, Ollama). Criteria: API key protection, cost control, privacy (place of processing), vendor lock-in, latency, development effort, scalability. For vendor lock-in, note the PDF's hint on OpenAI-compatible interfaces
 - [ ] Decision with justification
 - [ ] Architecture drawing (draw.io or ArchiMate): components, data flows, trust boundaries, region of data storage
 
 ## Part C – Implementation
+- [ ] Decided: new development or rework of the prototype (the PDF allows both)
 - [ ] Authentication; each person sees only their own reports
 - [ ] No API key of the AI service in the app
 - [ ] Structured AI answer (JSON), validated on the server (allowed values, lengths); defined behaviour on invalid answer, timeout and outage of the AI service
@@ -37,7 +43,7 @@ Deliverables from `../aufgabe-2.pdf` (pages 8–9) and the general rules (pages 
 - [ ] Test set: ≥ 10 fault descriptions with expected priority, including ≥ 3 edge cases (e.g. unintelligible, very long, other language) and 2 prompt-injection attempts
 - [ ] Each case run three times; documented: share of valid JSON answers, agreement with the expected priority, consistency across runs, behaviour on the edge cases
 - [ ] Which weaknesses of the model the validation catches, which not
-- [ ] Evaluation automated with a script (reused in Task 3)
+- [ ] Evaluation automated with a script (a "Tipp" in the PDF, but Task 3 reuses it)
 
 ## Part E – Operation, costs and law (`docs/operations.md`)
 - [ ] Token usage of one request (`usage` field) and monthly cost estimate (e.g. 50 users × 20 requests per day) from the provider's current price list
@@ -49,7 +55,7 @@ Deliverables from `../aufgabe-2.pdf` (pages 8–9) and the general rules (pages 
 - [ ] Template table (page 4 of the PDF) and answers: where the AI saved time; where it made errors and how they were noticed (source: `docs/ai-errors.md`)
 
 ## Submission
-- [ ] Source code (client and backend, without keys) as ZIP or link to the Git repo
+- [ ] Source code (client and backend, without keys) as a link to the Git repo (public, so the lecturer can read it) or as a ZIP without build folders, `node_modules` or virtual environments
 - [ ] PDF: findings list, evidence and comparison with the AI review, architecture comparison and drawing, screenshots (app: entry form, AI suggestion, list; cloud console: database, authentication), evaluation, Part E, AI log
 - [ ] Environment info (platform, cloud services, model)
 - [ ] Title page with name and matriculation number; file name `aufgabe_2_<surname>.pdf`
