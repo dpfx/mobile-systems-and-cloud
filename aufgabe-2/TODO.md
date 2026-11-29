@@ -8,12 +8,13 @@ Deliverables from `../aufgabe-2.pdf` (pages 8–9) and the general rules (pages 
 - [x] Which due date applies? **30.11.2026** (task text, page 9; confirmed 2026-11-23)
 - [ ] Where is the `firebase_example` from the lab ("aus dem Praktikum")?
 - [ ] Part A.1: the two values missing in the PDF ("mindestens … Befunden aus den … (Sicherheit, …)"): the minimum number of findings, and presumably the number of categories; must every category have findings?
-- [ ] Optional: is a backend stack other than the lab's (e.g. Laravel) fine?
+- [ ] Optional: is a backend stack other than the lab's (Laravel) fine? The lecturer's "any software" suggests yes
 
 ## Setup
-- [ ] Domain chosen (free; the PDF's example: fault reports with an AI-suggested priority). It must offer what Parts C and D and the screenshots expect: an entry form, an AI suggestion with an expected value that a test set can check, and a list in which each person sees only their own entries
-- [ ] Decided who vibe-codes the prototype, and how its AI key is handled (the PDF describes the prototype as V1: the app calls the AI directly, with the key in the app, Parts B and E; page 4: still no key in the source code or the repo)
-- [ ] Prototype vibe-coded and committed unchanged
+- [x] Domain chosen (2026-11-29): fault reports for buildings and facilities; the AI suggests a priority (high, medium, low). It offers what Parts C and D and the screenshots expect: an entry form, an AI suggestion with an expected value that a test set can check, and a list in which each person sees only their own entries
+- [x] Prototype decisions (2026-11-29): Laravel; the AI is called from the Laravel server; a separate Claude Code session in a separate project generates it from the student's prompt
+- [ ] Prompt for the prototype written (student)
+- [ ] Prototype generated, copied unchanged into `aufgabe-2/prototype/` (without `vendor/`, `node_modules/`, `.env`) and committed as "raw AI output: prototype"
 - [ ] `firebase_example` in the repo (if used)
 - [ ] Prototype running locally
 - [ ] Claude API: a spend limit or cost alert for the key before the first call (PDF page 4), ideally a separate workspace with its own key (student)
