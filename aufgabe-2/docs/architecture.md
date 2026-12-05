@@ -91,8 +91,28 @@ Three of Part C's minimum requirements decide whether a variant can be implement
 
 - **Knock-out check:** V2 is the only variant that meets all three Part C requirements without extra components. V1 fails all three; V3 meets two only partly.
 - **Criteria:** V2 is rated + five times, o once and − once; V3 + three times, o twice and − twice. V2 is ahead of V3 on cost control (limits per person on the server; Anthropic has none per end user, D7), vendor lock-in (the provider sits in one backend class) and development effort (rework instead of rebuild). V3 is ahead only on privacy.
-- **Accepted weakness:** Claude processes the text in the US or "global" (D1). Measures, detailed in Part E: the AI receives only the fault's title, location and description, no name or email (already so in the prototype, `PrioritySuggester.php:55-56`); the free text can still contain personal data (finding D1). The processing is covered by the data processing addendum with Standard Contractual Clauses (D4, D5), and the app gets a privacy notice (finding D2). Because the provider sits in one backend class, a later switch to a provider with EU processing doesn't change the app.
+- **Accepted weakness:** Claude processes the text in the US or "global" (D1). Measures, detailed in Part E: the AI receives only the fault's title, location and description, no name or email (already so in the prototype, `PrioritySuggester.php:55-56`); the free text can still contain personal data (finding D1). The processing is covered by the data processing addendum with Standard Contractual Clauses (D4, D5), and the app gets a privacy notice (finding D2). Because the provider sits in one backend class, a later switch to a provider with EU processing doesn't change the app. The chosen login service, Firebase Authentication, also processes data only in the US (F9): the reporters' email addresses go there too (see the stack below and Part E).
+
+## Stack for V2
+
+Facts in `research.md` topics 7 and 8.
+
+| Component | Choice | Region | Reason |
+|---|---|---|---|
+| Backend | Google Cloud Run: the Laravel app as a container | An EU region near Frankfurt, fixed when deploying (G6) | Container platform as in the PDF's V2 example; free tier (G1); a spend cap pauses the service (G3); scales to zero (G4, G5) |
+| Database | Neon Postgres, free plan | AWS Frankfurt, `aws-eu-central-1` (N4) | Official Laravel guide (N4); permanent free plan without a card, no pausing (N1); keeps Laravel's Eloquent, migrations, sessions and the database cache that the rate limiter per person needs |
+| Authentication | Firebase Authentication, free Spark plan, in its own Firebase project | US only (F9) | The PDF's example ("z. B. Firebase Authentication"), with a console listing the users. Login runs in the browser with Firebase's SDK; Laravel verifies the ID token with a JWT library (F8), because there is no PHP Admin SDK (K1). Roles (reporter, facility team) are kept in Neon, keyed by the Firebase user ID |
+| AI service | Claude API, `claude-haiku-5-5` | Inference "global" or "us", storage US (D1) | Decision above |
+| Secrets | Claude API key, Neon connection string, as environment variables from the platform's secret store | – | Never in the repo or the image (finding A4) |
+
+Before the first deployment: a Google Cloud billing account with a budget alert and the spend cap for Cloud Run (course rule; G2, G3). Firebase stays in a separate project, because a billing account would move it to the Blaze plan (F2).
+
+Alternatives not chosen:
+
+- **Hosting:** Render (free, but "Do not use them for production applications", sleeps after 15 minutes and takes about a minute to wake, R1); stays the fallback if Cloud Run fails. Azure App Service F1 (not for production, 60 CPU minutes per day, A4). Laravel Cloud ($5 per month after the first month, LV1).
+- **Database:** Supabase ("Free projects are paused after 1 week of inactivity", S1). Cloud Firestore (NoSQL: no Eloquent, migrations or cache store for Laravel, so the data layer and the rate limiter would have to be rewritten; interpretation).
+- **Authentication:** Laravel's built-in login (data in the EU, but no auth console of its own). WorkOS AuthKit (data location not stated, WO1). Neon Auth (PHP support not stated, N5).
 
 ## Architecture drawing
 
-*Open: follows the choice of hosting, database, authentication and region.*
+*Open: tool and drawing follow.*
