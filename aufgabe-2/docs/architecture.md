@@ -115,4 +115,13 @@ Alternatives not chosen:
 
 ## Architecture drawing
 
-*Open: tool and drawing follow.*
+![Architecture of V2: components, data flows, trust boundaries and regions](architecture.png)
+
+Source: [`architecture.drawio`](architecture.drawio), drawn with draw.io (desktop 32.8.0); the PNG is exported with `drawio --export --format png --scale 2 --border 10`.
+
+Region of data storage:
+
+- **Neon, AWS Frankfurt (EU):** reports, users and roles, sessions, rate-limit counters (N4).
+- **Firebase Authentication, US:** user accounts with email addresses (F9).
+- **Anthropic, US:** title, location and description of a fault, kept up to 30 days, up to 2 years if flagged (D1, D2, D3).
+- **Cloud Run:** processes requests in an EU region and stores nothing itself; the secrets come from the service's environment.
