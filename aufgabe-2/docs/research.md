@@ -774,3 +774,181 @@ All pages in this section were read on **2026-12-05**.
 ### Note
 
 Page F6 contains a block "AI prompt for AI assistance" addressed to AI coding agents; the fetching agent didn't act on it.
+
+## 7 · Hosting a Laravel backend (V2)
+
+**Question.** Part B chose V2, the reworked Laravel backend. Which of the hosting candidates from topic 1 run a Laravel (PHP) app, for free or with a spend limit, in an EU region? Topic 1 looked at Python; this topic adds what is specific to PHP, plus Laravel Cloud, Laravel's own hosting.
+
+All pages in this section were read on **2026-12-05**; pages already cited in topic 1 keep their ID.
+
+### Summary
+
+| Service | PHP / Laravel | Free amount or price | EU region | Catch | Src |
+|---|---|---|---|---|---|
+| Google Cloud Run | Source deploy builds a Dockerfile; the PHP quickstart uses `php:8.4-apache` | Free tier: see topic 1 (G1); its regions still not readable | Frankfurt `europe-west3` is a Tier 2 region; Belgium, Netherlands, Finland, Stockholm, Madrid, Milan, Paris are Tier 1 | Billing account; spend cap available (G3) | G5, G6 |
+| Render | No native PHP; Docker. Official Laravel guide with Docker and Render Postgres | Free web service: 0.1 CPU, 512 MB, 750 h per month | Frankfurt exists (R2); free there not stated | Spins down after 15 min, about 1 min to start; filesystem lost on restart; not for production | R3, R4, R1 |
+| Azure App Service (Linux) | Native PHP runtime (8.2 in the quickstart); Laravel not mentioned | Free F1: 60 CPU minutes per day, 1 GB RAM, 1 GB storage | West Europe in the quickstart; Free tier per region via CLI | "Use of free plan for production workloads is not supported"; no scale-out; needs an Azure subscription | A4, A7, A8 |
+| Laravel Cloud | Laravel's own platform | Starter: first month free, then $5 per month plus usage, $5 usage credit included | EU Central (Frankfurt), EU West (Ireland), EU West (London) | Not free; spending limit with automatic pause of compute | LV1 |
+
+### Details
+
+#### Google Cloud Run
+
+| Fact | Quote | Src |
+|---|---|---|
+| PHP from source | "Cloud Run automatically builds a Dockerfile for you when you deploy from source code"; command `gcloud run deploy --source .` | G5 |
+| Container | The quickstart's Dockerfile starts with "FROM php:8.4-apache"; "HTTP handling is done by an Apache web server in the container." | G5 |
+| Cost when idle | "Cloud Run services don't incur costs until they receive requests." | G5 |
+| EU regions, Tier 1 | europe-north1 (Finland), europe-north2 (Stockholm), europe-southwest1 (Madrid), europe-west1 (Belgium), europe-west4 (Netherlands), europe-west8 (Milan), europe-west9 (Paris): "Subject to Tier 1 pricing" | G6 |
+| EU regions, Tier 2 | "`europe-west3` (Frankfurt, Germany)", among others: "Subject to Tier 2 pricing" | G6 |
+| Pricing page | https://cloud.google.com/run/pricing again returned only its title; free tier regions and amounts per tier: not readable | – |
+
+#### Render
+
+| Fact | Quote | Src |
+|---|---|---|
+| Runtimes | "Render natively supports Node.js / Bun, Python, Ruby, Go, Rust, and Elixir." "To run virtually any language (PHP, .NET, Java/Kotlin/Scala, etc.), you can deploy a Docker image." | R3 |
+| Laravel guide | "we're going to deploy a simple Laravel 11 web app using Render's native PostgreSQL and Docker support." "We're building on the nginx-php-fpm Docker image" | R4 |
+| Free service types | "Select *Static Site*, *Web Service*, *Postgres*, or *Key Value*." "Other service types don't support Free instances." Docker on Free: not stated explicitly | R1 |
+| Free compute | "*`free`*: 0.1 CPU / 512 MB RAM" | R1 |
+| Filesystem | Changes to the filesystem "are _lost_ every time the service redeploys, restarts, or spins down" | R1 |
+| Outbound mail | "Free web services can't send outbound network traffic on ports `25`, `465`, or `587`, commonly used for SMTP." | R1 |
+
+#### Azure App Service
+
+| Fact | Quote | Src |
+|---|---|---|
+| Free F1 | "(60 CPU minutes / day)", RAM "1 GB", storage "1.00 GB" | A4 |
+| Production | "There is no SLA for free plan" / "Use of free plan for production workloads is not supported." | A4 |
+| TLS | "Free and shared service plans do not support SSL." | A4 |
+| Scale-out | "In the Free and Shared tiers, an app receives CPU minutes on a shared VM instance and can't scale out." | A8 |
+| PHP | The quickstart uses `--runtime "PHP:8.2"` and "select **PHP 8.2**"; the portal path: "Under **Pricing plan**, select **Free F1**." Laravel: not stated | A7 |
+| Prerequisite | "An Azure account with an active subscription." Credit card, Azure for Students: not stated on these pages (see topic 1, A1) | A7 |
+| Cost | "you can start testing your web app in a Free-tier App Service plan and pay nothing." | A8 |
+
+#### Laravel Cloud
+
+| Fact | Quote | Src |
+|---|---|---|
+| Price | "Starter … First month free … $ 5 per month plus usage"; "Includes $5 in monthly usage credits" | LV1 |
+| Credits | "The credits apply to all usage, such as compute, databases, caches, and bandwidth" | LV1 |
+| Scale to zero | "Scale to zero when traffic stops and wake back up in a median of 500 ms." "Scale to zero is on by default, so apps that sit idle don't run up compute charges." | LV1 |
+| Idle cost | "Storage always billed; compute sleeps the rest." | LV1 |
+| EU regions | "EU Central (Frankfurt) EU West (Ireland) EU West (London)" | LV1 |
+| Databases | "Laravel MySQL" and "Neon Serverless Postgres" listed for Starter | LV1 |
+| Spend control | "Spending limits and alerts"; "get alerts as you approach it, and choose to pause compute automatically when you reach it"; "You get alerts at 50%, 80%, and 90% of your monthly limit" | LV1 |
+| Payment method | Not stated | LV1 |
+
+- G5 https://docs.cloud.google.com/run/docs/quickstarts/build-and-deploy/deploy-php-service
+- G6 https://docs.cloud.google.com/run/docs/locations
+- R1 https://render.com/docs/free (read again)
+- R3 https://render.com/docs/language-support
+- R4 https://render.com/docs/deploy-php-laravel-docker
+- A4 https://azure.microsoft.com/en-us/pricing/details/app-service/linux/ (read again)
+- A7 https://learn.microsoft.com/en-us/azure/app-service/quickstart-php
+- A8 https://learn.microsoft.com/en-us/azure/app-service/overview-hosting-plans
+- LV1 https://laravel.com/cloud/pricing (https://cloud.laravel.com/pricing redirects there; the regions docs page https://laravel.com/cloud/docs/regions returned 404)
+
+### Contradictions in the official pages
+
+1. **Cloud Run, europe-west1:** the PHP quickstart suggests "for example `europe-west1`" (G5); the locations page says "Cloud Run instances can be created in any of the supported regions, except for the following regions:" and lists `europe-west1`, `us-central1`, `us-east1` (G6). Whether this applies to ordinary Cloud Run services is not clear.
+
+### Gaps
+
+- Cloud Run: free tier amounts per pricing tier and whether Tier 2 (Frankfurt) is included; the pricing page can't be read automatically.
+- Render: whether a Docker web service can use the Free instance type, and whether free instances run in Frankfurt.
+- Azure: Free F1 availability in Germany West Central; the full list of supported PHP versions.
+- Laravel Cloud: whether a payment method is needed to start.
+
+### Observations for decision 5 (not a decision)
+
+- Only Render and Azure App Service F1 are free without a time limit, and both say they are not for production. Render loses its filesystem and sleeps after 15 minutes (about a minute to wake); Azure F1 allows 60 CPU minutes a day.
+- Cloud Run and Laravel Cloud fit a production-like setup and both have a spend limit that pauses the service: Cloud Run's spend cap (G3), Laravel Cloud's spending limit (LV1). Cloud Run's Frankfurt region is Tier 2, with free tier coverage not readable; Laravel Cloud costs $5 per month after the first month.
+- On every platform the app must not keep data on the container's disk (finding A1): the database goes to a managed service (topic 8).
+
+## 8 · Database and authentication for a Laravel backend
+
+**Question.** Part C requires authentication ("jede Person sieht nur ihre eigenen Meldungen") and a cloud database, and the hand-in asks for screenshots of the database and of authentication in a cloud console. Which options fit a Laravel backend in the EU, for free?
+
+All pages in this section were read on **2026-12-05**; pages already cited keep their ID.
+
+### Summary
+
+| Option | Works with Laravel | Free amount | EU region | Catch | Src |
+|---|---|---|---|---|---|
+| Laravel's built-in authentication | Default in all starter kits; users in the app's own database | – | Where the database is | No separate auth console; users are rows in the database | LV2, LV3 |
+| WorkOS AuthKit | Official starter kit variant; needs a WorkOS account and three environment variables | "First 1 million monthly active users free." | Not stated | Data location not stated | LV2, WO1 |
+| Firebase Authentication | No PHP Admin SDK; ID tokens can be checked with a third-party JWT library | Spark (topic 1) | **No**: "processes data exclusively in the United States" | US only | K1, F8, F9 |
+| Supabase (Postgres and Auth) | Postgres via connection string; Auth tokens via JWKS and a JWT library | 500 MB database, 50,000 MAU, 2 projects | Frankfurt `eu-central-1` (choice on the free plan not stated) | Paused after 1 week of inactivity | S1, S3, S6 |
+| Neon (Postgres, Neon Auth) | Official Laravel guide (`pgsql`, `DB_URL`, `sslmode=require`); Neon Auth quick starts only for JavaScript frameworks | 1 GB per project, 100 CU-hours per month, Auth up to 60,000 MAU; permanent, no card | AWS Frankfurt `aws-eu-central-1` | Scales to zero after 5 min | N1, N4, N5 |
+
+### Details
+
+#### Laravel and WorkOS
+
+| Fact | Quote | Src |
+|---|---|---|
+| Starter kits | "By default, the React, Svelte, Vue, and Livewire starter kits all utilize Laravel's built-in authentication system…" "…we also offer a WorkOS AuthKit powered variant of each starter kit" | LV2 |
+| AuthKit features | "Social authentication (Google, Microsoft, GitHub, and Apple)"; "Passkey authentication"; "Email based "Magic Auth""; "SSO" | LV2 |
+| AuthKit requirements | "Using WorkOS as your authentication provider requires a WorkOS account." Environment variables `WORKOS_CLIENT_ID`, `WORKOS_API_KEY`, `WORKOS_REDIRECT_URL` | LV2 |
+| Built-in: user storage | "Laravel's authentication services will retrieve users from your database based on your authentication guard's "provider" configuration." | LV3 |
+| WorkOS price | "First 1 million monthly active users free." "Staging environments: Free for testing. Only production environments are billed." | WO1 |
+| WorkOS data location | Not stated | WO1 |
+
+#### Firebase Authentication from PHP
+
+| Fact | Quote | Src |
+|---|---|---|
+| Admin SDK languages | Feature matrix columns "Node.js \| Java \| Python \| Go \| C# \| Dart"; Dart "experimental"; PHP not listed | K1 |
+| Without the Admin SDK | "using a third-party JWT library if your server is written in a language which Firebase does not natively support." Checks include `alg` "RS256", `kid`, `exp`, `iat`, `aud` (project ID), `iss`, `sub` | F8 |
+| Location | "The Firebase Authentication service is run only from US data centers." "As a result, Firebase Authentication processes data exclusively in the United States." | F9 |
+
+#### Supabase
+
+| Fact | Quote | Src |
+|---|---|---|
+| Token check | "Supabase Auth exposes a JSON Web Key Set URL for each Supabase project"; rely on "high-quality JWT verification libraries for your language." PHP example: not stated | S6 |
+| EU regions | "Central EU (Frankfurt), `eu-central-1`", also Ireland, Paris, Zurich, Stockholm, London; "Once you select a region for your project, you cannot change it." | S3 |
+| Free plan | "500 MB database size"; "50,000 monthly active users"; "Limit of 2 active projects." | S1 |
+| Pausing | "Free projects are paused after 1 week of inactivity." | S1 |
+| Direct Postgres | "A Supabase project can be used as a standalone Postgres database. Connect with psql, Prisma, Drizzle, or any Postgres client or ORM using the project's connection string." | S1 |
+
+#### Neon
+
+| Fact | Quote | Src |
+|---|---|---|
+| Laravel connection | "Laravel's `pgsql` connection reads `DB_URL`, so the app needs that variable." `DB_URL="postgresql://[user]:[password]@[neon_hostname]/[dbname]?sslmode=require"` | N4 |
+| TLS | "Keep `sslmode=require` in the URL. Laravel's default is `prefer`, and the URL's value replaces it." | N4 |
+| PHP | "…8.3 or later with the `pdo_pgsql` extension" | N4 |
+| EU region | "`aws-eu-central-1` (Frankfurt)"; "Postgres and Managed Better Auth run in every region" | N4 |
+| Neon Auth | "Managed Better Auth is a managed authentication service built on Better Auth." It "stores users, sessions, and OAuth configuration in your database under the neon_auth schema". Quick starts: Next.js, React, TanStack Router; PHP or Laravel: not stated | N5 |
+| Free plan | "Free is capped at 1 GB of Postgres storage per project and 20 GB total across all projects." Compute suspended only after "its monthly 100 CU-hours or 5 GB of network transfer". Scale to zero "Always enabled on Free (suspends after 5 min, cannot be turned off)". "The Free plan is permanent (not a trial); no credit card required." "Auth is included up to 60,000 MAU per project on Free" | N1 |
+
+- LV2 https://laravel.com/docs/13.x/starter-kits
+- LV3 https://laravel.com/docs/13.x/authentication (the fetched text was cut off after about 40,000 of 71,000 characters; quotes are from the part read)
+- WO1 https://workos.com/pricing
+- K1 https://firebase.google.com/docs/admin/setup (read again)
+- F8 https://firebase.google.com/docs/auth/admin/verify-id-tokens
+- F9 https://firebase.google.com/support/privacy (page shows "Last modified: November 16, 2026")
+- S1 https://supabase.com/pricing (read again)
+- S3 https://supabase.com/docs/guides/platform/regions (read again)
+- S6 https://supabase.com/docs/guides/auth/jwts
+- N1 https://neon.com/pricing (read again)
+- N4 https://neon.com/docs/guides/laravel
+- N5 https://neon.com/docs/neon-auth/overview
+
+### Gaps
+
+- WorkOS: where user data is stored; whether its dashboard lists users (only configuration values are mentioned, LV2).
+- Supabase: whether the free plan can choose Frankfurt; what happens to a paused project's data.
+- Neon Auth: whether it can be used from a PHP backend.
+- Which console view of "authentication" the lecturer expects for a backend with its own login (interpretation needed; the PDF names Firebase Authentication as an example).
+
+### Observations for decision 5 (not a decision)
+
+- **Database:** Neon fits best on the facts: an official Laravel guide, Frankfurt, permanent free plan without a card, no pausing (only scale to zero after 5 minutes). Supabase is similar but pauses free projects after a week without activity, a risk when the lecturer opens the app later and for Task 3. Laravel Cloud lists Neon Postgres as its database (LV1).
+- **Authentication:** Firebase Authentication drops out on privacy (US only, F9). Laravel's built-in login keeps users in the EU database, but has no auth console of its own; WorkOS AuthKit is an official Laravel option with a console and a large free tier, but its data location is not stated. Neon Auth would put users into the same database, but PHP support is not stated.
+
+### Note
+
+Pages S3, S6, N4 and N5 contain text addressed to AI agents (Supabase: "Note for AI agents"; Neon: "Note for AI assistants" asking for a feedback request, and an agent-skills install prompt on N4). The fetching agents didn't follow them.
