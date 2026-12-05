@@ -636,3 +636,82 @@ All pages in this section were read on **2026-11-22**. EUR-Lex returned empty re
 - For general fault reports (building, IT, facilities) the app is not a safety component of critical infrastructure, so not high-risk under Annex III point 2. Borderline case to discuss in Part E: a utility prioritising faults in its electricity, gas or water supply; then Art. 6(3)(d) (preparatory task, a human decides) would have to be examined, and high-risk rules would apply from 2 December 2027 at the earliest.
 - Obligations that apply anyway: AI literacy (Art. 4) and, very likely, transparency: label the priority as an AI suggestion in the app (Art. 50(1)). Whether a priority label counts as "synthetic text" under Art. 50(2) is unclear; labelling covers both readings.
 - The obligations for the language model itself lie with its provider (Anthropic or Google), not with us.
+
+## 5 · OpenAI-compatible interfaces (vendor lock-in)
+
+**Question.** The PDF's hint for Part B: "Viele Anbieter bieten eine OpenAI-kompatible Schnittstelle, z. B. die Gemini API oder lokal Ollama. Der Anbieter lässt sich dann per Konfiguration wechseln." What do Anthropic, Google and Ollama offer, how mature is it, and does structured output (needed for Part C) work through it? Needed for the criterion vendor lock-in.
+
+All pages in this section were read on **2026-12-05**.
+
+### Summary
+
+| Provider | OpenAI-compatible endpoint | Release stage / intended use | Structured output through it | Src |
+|---|---|---|---|---|
+| Anthropic (Claude API) | `https://api.anthropic.com/v1/` | "primarily intended to test and compare model capabilities", "not … production-ready … for most use cases" | `response_format` only as `json_schema` with `strict: true`; for guaranteed conformance the native API is recommended | C1 |
+| Google, Gemini Developer API | `https://generativelanguage.googleapis.com/v1beta/openai/` | "still in beta" | Yes ("Structured output" section); the words "JSON schema" not stated | C2 |
+| Google, Agent Platform (Vertex AI) | `https://aiplatform.googleapis.com/v1/projects/{project_id}/locations/{location}/endpoints/openapi` | Not stated | Not stated | C3 |
+| Ollama (local or ollama.com) | `http://localhost:11434/v1/` or `https://ollama.com/v1` | Not stated; "a subset of the OpenAI API" | "JSON mode" and `response_format` ticked; `json_schema` not stated | C4 |
+
+### Details
+
+#### Anthropic
+
+| Fact | Quote | Src |
+|---|---|---|
+| What it is | "Anthropic provides a compatibility layer that lets you use the OpenAI SDK to test the Claude API." | C1 |
+| Intended use | "This compatibility layer is primarily intended to test and compare model capabilities" … "is not considered a long-term or production-ready solution for most use cases." | C1 |
+| Native API recommended | "For the best experience and access to the full Claude API feature set" … "use the native Claude API." | C1 |
+| Structured output | "`response_format` accepts only `json_schema` with `strict: true`." "A request that sets `json_object` or `text` returns a 400 error." | C1 |
+| Schema conformance | "For guaranteed schema conformance, use the native Claude API with structured outputs." | C1 |
+| Tool schemas | "The `strict` parameter for function calling is ignored, which means the tool use JSON is not guaranteed to follow the supplied schema." | C1 |
+| Parameters | `temperature`: "On Claude 4.7 and later models and Claude Mythos Preview, any value below 1 returns a 400 error, so omit it." `n`: "Must be exactly 1." | C1 |
+| Unsupported | "Prompt caching is not supported, but it is supported in the Anthropic SDKs." "Most unsupported fields are silently ignored rather than producing errors." | C1 |
+| Rate limits | "Rate limits follow Anthropic’s standard limits for the `/v1/messages` endpoint." Pricing: not stated | C1 |
+
+#### Google
+
+| Fact | Quote | Src |
+|---|---|---|
+| Gemini API: what it is | "Gemini models are accessible using the OpenAI libraries (Python and TypeScript / Javascript) along with the REST API…" | C2 |
+| Gemini API: release stage | "Support for the OpenAI libraries is still in beta while we extend feature support." | C2 |
+| Gemini API: structured output | Section "Structured output": "Gemini models can output JSON objects in any…"; the example passes a Pydantic model as `response_format` | C2 |
+| Gemini API: ignored parameters | "Any other parameters not listed here or in the `extra_body` section will be silently ignored by the compatibility layer." (image section) | C2 |
+| Agent Platform: authentication | "Only Google Cloud Auth is supported using the OpenAI library in Gemini Enterprise Agent Platform." | C3 |
+| Agent Platform: location | The example sets `location = "global"`; whether `eu` or a European region works with this endpoint: not stated | C3 |
+| Agent Platform: models | "Selects a compatible Gemini model hosted on the Gemini Enterprise Agent Platform." Non-Gemini models: not stated | C3 |
+
+#### Ollama
+
+| Fact | Quote | Src |
+|---|---|---|
+| What it is | "Connect OpenAI clients to Ollama. Ollama supports a subset of the OpenAI API" | C4 |
+| API key | Local: "The client requires an API key value, but Ollama ignores it." Cloud: "Set your API key in `OLLAMA_API_KEY`." | C4 |
+| Endpoints | Among others `/v1/chat/completions`, `/v1/completions`, `/v1/models`, `/v1/embeddings`, `POST /v1/responses` | C4 |
+| Structured output | "JSON mode" and "`response_format`" ticked as supported; `json_schema` not stated | C4 |
+| Unsupported (chat) | Not ticked: "Logprobs", "Image URL", "`tool_choice`", "`logit_bias`", "`user`", "`n`" | C4 |
+| Context size | "The OpenAI API does not have a way of setting the context size for a model." | C4 |
+
+- C1 https://platform.claude.com/docs/en/api/openai-sdk (the page names https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk as canonical)
+- C2 https://aistudio.google.com/docs/openai (https://ai.google.dev/gemini-api/docs/openai redirects there)
+- C3 https://docs.cloud.google.com/vertex-ai/generative-ai/docs/start/openai
+- C4 https://docs.ollama.com/api/openai-compatibility
+
+### Contradictions in the official pages
+
+None found.
+
+### Gaps
+
+- Anthropic: whether requests through the compatibility layer cost the same as native requests (C1 doesn't say).
+- Google: whether the Agent Platform's OpenAI-compatible endpoint accepts the `eu` multi-region; the release stage of C3.
+- Ollama: release stage; whether `response_format` accepts a JSON schema or only JSON mode.
+
+### Observations for Part B (not a decision)
+
+- "Switch the provider by configuration" works only partly. Google calls its layer beta, Ollama a subset, and Anthropic advises against its own layer for production and for guaranteed JSON schemas (C1). Part C needs a structured, validated answer, so a backend using Claude should use the native API.
+- The switch is therefore cheapest where the code that talks to the AI service is in one place we control: in an own backend (V2), a provider change touches one class and the configuration, and the app stays unchanged. In V1 that code ships inside every installed app, so a provider change needs a new app version for every user. In V3 the app uses Firebase's SDK, which offers only Gemini (topic 3), so leaving Gemini means leaving Firebase AI Logic and moving the logic out of the app.
+- Whatever the interface, the server-side validation of the answer (Part C) has to be written by us, and it also guards against differences between providers.
+
+### Note
+
+Page C2 contains a block "AI Agent Context" addressed to AI agents, with further links. The fetching agent didn't follow it. Like the Supabase note in topic 1, it is an example of content addressed to an AI reader, relevant for Part D.
