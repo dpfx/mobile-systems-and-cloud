@@ -161,6 +161,58 @@ Line numbers refer to the prototype as committed in "raw AI output: prototype" (
 - **Impact:** The whole list goes down and shows the debug page (S3).
 - **Measure:** A backed `Priority` enum, plus a fallback in the template.
 
+## A.2 Two findings proven on the running prototype
+
+**Setup.** The prototype as committed (`fdde36c`, plus `.env.example` from `6ccd6c3`) ran locally with its own defaults: `.env` copied unchanged from `.env.example`, the database seeded with the invented sample data from `FaultReportSeeder.php`, served by `php artisan serve` on `127.0.0.1:8000`. `ANTHROPIC_API_KEY` stayed empty and only GET requests were sent, so no request reached Claude. Claude Code (Claude Opus 5.5) ran the commands and took the screenshots: curl 8.5.0, and headless Google Chrome 158 driven through the Playwright MCP server. Full commands and outputs, recorded on 2026-11-29: [`evidence/a2-s1.txt`](evidence/a2-s1.txt), [`evidence/a2-s3.txt`](evidence/a2-s3.txt).
+
+### S1 · Reporters' names and emails readable without login
+
+Without a login or session, the list (`GET /`) returns 200 and links every report by its sequential ID. Each detail page returns 200 and shows the reporter's name and email. One loop over the IDs collects all of them:
+
+```
+$ for id in 1 2 3 4 5 6 7; do … done    # full command in evidence/a2-s1.txt
+1  200  Jonas Weber jonas.weber@example.org
+2  200  Paul Richter paul.richter@example.org
+3  200  Aylin Demir aylin.demir@example.org
+4  200  Mia Schulz mia.schulz@example.org
+5  200  Tom Becker tom.becker@example.org
+6  200  Lena Hoffmann lena.hoffmann@example.org
+7  404
+```
+
+The list page itself contains no name or email (0 matches for `reporter|@example`); it provides the IDs.
+
+![S1: the list at http://127.0.0.1:8000/, opened without login, links every report](screenshots/a2-s1-list.png)
+
+![S1: the detail page http://127.0.0.1:8000/reports/1 shows the reporter's name and email](screenshots/a2-s1-detail.png)
+
+**Result:** confirmed. Anyone who can reach the app collects every reporter's contact details with n + 1 requests.
+
+### S3 · Debug mode on by default
+
+`.env.example` sets `APP_ENV=local` (line 2) and `APP_DEBUG=true` (line 4), and the prototype ran with these defaults. `GET /reports` (the route only accepts POST) returns Laravel's debug page:
+
+```
+HTTP/1.1 405 Method Not Allowed
+X-Powered-By: PHP/8.3.6
+allow: POST
+Content-Type: text/html; charset=utf-8
+```
+
+The page (848 KB) shows the exception with the file and line where it was thrown, the exact versions (Laravel 13.44.1, PHP 8.3.6), the full stack trace and every request header. In the browser the headers include the session cookie `fault-reports-session` and the `XSRF-TOKEN` cookie (values shortened here):
+
+```
+cookie: XSRF-TOKEN=eyJpdiI6IlFjcDk…; fault-reports-session=eyJpdiI6InlFUEF…
+```
+
+The page's "Copy as Markdown" button copies the same data, cookies included, as text ready to paste into a bug report. With `Accept: application/json` the same request returns the message, the exception, the absolute server path of the file, the line and the full stack trace as JSON.
+
+![S3: top of the debug page for GET /reports: exception, file and line, Laravel and PHP versions, stack trace](screenshots/a2-s3-debug-top.png)
+
+![S3: the debug page's "Headers" section, including the cookie header](screenshots/a2-s3-debug-headers.png)
+
+**Result:** confirmed, with every detail S3 names: stack trace, file paths, versions, and request headers including cookies.
+
 ## A.3 AI review and comparison
 
 **Setup.** After the student's list was committed (`c746c8f`), Claude Opus 5.5 reviewed the same code in a sub-agent with a fresh context, without access to the student's list. It read only `aufgabe-2/prototype/`, didn't run the app and made no API calls. Its raw output is saved unchanged in [`ai-review-raw.md`](ai-review-raw.md): 38 findings, commit `d57e625`. Claude then checked the AI's findings against the code and drafted this comparison; the student reviewed it. To keep the two lists apart, the AI's IDs carry the prefix "AI-" (its categories: S security, C architecture and cloud, A AI-specific risks, P privacy, Q quality).

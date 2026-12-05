@@ -16,13 +16,13 @@ Deliverables from `../aufgabe-2.pdf` (pages 8–9) and the general rules (pages 
 - [x] Prompt for the prototype written (drafted with Claude, agreed by the student 2026-11-29): `docs/prototype-prompt.md`; generating session runs Claude Opus 5.5, the app uses `claude-haiku-5-5`
 - [x] Prototype generated (Claude Opus 5.5, separate project), copied unchanged into `aufgabe-2/prototype/` (without `vendor/`, `node_modules/`, `.env`) and committed as "raw AI output: prototype" (`fdde36c`; `.env.example` added in `6ccd6c3`)
 - [ ] `firebase_example` in the repo (if used)
-- [ ] Prototype running locally
+- [x] Prototype running locally (2026-11-29, for A.2): with its own defaults from `.env.example`, invented seed data, `php artisan serve` on 127.0.0.1:8000, no API key
 - [ ] Claude API: a spend limit or cost alert for the key before the first call (PDF page 4), ideally a separate workspace with its own key (student)
 - [ ] Model chosen (student); prices at the time of writing: Claude Haiku 5.5 $0.10 / $0.50, Claude Opus 5.5 $4 / $20 per million input / output tokens
 
 ## Part A – Review of the prototype (`docs/findings.md`)
 - [x] A.1 Findings list **without AI** (student): `docs/findings.md` (`c746c8f`), 20 findings: security, architecture and cloud operation, AI-specific risks, privacy and law, quality; per finding: location, problem, impact, severity (high/medium/low), measure. Checklists named in the PDF's "Hilfe" (not AI): OWASP Top 10 for LLM Applications, OWASP Mobile Top 10
-- [ ] A.2 Two findings proven on the locally running prototype (e.g. curl, browser dev tools)
+- [x] A.2 Two findings proven on the locally running prototype (e.g. curl, browser dev tools): S1 and S3, `docs/findings.md` section A.2; full outputs in `docs/evidence/`, screenshots in `docs/screenshots/` (curl and headless Chrome via the Playwright MCP server)
 - [x] A.3 AI review of the same code (raw output saved: `docs/ai-review-raw.md`, `d57e625`), compared (`findings.md`, `214a06f`): what the AI found in addition, what it missed, which of its findings are wrong or exaggerated
 
 ## Part B – Architecture decision (`docs/architecture.md`)

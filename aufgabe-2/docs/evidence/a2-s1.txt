@@ -1,0 +1,41 @@
+# A.2 · S1 evidence: reporters' names and emails readable without login
+# Prototype: aufgabe-2/prototype (raw AI output, commit fdde36c), run locally with
+# 'php artisan serve' on 127.0.0.1:8000. Data: invented seed data from
+# database/seeders/FaultReportSeeder.php. No cookies, no login.
+# Recorded: 2026-11-29 14:16 CET
+
+## 1. The list needs no login and links every report by its sequential ID
+$ curl -s -i http://127.0.0.1:8000/ | head -n 1
+HTTP/1.1 200 OK
+
+$ curl -s http://127.0.0.1:8000/ | grep -o 'href="http://127.0.0.1:8000/reports/[0-9]*"'
+href="http://127.0.0.1:8000/reports/6"
+href="http://127.0.0.1:8000/reports/5"
+href="http://127.0.0.1:8000/reports/4"
+href="http://127.0.0.1:8000/reports/3"
+href="http://127.0.0.1:8000/reports/2"
+href="http://127.0.0.1:8000/reports/1"
+
+## 2. The list page itself contains no name or email
+$ curl -s http://127.0.0.1:8000/ | grep -c -i -E 'reporter|@example' || true
+0
+
+## 3. A detail page needs no login either
+$ curl -s -i http://127.0.0.1:8000/reports/1 | head -n 1
+HTTP/1.1 200 OK
+
+## 4. A loop over the IDs collects every reporter's name and email
+$ for id in 1 2 3 4 5 6 7; do
+  html=$(curl -s -w '\n%{http_code}' http://127.0.0.1:8000/reports/$id)
+  status=$(echo "$html" | tail -n 1)
+  contact=$(echo "$html" | sed 's/<[^>]*>//g; s/^[[:space:]]*//' | grep -v '^$' | grep -A2 '^Reported by$' | tail -n 2 | paste -sd ' ')
+  echo "$id  $status  $contact"
+done
+1  200  Jonas Weber jonas.weber@example.org
+2  200  Paul Richter paul.richter@example.org
+3  200  Aylin Demir aylin.demir@example.org
+4  200  Mia Schulz mia.schulz@example.org
+5  200  Tom Becker tom.becker@example.org
+6  200  Lena Hoffmann lena.hoffmann@example.org
+7  404  
+

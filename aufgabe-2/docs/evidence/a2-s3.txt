@@ -1,0 +1,321 @@
+# A.2 · S3 evidence: debug mode on by default
+# Prototype: aufgabe-2/prototype (raw AI output, commit fdde36c), run locally with
+# 'php artisan serve' on 127.0.0.1:8000; .env copied unchanged from .env.example.
+# Commands run from the repo root; s3.html, s3.txt and strip.py are temporary files.
+# Recorded: 2026-11-29 14:20 CET
+
+## 1. The prototype's default configuration
+$ grep -n -E '^APP_(ENV|DEBUG)=' aufgabe-2/prototype/.env.example
+2:APP_ENV=local
+4:APP_DEBUG=true
+
+## 2. GET /reports (the route only accepts POST) returns Laravel's debug page
+$ curl -s -i http://127.0.0.1:8000/reports -o s3.html; sed -n '1,/^\r$/p' s3.html | tr -d '\r'
+HTTP/1.1 405 Method Not Allowed
+Host: 127.0.0.1:8000
+Connection: close
+X-Powered-By: PHP/8.3.6
+allow: POST
+Cache-Control: no-cache, private
+date: Sun, 29 Nov 2026 13:20:55 GMT
+Content-Type: text/html; charset=utf-8
+
+
+$ wc -c < s3.html
+847505
+
+Visible text of the page: strip.py (7 lines of Python) removes <script>, <style>,
+<svg> and all other tags, unescapes HTML entities and drops empty lines.
+
+$ python3 strip.py s3.html > s3.txt; sed -n '/^Method Not Allowed$/,/^8\.3\.6$/p' s3.txt
+Method Not Allowed
+Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException
+vendor/laravel/framework/src/Illuminate/Routing/AbstractRouteCollection.php
+:130
+The GET method is not supported for route reports. Supported methods: POST.
+LARAVEL
+13.44.1
+PHP
+8.3.6
+
+$ sed -n '/^Exception trace$/,+9p' s3.txt
+Exception trace
+31 vendor frames
+Illuminate\Routing\AbstractRouteCollection->requestMethodNotAllowed()
+vendor/laravel/framework/src/Illuminate/Routing/AbstractRouteCollection.php
+:130
+Illuminate\Routing\AbstractRouteCollection->requestMethodNotAllowed()
+vendor/laravel/framework/src/Illuminate/Routing/AbstractRouteCollection.php
+:115
+Illuminate\Routing\AbstractRouteCollection->getRouteForMethods()
+vendor/laravel/framework/src/Illuminate/Routing/AbstractRouteCollection.php
+
+$ sed -n '/^Headers$/,+6p' s3.txt
+Headers
+host
+127.0.0.1:8000
+user-agent
+curl/8.5.0
+accept
+*/*
+
+## 3. The same request as JSON: message, exception, file, line and the full stack trace
+$ curl -s -H 'Accept: application/json' http://127.0.0.1:8000/reports | jq .
+{
+  "message": "The GET method is not supported for route reports. Supported methods: POST.",
+  "exception": "Symfony\\Component\\HttpKernel\\Exception\\MethodNotAllowedHttpException",
+  "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Routing/AbstractRouteCollection.php",
+  "line": 130,
+  "trace": [
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Routing/AbstractRouteCollection.php",
+      "line": 115,
+      "function": "requestMethodNotAllowed",
+      "class": "Illuminate\\Routing\\AbstractRouteCollection",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Routing/AbstractRouteCollection.php",
+      "line": 41,
+      "function": "getRouteForMethods",
+      "class": "Illuminate\\Routing\\AbstractRouteCollection",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Routing/RouteCollection.php",
+      "line": 207,
+      "function": "handleMatchedRoute",
+      "class": "Illuminate\\Routing\\AbstractRouteCollection",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Routing/Router.php",
+      "line": 790,
+      "function": "match",
+      "class": "Illuminate\\Routing\\RouteCollection",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Routing/Router.php",
+      "line": 777,
+      "function": "findRoute",
+      "class": "Illuminate\\Routing\\Router",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Routing/Router.php",
+      "line": 766,
+      "function": "dispatchToRoute",
+      "class": "Illuminate\\Routing\\Router",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php",
+      "line": 200,
+      "function": "dispatch",
+      "class": "Illuminate\\Routing\\Router",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php",
+      "line": 180,
+      "function": "Illuminate\\Foundation\\Http\\{closure}",
+      "class": "Illuminate\\Foundation\\Http\\Kernel",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php",
+      "line": 38,
+      "function": "Illuminate\\Pipeline\\{closure}",
+      "class": "Illuminate\\Pipeline\\Pipeline",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/ConvertEmptyStringsToNull.php",
+      "line": 31,
+      "function": "handle",
+      "class": "Illuminate\\Foundation\\Http\\Middleware\\TransformsRequest",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php",
+      "line": 219,
+      "function": "handle",
+      "class": "Illuminate\\Foundation\\Http\\Middleware\\ConvertEmptyStringsToNull",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TransformsRequest.php",
+      "line": 38,
+      "function": "Illuminate\\Pipeline\\{closure}",
+      "class": "Illuminate\\Pipeline\\Pipeline",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/TrimStrings.php",
+      "line": 51,
+      "function": "handle",
+      "class": "Illuminate\\Foundation\\Http\\Middleware\\TransformsRequest",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php",
+      "line": 219,
+      "function": "handle",
+      "class": "Illuminate\\Foundation\\Http\\Middleware\\TrimStrings",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePostSize.php",
+      "line": 27,
+      "function": "Illuminate\\Pipeline\\{closure}",
+      "class": "Illuminate\\Pipeline\\Pipeline",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php",
+      "line": 219,
+      "function": "handle",
+      "class": "Illuminate\\Http\\Middleware\\ValidatePostSize",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/PreventRequestsDuringMaintenance.php",
+      "line": 110,
+      "function": "Illuminate\\Pipeline\\{closure}",
+      "class": "Illuminate\\Pipeline\\Pipeline",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php",
+      "line": 219,
+      "function": "handle",
+      "class": "Illuminate\\Foundation\\Http\\Middleware\\PreventRequestsDuringMaintenance",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Http/Middleware/HandleCors.php",
+      "line": 61,
+      "function": "Illuminate\\Pipeline\\{closure}",
+      "class": "Illuminate\\Pipeline\\Pipeline",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php",
+      "line": 219,
+      "function": "handle",
+      "class": "Illuminate\\Http\\Middleware\\HandleCors",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Http/Middleware/TrustProxies.php",
+      "line": 58,
+      "function": "Illuminate\\Pipeline\\{closure}",
+      "class": "Illuminate\\Pipeline\\Pipeline",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php",
+      "line": 219,
+      "function": "handle",
+      "class": "Illuminate\\Http\\Middleware\\TrustProxies",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Foundation/Http/Middleware/InvokeDeferredCallbacks.php",
+      "line": 22,
+      "function": "Illuminate\\Pipeline\\{closure}",
+      "class": "Illuminate\\Pipeline\\Pipeline",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php",
+      "line": 219,
+      "function": "handle",
+      "class": "Illuminate\\Foundation\\Http\\Middleware\\InvokeDeferredCallbacks",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Http/Middleware/ValidatePathEncoding.php",
+      "line": 28,
+      "function": "Illuminate\\Pipeline\\{closure}",
+      "class": "Illuminate\\Pipeline\\Pipeline",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php",
+      "line": 219,
+      "function": "handle",
+      "class": "Illuminate\\Http\\Middleware\\ValidatePathEncoding",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Pipeline/Pipeline.php",
+      "line": 137,
+      "function": "Illuminate\\Pipeline\\{closure}",
+      "class": "Illuminate\\Pipeline\\Pipeline",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php",
+      "line": 175,
+      "function": "then",
+      "class": "Illuminate\\Pipeline\\Pipeline",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Foundation/Http/Kernel.php",
+      "line": 144,
+      "function": "sendRequestThroughRouter",
+      "class": "Illuminate\\Foundation\\Http\\Kernel",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Foundation/Application.php",
+      "line": 1228,
+      "function": "handle",
+      "class": "Illuminate\\Foundation\\Http\\Kernel",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/public/index.php",
+      "line": 20,
+      "function": "handleRequest",
+      "class": "Illuminate\\Foundation\\Application",
+      "type": "->"
+    },
+    {
+      "file": "/home/dpfx/projects/mobile-systeme-und-cloud/aufgabe-2/prototype/vendor/laravel/framework/src/Illuminate/Foundation/resources/server.php",
+      "line": 23,
+      "function": "require_once"
+    }
+  ]
+}
+
+
+## 4. In the browser the debug page also shows the session cookies
+Headless Google Chrome 158 via the Playwright MCP server. The browser had opened / and
+/reports/1 before, so it holds the app's cookies. Cookie values are shortened here (…);
+they come from this throwaway local install.
+
+GET /reports → 405 Method Not Allowed. Request headers (browser_network_request):
+accept: text/html,application/xhtml+xml,application/xml;q=0.9,image/jxl,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7
+cookie: XSRF-TOKEN=eyJpdiI6IlFjcDk…; fault-reports-session=eyJpdiI6InlFUEF…
+upgrade-insecure-requests: 1
+user-agent: Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36
+sec-ch-ua: "Chromium";v="158", "Not.A/Brand";v="24", "Google Chrome";v="158"
+sec-ch-ua-mobile: ?0
+sec-ch-ua-platform: "Linux"
+
+Text of the COOKIE row in the page's "Headers" section (browser_evaluate; the page
+cuts the value off with "…" on screen, see a2-s3-debug-headers.png):
+XSRF-TOKEN=eyJpdiI6IlFjcDk…; fault-reports-session=eyJpdiI6InlFUEF…
+
+The page's "Copy as Markdown" button copies a report prepared in an inline script
+(const markdown = '…'). It contains the versions, the stack trace and the same cookies:
+# Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException - Method Not Allowed
+The GET method is not supported for route reports. Supported methods: POST.
+PHP 8.3.6
+Laravel 13.44.1
+[...]
+* **cookie**: XSRF-TOKEN=eyJpdiI6IlFjcDk…; fault-reports-session=eyJpdiI6InlFUEF…
