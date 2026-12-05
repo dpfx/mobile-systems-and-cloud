@@ -709,9 +709,68 @@ None found.
 ### Observations for Part B (not a decision)
 
 - "Switch the provider by configuration" works only partly. Google calls its layer beta, Ollama a subset, and Anthropic advises against its own layer for production and for guaranteed JSON schemas (C1). Part C needs a structured, validated answer, so a backend using Claude should use the native API.
-- The switch is therefore cheapest where the code that talks to the AI service is in one place we control: in an own backend (V2), a provider change touches one class and the configuration, and the app stays unchanged. In V1 that code ships inside every installed app, so a provider change needs a new app version for every user. In V3 the app uses Firebase's SDK, which offers only Gemini (topic 3), so leaving Gemini means leaving Firebase AI Logic and moving the logic out of the app.
+- The switch is therefore cheapest where the code that talks to the AI service is in one place we control: in an own backend (V2), a provider change touches one class and the configuration, and the app stays unchanged. In V1 that code runs in the client: in a native app every installed version keeps the old provider until it is updated; in a browser-based app a redeploy reaches users on their next page load, but every provider must then accept calls straight from the browser (Anthropic only with the "dangerous" header, topic 2, D6). In V3 the app uses Firebase's SDK, which offers only Gemini (topic 3), so leaving Gemini means leaving Firebase AI Logic and moving the logic out of the app.
 - Whatever the interface, the server-side validation of the answer (Part C) has to be written by us, and it also guards against differences between providers.
 
 ### Note
 
 Page C2 contains a block "AI Agent Context" addressed to AI agents, with further links. The fetching agent didn't follow it. Like the Supabase note in topic 1, it is an example of content addressed to an AI reader, relevant for Part D.
+
+## 6 · Supplementary facts for the comparison (Part B)
+
+**Question.** Two cells of the comparison would otherwise rest on assumptions: (a) can a Firebase-only variant (V3) check data on the server, and restrict each person to their own reports? (b) which spend and rate limits does Anthropic offer, and at which level (relevant for cost control and scalability in V1 and V2)?
+
+All pages in this section were read on **2026-12-05**.
+
+### Summary
+
+| Question | Answer | Src |
+|---|---|---|
+| Firestore rules check written values | Yes, via `request.resource`; the page shows one numeric example; allowed-value sets and maximum string length not stated there | F6 |
+| String length in rules | `size()` "Returns the number of characters in the string." | F7 |
+| Only own documents | Yes, via `request.auth.uid` | F6 |
+| Rules bypassed | By the server client libraries; an explicit statement that clients can't bypass them: not stated | F6 |
+| Anthropic spend limits | Monthly cap per organisation (tier cap); a lower own limit; custom limits per workspace | D7 |
+| Anthropic rate limits | "set at the organization level", per model class; custom limits per workspace; per end user of the customer's app: not stated | D7 |
+
+### Details
+
+#### Cloud Firestore Security Rules
+
+| Fact | Quote | Src |
+|---|---|---|
+| Data validation | "You can check the field values in `request.resource` to prevent unwanted or inconsistent data updates:" Example: "allow update: if request.resource.data.population > 0" | F6 |
+| Own data only | "Another common pattern is to make sure users can only read and write their own data:" Example: "allow read, update, delete: if request.auth != null && request.auth.uid == userId;" | F6 |
+| Server libraries | "The server client libraries bypass all Cloud Firestore Security Rules" | F6 |
+| String length | `size()`: "Returns the number of characters in the string." Example: "'abc'.size() == 3" | F7 |
+
+#### Anthropic spend and rate limits
+
+| Fact | Quote | Src |
+|---|---|---|
+| Spend limit | "Spend limits set a maximum monthly cost an organization can incur for API usage." | D7 |
+| Own lower limit | "You can also set your own spend limit below your tier's cap to control costs" | D7 |
+| Per workspace | "To protect workspaces in your organization from potential overuse, you can set custom spend and rate limits for each workspace." | D7 |
+| Own limit reached | "requests return HTTP 400 with error type `invalid_request_error`" | D7 |
+| Tier cap reached | "Once you reach your tier's spend cap, API usage pauses until 00:00 UTC on the first day of the next month…" | D7 |
+| Rate limit level | "Limits are set at the organization level." Measured "in requests per minute (RPM), input tokens per minute (ITPM), and output tokens per minute (OTPM) for each model class." | D7 |
+| Organisation limits apply | "Organization-wide limits always apply, even if workspace limits add up to more." | D7 |
+| Exceeded | "If you exceed any of the rate limits, you get a 429 error describing which rate limit was exceeded." | D7 |
+| Per end user | Not stated | D7 |
+
+- F6 https://firebase.google.com/docs/firestore/security/rules-conditions
+- F7 https://firebase.google.com/docs/reference/rules/rules.String
+- D7 https://platform.claude.com/docs/en/api/rate-limits
+
+### Gaps
+
+- Firestore: allowed-value sets (`in`) and a maximum length are not shown on F6; that rules apply to every client request is implied by "The server client libraries bypass all …", not stated directly.
+
+### Observations for Part B (not a decision)
+
+- A Firebase-only variant can check what a client stores (values, lengths) and keep each person to their own reports with rules. It can't check the AI's answer before the app receives it, and it can't tell whether a stored suggestion really came from the model, because the app writes it.
+- Anthropic's limits work for the whole organisation or a workspace. A limit per person of the app exists only if the app's own backend enforces it. When a spend limit is reached, the requests of all users fail.
+
+### Note
+
+Page F6 contains a block "AI prompt for AI assistance" addressed to AI coding agents; the fetching agent didn't act on it.
