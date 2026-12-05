@@ -35,7 +35,7 @@ Line numbers refer to the prototype as committed in "raw AI output: prototype" (
 
 #### S1 · No login; all reports including name and email are public · high
 - **Location:** `routes/web.php:6-10`, `FaultReportController.php:16-21, 105-108`, `show.blade.php:20-28`
-- **Problem:** No route requires a login. List and detail pages show every reporter's name and email, and the IDs are sequential.
+- **Problem:** No route requires a login. Each detail page shows the reporter's name and email; the list links every report, and the IDs are sequential.
 - **Impact:** Anyone can harvest all contact details with a loop (spam, phishing). Breach of Art. 5(1)(f) and Art. 32 GDPR.
 - **Measure:** Login (ideally the university's SSO) with roles, so only the facility team sees all reports and contact details.
 
@@ -180,7 +180,7 @@ $ for id in 1 2 3 4 5 6 7; do … done    # full command in evidence/a2-s1.txt
 7  404
 ```
 
-The list page itself contains no name or email (0 matches for `reporter|@example`); it provides the IDs.
+The list page itself contains no name or email (0 matches for `reporter|@example`); it provides the IDs. S1 in A.1 first said "List and detail pages show every reporter's name and email"; that sentence was corrected after this measurement (AI error 5 in [`ai-errors.md`](ai-errors.md)).
 
 ![S1: the list at http://127.0.0.1:8000/, opened without login, links every report](screenshots/a2-s1-list.png)
 

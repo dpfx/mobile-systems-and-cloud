@@ -31,3 +31,10 @@ Categories: **Build** (build configuration, dependencies), **Code** (app code), 
 - **How it was noticed:** the A.3 review reported as finding C6 that `.env.example` isn't tracked by Git. The AI checked it (`git check-ignore`, file counts on disk and in Git) and found the cause in the repo, not in the prototype.
 - **Impact:** both reviews cite lines of `.env.example` that didn't exist in the repo; the AI review's finding C6 describes a problem caused by the copy step, not by the prototype.
 - **Correction:** the root `.gitignore` got the exception `!.env.example`, and the unchanged file was committed. After every copy into the repo, the AI now compares the number of files on disk with the number tracked by Git and lists every ignored file.
+
+## 5 · 2026-11-29 · Reasoning · Rewrite of the student's findings changed a fact in S1
+
+- **What the AI did:** when it translated and rewrote the student's A.1 notes for readability, it wrote in finding S1: "List and detail pages show every reporter's name and email" (`findings.md`, commit `c746c8f`). The student's notes didn't say that the list shows them. The AI didn't check the sentence against the code, although S1's own location line names only `show.blade.php` as the view that displays the contact data.
+- **How it was noticed:** in A.2 the claim was measured on the running prototype: the list page contains no name or email (0 matches for `reporter|@example`, `evidence/a2-s1.txt`); only the detail pages show them. The student then confirmed that the wording came from the rewrite, not from the notes.
+- **Impact:** one wrong sentence in the committed findings list, from `c746c8f` until this correction. The finding itself, its severity and its measure are unaffected, because the detail pages alone expose every reporter's contact details, and the list provides the IDs.
+- **Correction:** the sentence now reads "Each detail page shows the reporter's name and email; the list links every report, and the IDs are sequential", and A.2 notes the correction. When the AI rewrites the student's text, it now lists every sentence whose content (not only wording) it changed, so the student can check them.
