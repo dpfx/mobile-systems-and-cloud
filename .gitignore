@@ -34,3 +34,6 @@ local.properties
 
 # Claude Code: personal settings (shared settings in .claude/settings.json are committed)
 .claude/settings.local.json
+
+# Playwright MCP server: page snapshots and console logs from browser sessions
+/.playwright-mcp/
