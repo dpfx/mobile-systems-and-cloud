@@ -35,6 +35,19 @@ class ReportTriageTest extends TestCase
         $this->assertSame(ReportStatus::Open, $report->status);
     }
 
+    public function test_a_reporter_cannot_set_the_final_priority_or_the_status_when_saving(): void
+    {
+        // Review R6: extra form fields are ignored; they are neither validated
+        // nor fillable (finding Q2).
+        $this->actingAs(User::factory()->create())
+            ->post('/reports', [...self::REPORT, 'reported_priority' => 'low', 'priority' => 'high', 'status' => 'resolved'])
+            ->assertRedirect();
+
+        $report = FaultReport::firstOrFail();
+        $this->assertNull($report->priority);
+        $this->assertSame(ReportStatus::Open, $report->status);
+    }
+
     public function test_a_valid_ai_suggestion_is_saved_with_the_report(): void
     {
         $this->actingAs(User::factory()->create())
@@ -66,11 +79,10 @@ class ReportTriageTest extends TestCase
         $reporter = User::factory()->create();
         $report = FaultReport::factory()->for($reporter)->create(['reported_priority' => Priority::Low]);
 
+        // Labels and values in page order (review R5).
         $this->actingAs($reporter)->get(route('reports.show', $report))
             ->assertOk()
-            ->assertSee('Open')
-            ->assertSee('Not set yet')
-            ->assertSee('Reported priority')
+            ->assertSeeInOrder(['Open', 'Priority (facility team)', 'Not set yet', 'Reported priority', 'Low'])
             ->assertDontSee('Save priority and status');
     }
 
@@ -163,7 +175,10 @@ class ReportTriageTest extends TestCase
         // unknown value, so reading reports never fails on one.
         $report = FaultReport::factory()->create();
 
+        // The message names the column's own constraint, so a misspelled
+        // column (also a QueryException) doesn't pass (review R5).
         $this->expectException(QueryException::class);
+        $this->expectExceptionMessage("violates check constraint \"fault_reports_{$column}_check\"");
         DB::table('fault_reports')->where('id', $report->id)->update([$column => 'urgent']);
     }
 
@@ -184,11 +199,26 @@ class ReportTriageTest extends TestCase
             ->assertSeeInOrder(['Fire door', 'High', 'Resolved', 'Leaking tap', 'Reported', 'Low', 'Open']);
     }
 
+    public function test_a_triaged_report_shows_only_the_final_priority_in_the_list(): void
+    {
+        // Review R5: the reported priority appears only while none is set.
+        $reporter = User::factory()->create();
+        FaultReport::factory()->for($reporter)->create([
+            'title' => 'Fire door', 'reported_priority' => Priority::Low,
+            'priority' => Priority::High, 'status' => ReportStatus::InProgress,
+        ]);
+
+        $this->actingAs($reporter)->get('/')
+            ->assertSeeInOrder(['Fire door', 'High', 'In progress'])
+            ->assertDontSee('Reported')
+            ->assertDontSee('Low');
+    }
+
     public function test_the_priority_badge_copes_with_a_missing_or_unknown_value(): void
     {
-        // Finding Q3: a badge no longer turns a page into an error page.
+        // A set but unknown value is "Unknown", not "Not set yet" (review R4).
         $this->blade('<x-priority-badge :priority="$value" />', ['value' => Priority::High])->assertSee('High');
         $this->blade('<x-priority-badge :priority="$value" />', ['value' => null])->assertSee('Not set yet');
-        $this->blade('<x-priority-badge :priority="$value" />', ['value' => 'urgent'])->assertSee('Not set yet');
+        $this->blade('<x-priority-badge :priority="$value" />', ['value' => 'urgent'])->assertSee('Unknown');
     }
 }

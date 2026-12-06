@@ -101,6 +101,8 @@ class FaultReportController extends Controller
         // too, but only with a known priority: the database refuses others
         // (finding Q3). The full check of the AI's answer comes in step 3.
         $suggestion = $request->session()->pull('suggestion');
+        // tryFrom() needs a string (null is deprecated in PHP 8.3); without a
+        // suggestion, '' matches no priority and gives null (review R9).
         $aiPriority = Priority::tryFrom($suggestion['priority'] ?? '');
 
         // Created through the signed-in account, which sets user_id. Name and
