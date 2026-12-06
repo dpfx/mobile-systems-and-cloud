@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\FirebaseIdentity;
 use App\Services\FirebaseTokenVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Tests\TestCase;
@@ -103,6 +104,19 @@ class LoginTest extends TestCase
     {
         $this->mock(FirebaseTokenVerifier::class)
             ->shouldReceive('verify')->andThrow(new RuntimeException('Could not load Firebase certificates'));
+
+        $this->from('/login')->post('/login', ['id_token' => 'any-token'])
+            ->assertRedirect('/login')
+            ->assertSessionHasErrors('login');
+
+        $this->assertGuest();
+    }
+
+    public function test_sign_in_shows_a_message_instead_of_an_error_page_when_google_is_unreachable(): void
+    {
+        // The real verifier this time, with Google unreachable (review finding R2).
+        config(['services.firebase.project_id' => 'demo-project']);
+        Http::fake([FirebaseTokenVerifier::CERTIFICATES_URL => Http::failedConnection()]);
 
         $this->from('/login')->post('/login', ['id_token' => 'any-token'])
             ->assertRedirect('/login')

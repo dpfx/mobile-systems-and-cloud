@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Exceptions\InvalidFirebaseToken;
 use App\Services\FirebaseTokenVerifier;
+use Closure;
 use Firebase\JWT\JWT;
 use Illuminate\Support\Facades\Http;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -29,10 +30,11 @@ class FirebaseTokenVerifierTest extends TestCase
     private static ?array $keyPair = null;
 
     /**
-     * The HTTP status the faked certificate URL answers with. A test sets it
-     * before verifying (a second Http::fake() would not replace the first).
+     * What the faked certificate URL answers. Null means the test certificate;
+     * a test can set another answer before verifying (a second Http::fake()
+     * would not replace the first).
      */
-    private int $googleStatus = 200;
+    private ?Closure $googleAnswer = null;
 
     protected function setUp(): void
     {
@@ -41,13 +43,13 @@ class FirebaseTokenVerifierTest extends TestCase
         config(['services.firebase.project_id' => self::PROJECT_ID]);
 
         Http::fake([
-            FirebaseTokenVerifier::CERTIFICATES_URL => fn () => $this->googleStatus === 200
-                ? Http::response(
+            FirebaseTokenVerifier::CERTIFICATES_URL => fn ($request) => $this->googleAnswer
+                ? ($this->googleAnswer)($request)
+                : Http::response(
                     [self::KEY_ID => self::keyPair()['certificate']],
                     200,
                     ['Cache-Control' => 'public, max-age=3600, must-revalidate'],
-                )
-                : Http::response('', $this->googleStatus),
+                ),
         ]);
     }
 
@@ -138,11 +140,39 @@ class FirebaseTokenVerifierTest extends TestCase
 
     public function test_it_fails_when_the_certificates_cannot_be_loaded(): void
     {
-        $this->googleStatus = 503;
+        $this->googleAnswer = fn () => Http::response('', 503);
 
         $this->expectException(RuntimeException::class);
 
         $this->verifier()->verify($this->token());
+    }
+
+    public function test_it_fails_cleanly_when_google_cannot_be_reached(): void
+    {
+        // A DNS failure, as Laravel's HTTP client reports it (review finding R2).
+        $this->googleAnswer = Http::failedConnection();
+
+        $this->expectException(RuntimeException::class);
+
+        $this->verifier()->verify($this->token());
+    }
+
+    public function test_a_malformed_answer_from_google_is_not_cached(): void
+    {
+        // A key ID with a number instead of a certificate (review finding R7).
+        $this->googleAnswer = fn () => Http::response([self::KEY_ID => 123], 200, ['Cache-Control' => 'max-age=3600']);
+
+        foreach ([1, 2] as $attempt) {
+            try {
+                $this->verifier()->verify($this->token());
+                $this->fail('A malformed answer must not be accepted.');
+            } catch (RuntimeException) {
+                // expected
+            }
+        }
+
+        // Asked Google twice: the broken answer was not kept in the cache.
+        Http::assertSentCount(2);
     }
 
     public function test_it_fails_when_the_project_id_is_missing(): void

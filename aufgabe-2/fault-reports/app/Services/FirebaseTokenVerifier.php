@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\InvalidFirebaseToken;
 use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -57,6 +58,8 @@ class FirebaseTokenVerifier
 
         // php-jwt checks the signature with the key named by "kid", the
         // algorithm, and the times: "exp" in the future, "iat" in the past.
+        // $leeway is a static setting of php-jwt, so it applies to every use of
+        // the library in this PHP process; this app uses it only here.
         JWT::$leeway = self::LEEWAY_SECONDS;
         try {
             $claims = JWT::decode($idToken, $keys);
@@ -100,10 +103,27 @@ class FirebaseTokenVerifier
             return $cached;
         }
 
-        $response = Http::timeout(5)->get(self::CERTIFICATES_URL);
+        // A timeout or DNS failure is a ConnectionException, which is not a
+        // RuntimeException; turn it into one, so the caller handles every
+        // "keys not available" case the same way (review finding R2).
+        try {
+            $response = Http::timeout(5)->get(self::CERTIFICATES_URL);
+        } catch (ConnectionException $e) {
+            throw new RuntimeException('Could not reach Google for the Firebase certificates.', previous: $e);
+        }
+
         $certificates = $response->json();
         if (! $response->successful() || ! is_array($certificates) || $certificates === []) {
             throw new RuntimeException('Could not load Firebase certificates (HTTP '.$response->status().').');
+        }
+
+        // Only cache an answer of the expected shape (key ID => certificate
+        // text); a broken answer would otherwise break every sign-in for up to
+        // max-age seconds (review finding R7).
+        foreach ($certificates as $keyId => $certificate) {
+            if (! is_string($keyId) || ! is_string($certificate) || $certificate === '') {
+                throw new RuntimeException('Unexpected answer from Google for the Firebase certificates.');
+            }
         }
 
         Cache::put(self::CACHE_KEY, $certificates, $this->maxAge($response->header('Cache-Control')));
