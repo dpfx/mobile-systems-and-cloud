@@ -56,8 +56,10 @@ class FirebaseTokenVerifier
         // One key per key ID ("kid"). Only RS256 is accepted, as Firebase requires.
         $keys = array_map(fn (string $certificate) => new Key($certificate, 'RS256'), $this->certificates());
 
-        // php-jwt checks the signature with the key named by "kid", the
-        // algorithm, and the times: "exp" in the future, "iat" in the past.
+        // php-jwt checks the signature with the key named by "kid" and the
+        // algorithm. It checks the times only if they are present: "exp" in the
+        // future, and "iat" in the past unless the token has "nbf". So the
+        // checks below require both (review finding R4).
         // $leeway is a static setting of php-jwt, so it applies to every use of
         // the library in this PHP process; this app uses it only here.
         JWT::$leeway = self::LEEWAY_SECONDS;
@@ -76,6 +78,13 @@ class FirebaseTokenVerifier
         }
         if (! is_string($claims->sub ?? null) || $claims->sub === '') {
             throw new InvalidFirebaseToken('Token has no user ID (sub).');
+        }
+        if (! is_int($claims->exp ?? null)) {
+            // Present means php-jwt has already checked it is in the future.
+            throw new InvalidFirebaseToken('Token has no expiry time (exp).');
+        }
+        if (! is_int($claims->iat ?? null) || $claims->iat > time() + self::LEEWAY_SECONDS) {
+            throw new InvalidFirebaseToken('Token has no valid issue time (iat).');
         }
         if (! is_int($claims->auth_time ?? null) || $claims->auth_time > time() + self::LEEWAY_SECONDS) {
             throw new InvalidFirebaseToken('Token has no valid sign-in time (auth_time).');
