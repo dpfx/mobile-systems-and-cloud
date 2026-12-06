@@ -7,6 +7,7 @@ use App\Exceptions\InvalidFirebaseToken;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\FirebaseTokenVerifier;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -66,7 +67,24 @@ class LoginController extends Controller
             Log::warning('Facility role removed: email address not verified', ['user_id' => $user->id]);
         }
 
-        $user->save();
+        // Each email belongs to one account in the app. A new Firebase account
+        // with an address an older account still uses (e.g. after an account was
+        // deleted in Firebase and registered again) is not linked to it
+        // automatically: that would hand over the old account's role and reports
+        // (review finding R3). The operator has to resolve it.
+        $emailTaken = User::where('email', $identity->email)
+            ->where('firebase_uid', '!=', $identity->uid)
+            ->exists();
+        if ($emailTaken) {
+            return $this->refuseTakenEmail($identity->uid);
+        }
+
+        try {
+            $user->save();
+        } catch (UniqueConstraintViolationException) {
+            // The same conflict, if two sign-ins arrive at the same moment.
+            return $this->refuseTakenEmail($identity->uid);
+        }
 
         Auth::login($user);
 
@@ -74,6 +92,13 @@ class LoginController extends Controller
         $request->session()->regenerate();
 
         return redirect()->intended(route('reports.index'));
+    }
+
+    private function refuseTakenEmail(string $firebaseUid): RedirectResponse
+    {
+        Log::warning('Sign-in refused: email already linked to another account', ['firebase_uid' => $firebaseUid]);
+
+        return back()->withErrors(['login' => 'This email address is already linked to another account. Please contact the facility team.']);
     }
 
     /**

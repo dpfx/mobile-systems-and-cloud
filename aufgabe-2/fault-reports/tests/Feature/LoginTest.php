@@ -125,13 +125,35 @@ class LoginTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_a_token_is_required(): void
+    public function test_a_token_is_required_and_the_page_says_so(): void
     {
         $this->mock(FirebaseTokenVerifier::class)->shouldNotReceive('verify');
 
         $this->from('/login')->post('/login', [])->assertSessionHasErrors('id_token');
+        $this->assertGuest();
+
+        // The page shows a plain message, not the validation text (review R8).
+        $this->followingRedirects()->from('/login')->post('/login', [])
+            ->assertSee('Sign-in failed. Please try again.')
+            ->assertDontSee('id token');
+    }
+
+    public function test_a_new_firebase_account_with_an_email_already_in_use_is_refused(): void
+    {
+        // An older account still uses the address, e.g. after the Firebase
+        // account was deleted and registered again (review finding R3).
+        Log::spy();
+        $old = User::factory()->facility()->create(['firebase_uid' => 'uid-old', 'email' => 'staff@example.com']);
+        $this->acceptToken('valid-token', new FirebaseIdentity('uid-new', 'staff@example.com', emailVerified: true));
+
+        $this->from('/login')->post('/login', ['id_token' => 'valid-token'])
+            ->assertRedirect('/login')
+            ->assertSessionHasErrors(['login' => 'This email address is already linked to another account. Please contact the facility team.']);
 
         $this->assertGuest();
+        $this->assertDatabaseCount('users', 1);
+        $this->assertSame('uid-old', $old->fresh()->firebase_uid);
+        Log::shouldHaveReceived('warning')->withArgs(fn ($message) => str_contains($message, 'already linked'));
     }
 
     public function test_signed_in_people_are_sent_from_the_sign_in_page_to_their_reports(): void

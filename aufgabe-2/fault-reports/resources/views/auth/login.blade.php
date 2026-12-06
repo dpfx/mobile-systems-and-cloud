@@ -4,9 +4,13 @@
         Sign in to report faults. New here? Create an account; the facility team approves it before you can start.
     </p>
 
-    @error('login')
-        <p class="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">{{ $message }}</p>
-    @enderror
+    {{-- "login" holds our own messages. An "id_token" error means the browser
+         sent no usable token; its technical text is replaced (review R8). --}}
+    @if ($errors->has('login') || $errors->has('id_token'))
+        <p class="mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-red-800">
+            {{ $errors->first('login') ?: 'Sign-in failed. Please try again.' }}
+        </p>
+    @endif
 
     {{-- Email and password go to Firebase in the browser, never to this server.
          The form therefore has no action, and its buttons are plain buttons
