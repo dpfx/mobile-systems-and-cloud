@@ -19,19 +19,29 @@ vi.mock('firebase/auth', () => ({
     ...firebase,
 }));
 
-// The parts of resources/views/auth/login.blade.php that the script uses.
-const PAGE = `
-    <p id="message" role="status" hidden></p>
-    <form id="credentials" data-api-key="test-api-key" data-auth-domain="test.firebaseapp.com"
-          data-project-id="test-project" data-app-id="1:1:web:1">
+// The parts of the pages that the script uses: resources/views/auth/login.blade.php
+// and register.blade.php, both with components/firebase-form.blade.php.
+const CONFIG = `data-api-key="test-api-key" data-auth-domain="test.firebaseapp.com"
+    data-project-id="test-project" data-app-id="1:1:web:1"`;
+
+const SIGN_IN_PAGE = `
+    <div id="message" role="status"></div>
+    <form id="credentials" data-mode="sign-in" ${CONFIG}>
         <input id="email" type="email" required>
-        <input id="password" type="password" required minlength="6">
-        <button type="button" id="sign-in" disabled>Sign in</button>
-        <button type="button" id="register" disabled>Create account</button>
+        <input id="password" type="password" required>
+        <button type="submit" id="sign-in" disabled>Sign in</button>
         <button type="button" id="resend" hidden disabled>Send the email again</button>
     </form>
     <form id="token-form" method="POST" action="/login" hidden>
         <input type="hidden" name="id_token" id="id_token">
+    </form>`;
+
+const REGISTER_PAGE = `
+    <div id="message" role="status"></div>
+    <form id="credentials" data-mode="register" ${CONFIG}>
+        <input id="email" type="email" required>
+        <input id="password" type="password" required minlength="6">
+        <button type="submit" id="register" disabled>Create account</button>
     </form>`;
 
 let submit;
@@ -51,8 +61,8 @@ afterEach(() => {
 
 // Builds the page, runs the script on it (as the browser does when the page
 // loads) and fills in valid values.
-async function loadPage() {
-    document.body.innerHTML = PAGE;
+async function loadPage(page = SIGN_IN_PAGE) {
+    document.body.innerHTML = page;
     vi.resetModules();
     await import('../../resources/js/login.js');
     element('email').value = 'person@example.com';
@@ -67,7 +77,11 @@ function element(id) {
 // at once, and a timer runs only after all those answers are handled.
 async function click(id) {
     element(id).click();
-    await new Promise((resolve) => setTimeout(resolve, 0));
+    await settle();
+}
+
+function settle() {
+    return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 function firebaseError(code) {
@@ -79,7 +93,19 @@ describe('sign-in page', () => {
         await loadPage();
 
         expect(element('sign-in').disabled).toBe(false);
-        expect(element('register').disabled).toBe(false);
+        expect(element('resend').disabled).toBe(false);
+    });
+
+    it('signs in when the form is submitted, which is what Enter in a field does', async () => {
+        // Review R8. jsdom has no keyboard behaviour, so the test submits the
+        // form the way the browser does on Enter; the end-to-end test presses Enter.
+        firebase.signInWithEmailAndPassword.mockReturnValue(new Promise(() => {}));
+        await loadPage();
+
+        element('credentials').requestSubmit();
+        await settle();
+
+        expect(firebase.signInWithEmailAndPassword).toHaveBeenCalledTimes(1);
     });
 
     it('hands the ID token of a verified sign-in to the server and signs out of Firebase', async () => {
@@ -108,21 +134,6 @@ describe('sign-in page', () => {
         expect(submit).not.toHaveBeenCalled();
         expect(element('resend').hidden).toBe(false);
         expect(element('message').textContent).toContain('Please verify your email address first');
-        expect(firebase.signOut).toHaveBeenCalled();
-    });
-
-    it('sends the verification email after registration', async () => {
-        const user = { email: 'person@example.com' };
-        firebase.createUserWithEmailAndPassword.mockResolvedValue({ user });
-        await loadPage();
-
-        await click('register');
-
-        expect(firebase.sendEmailVerification).toHaveBeenCalledWith(user);
-        expect(element('message').textContent).toBe(
-            'We sent a link to person@example.com. Click it to confirm your address, then sign in here.',
-        );
-        expect(submit).not.toHaveBeenCalled();
         expect(firebase.signOut).toHaveBeenCalled();
     });
 
@@ -168,16 +179,6 @@ describe('sign-in page', () => {
         expect(element('message').textContent).toBe('Sign-in failed. Please try again.');
     });
 
-    it('shows text as text, never as HTML', async () => {
-        firebase.createUserWithEmailAndPassword.mockResolvedValue({ user: { email: '<img src=x>@example.com' } });
-        await loadPage();
-
-        await click('register');
-
-        expect(element('message').querySelector('img')).toBeNull();
-        expect(element('message').textContent).toContain('<img src=x>@example.com');
-    });
-
     it('ignores clicks while an action is running', async () => {
         firebase.signInWithEmailAndPassword.mockReturnValue(new Promise(() => {})); // never answers
         await loadPage();
@@ -190,6 +191,63 @@ describe('sign-in page', () => {
 
     it('does nothing while a field is empty or invalid', async () => {
         await loadPage();
+        element('email').value = '';
+
+        await click('sign-in');
+
+        expect(firebase.signInWithEmailAndPassword).not.toHaveBeenCalled();
+    });
+
+    it('puts every message into a new element, errors in red', async () => {
+        // Review R7: a new element makes screen readers announce the message,
+        // even the same text twice.
+        firebase.signInWithEmailAndPassword.mockRejectedValue(firebaseError('auth/invalid-credential'));
+        await loadPage();
+
+        await click('sign-in');
+        const first = element('message').firstElementChild;
+        await click('sign-in');
+        const second = element('message').firstElementChild;
+
+        expect(second).not.toBe(first);
+        expect(second.textContent).toBe(first.textContent);
+        expect(second.className).toContain('text-red-800');
+        expect(element('message').children).toHaveLength(1);
+    });
+});
+
+describe('registration page', () => {
+    it('creates the account and sends the verification email', async () => {
+        const user = { email: 'person@example.com' };
+        firebase.createUserWithEmailAndPassword.mockResolvedValue({ user });
+        await loadPage(REGISTER_PAGE);
+
+        await click('register');
+
+        expect(firebase.createUserWithEmailAndPassword)
+            .toHaveBeenCalledWith(expect.anything(), 'person@example.com', 'secret-password');
+        expect(firebase.sendEmailVerification).toHaveBeenCalledWith(user);
+        expect(element('message').textContent).toBe(
+            'We sent a link to person@example.com. Click it to confirm your address, then sign in.',
+        );
+        expect(element('message').firstElementChild.className).toContain('text-blue-900');
+        expect(firebase.signInWithEmailAndPassword).not.toHaveBeenCalled();
+        expect(submit).not.toHaveBeenCalled();
+        expect(firebase.signOut).toHaveBeenCalled();
+    });
+
+    it('shows text as text, never as HTML', async () => {
+        firebase.createUserWithEmailAndPassword.mockResolvedValue({ user: { email: '<img src=x>@example.com' } });
+        await loadPage(REGISTER_PAGE);
+
+        await click('register');
+
+        expect(element('message').querySelector('img')).toBeNull();
+        expect(element('message').textContent).toContain('<img src=x>@example.com');
+    });
+
+    it('does nothing while a field is empty or invalid', async () => {
+        await loadPage(REGISTER_PAGE);
         element('email').value = '';
 
         await click('register');

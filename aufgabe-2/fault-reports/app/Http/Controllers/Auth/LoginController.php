@@ -33,7 +33,7 @@ class LoginController extends Controller
     private const MAX_SIGN_IN_AGE_SECONDS = 5 * 60;
 
     /**
-     * The sign-in and registration page.
+     * The sign-in page.
      */
     public function create(): View
     {

@@ -1,4 +1,6 @@
-// Sign-in with Firebase Authentication in the browser (Task 2, Part C, step 2b).
+// Sign-in and registration with Firebase Authentication in the browser (Task 2,
+// Part C, step 2b). The page says which one through data-mode on the form
+// (resources/views/components/firebase-form.blade.php).
 //
 // Email and password go only to Firebase. After a successful sign-in with a
 // verified email address, the browser sends the ID token once to our server
@@ -15,6 +17,12 @@ import {
     signInWithEmailAndPassword,
     signOut,
 } from 'firebase/auth';
+
+// Tailwind classes for the two kinds of messages.
+const MESSAGE_STYLES = {
+    info: 'mt-4 rounded-lg border border-blue-200 bg-blue-50 p-3 text-blue-900',
+    error: 'mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-red-800',
+};
 
 const form = document.getElementById('credentials');
 if (form) {
@@ -38,20 +46,21 @@ function start(form) {
     const email = document.getElementById('email');
     const password = document.getElementById('password');
     const message = document.getElementById('message');
-    const buttons = {
-        signIn: document.getElementById('sign-in'),
-        register: document.getElementById('register'),
-        resend: document.getElementById('resend'),
-    };
+    const buttons = form.querySelectorAll('button');
+    const resend = document.getElementById('resend'); // only on the sign-in page
 
-    // textContent, never innerHTML: messages contain the typed email address.
-    function show(text) {
-        message.textContent = text;
-        message.hidden = false;
+    // Puts a message into the message area. A new element each time, so that
+    // screen readers announce every message, even the same text twice (review
+    // R7). textContent, never innerHTML: messages contain the typed address.
+    function show(text, kind = 'info') {
+        const box = document.createElement('p');
+        box.className = MESSAGE_STYLES[kind];
+        box.textContent = text;
+        message.replaceChildren(box);
     }
 
     function setBusy(busy) {
-        Object.values(buttons).forEach((button) => (button.disabled = busy));
+        buttons.forEach((button) => (button.disabled = busy));
     }
 
     // Runs one action: checks the fields, disables the buttons meanwhile, shows
@@ -64,19 +73,19 @@ function start(form) {
         try {
             await action();
         } catch (error) {
-            show(describe(error));
+            show(describe(error), 'error');
         } finally {
             await signOut(auth);
             setBusy(false);
         }
     }
 
-    buttons.signIn.addEventListener('click', () => run(async () => {
+    async function signIn() {
         const { user } = await signInWithEmailAndPassword(auth, email.value, password.value);
 
         if (!user.emailVerified) {
-            buttons.resend.hidden = false;
-            show('Please verify your email address first: click the link in the email we sent you, then sign in again.');
+            resend.hidden = false;
+            show('Please verify your email address first: click the link in the email we sent you, then sign in again.', 'error');
             return;
         }
 
@@ -84,15 +93,15 @@ function start(form) {
         await signOut(auth);
         document.getElementById('id_token').value = token;
         document.getElementById('token-form').submit();
-    }));
+    }
 
-    buttons.register.addEventListener('click', () => run(async () => {
+    async function register() {
         const { user } = await createUserWithEmailAndPassword(auth, email.value, password.value);
         await sendEmailVerification(user);
-        show(`We sent a link to ${user.email}. Click it to confirm your address, then sign in here.`);
-    }));
+        show(`We sent a link to ${user.email}. Click it to confirm your address, then sign in.`);
+    }
 
-    buttons.resend.addEventListener('click', () => run(async () => {
+    async function sendEmailAgain() {
         const { user } = await signInWithEmailAndPassword(auth, email.value, password.value);
 
         if (user.emailVerified) {
@@ -102,7 +111,17 @@ function start(form) {
 
         await sendEmailVerification(user);
         show(`We sent the link again to ${user.email}.`);
-    }));
+    }
+
+    // The submit button, or Enter in a field, runs the page's action. The
+    // browser checks the fields first (required, type, minlength).
+    const actions = { 'sign-in': signIn, register };
+    form.addEventListener('submit', (event) => {
+        event.preventDefault(); // email and password never go to our server
+        run(actions[form.dataset.mode]);
+    });
+
+    resend?.addEventListener('click', () => run(sendEmailAgain));
 
     // The page loaded with JavaScript: the buttons can be used now.
     setBusy(false);

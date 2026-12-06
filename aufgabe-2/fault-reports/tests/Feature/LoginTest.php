@@ -16,32 +16,12 @@ use Tests\TestCase;
 
 /**
  * Sign-in and sign-out (finding S1). The token check itself is tested in
- * FirebaseTokenVerifierTest; here it is replaced by a fake.
+ * FirebaseTokenVerifierTest; here it is replaced by a fake. The pages are
+ * tested in SignInPagesTest.
  */
 class LoginTest extends TestCase
 {
     use RefreshDatabase;
-
-    public function test_guests_see_the_sign_in_page(): void
-    {
-        $this->get('/login')->assertOk()->assertSee('Create account');
-    }
-
-    public function test_the_sign_in_page_carries_firebases_public_web_config(): void
-    {
-        config(['services.firebase' => [
-            'project_id' => 'demo-project',
-            'api_key' => 'demo-api-key',
-            'auth_domain' => 'demo-project.firebaseapp.com',
-            'app_id' => '1:123:web:abc',
-        ]]);
-
-        $this->get('/login')
-            ->assertSee('data-api-key="demo-api-key"', false)
-            ->assertSee('data-auth-domain="demo-project.firebaseapp.com"', false)
-            ->assertSee('data-project-id="demo-project"', false)
-            ->assertSee('data-app-id="1:123:web:abc"', false);
-    }
 
     public function test_a_new_account_is_created_as_a_pending_reporter_and_signed_in(): void
     {
