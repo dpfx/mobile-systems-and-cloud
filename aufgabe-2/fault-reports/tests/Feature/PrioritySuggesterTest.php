@@ -26,6 +26,13 @@ class PrioritySuggesterTest extends TestCase
 
     private const DESCRIPTION = 'Water drips from the ceiling onto a shelf.';
 
+    public function test_tests_never_see_a_real_key(): void
+    {
+        // Review R3: phpunit.xml empties the key, so only fakeClaude() can
+        // set one (a test value), and no test can make a paid call.
+        $this->assertSame('', (string) config('services.anthropic.key'));
+    }
+
     public function test_a_valid_answer_is_returned_with_model_prompt_version_and_tokens(): void
     {
         Log::spy();

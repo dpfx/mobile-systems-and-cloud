@@ -8,6 +8,7 @@ use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
 use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Response;
+use Psr\Http\Message\RequestInterface;
 use Throwable;
 
 /**
@@ -20,7 +21,7 @@ trait FakesClaude
     /**
      * What the app sent to the fake API, one entry per request.
      *
-     * @var list<array{request: \Psr\Http\Message\RequestInterface}>
+     * @var list<array{request: RequestInterface}>
      */
     protected array $claudeRequests = [];
 

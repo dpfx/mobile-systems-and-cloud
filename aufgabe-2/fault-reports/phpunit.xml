@@ -36,6 +36,13 @@
         <env name="FIREBASE_API_KEY" value="test-api-key"/>
         <env name="FIREBASE_AUTH_DOMAIN" value="test-project.firebaseapp.com"/>
         <env name="FIREBASE_APP_ID" value="1:1:web:test"/>
+        <!-- Never a real Claude key in tests, even if .env or the shell has one:
+             a test that forgets the fake API then fails instead of making a
+             paid call (review R3 of step 3). <env> keeps the .env value out;
+             <server> with force also replaces a key exported in the shell,
+             because Laravel's env() reads $_SERVER first. -->
+        <env name="ANTHROPIC_API_KEY" value="" force="true"/>
+        <server name="ANTHROPIC_API_KEY" value="" force="true"/>
         <!-- Tests that need logs check them with Log::spy(); nothing goes to the terminal. -->
         <env name="LOG_CHANNEL" value="null"/>
         <env name="MAIL_MAILER" value="array"/>

@@ -9,6 +9,7 @@
         "php": "^8.3",
         "anthropic-ai/sdk": "^1.14",
         "firebase/php-jwt": "^7.2",
+        "guzzlehttp/guzzle": "^8.6",
         "laravel/framework": "^13.17",
         "laravel/tinker": "^3.0"
     },
