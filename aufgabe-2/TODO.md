@@ -18,7 +18,7 @@ Deliverables from `../aufgabe-2.pdf` (pages 8–9) and the general rules (pages 
 - [ ] `firebase_example` in the repo (if used)
 - [x] Prototype running locally (2026-11-29, for A.2): with its own defaults from `.env.example`, invented seed data, `php artisan serve` on 127.0.0.1:8000, no API key
 - [ ] Claude API: a spend limit or cost alert for the key before the first call (PDF page 4), ideally a separate workspace with its own key (student)
-- [ ] Model chosen (student); prices at the time of writing: Claude Haiku 5.5 $0.10 / $0.50, Claude Opus 5.5 $4 / $20 per million input / output tokens
+- [x] Model chosen (student, 2026-11-29): `claude-haiku-5-5`; prices at the time of writing (not yet verified on the official pricing page, Part E): Claude Haiku 5.5 $0.10 / $0.50, Claude Opus 5.5 $4 / $20 per million input / output tokens
 
 ## Part A – Review of the prototype (`docs/findings.md`)
 - [x] A.1 Findings list **without AI** (student): `docs/findings.md` (`c746c8f`), 20 findings: security, architecture and cloud operation, AI-specific risks, privacy and law, quality; per finding: location, problem, impact, severity (high/medium/low), measure. Checklists named in the PDF's "Hilfe" (not AI): OWASP Top 10 for LLM Applications, OWASP Mobile Top 10
@@ -32,7 +32,7 @@ Deliverables from `../aufgabe-2.pdf` (pages 8–9) and the general rules (pages 
 - [x] Architecture drawing (draw.io or ArchiMate): components, data flows, trust boundaries, region of data storage: `docs/architecture.drawio`, exported to `docs/architecture.png` (draw.io desktop)
 
 ## Part C – Implementation
-- [ ] Decided: new development or rework of the prototype (the PDF allows both)
+- [x] Decided: new development or rework of the prototype (the PDF allows both): **rework**; the final app lives in `aufgabe-2/fault-reports/`, a copy of the prototype, which stays unchanged in `aufgabe-2/prototype/` for Part A's references
 - [ ] Authentication; each person sees only their own reports
 - [ ] No API key of the AI service in the app
 - [ ] Structured AI answer (JSON), validated on the server (allowed values, lengths); defined behaviour on invalid answer, timeout and outage of the AI service
