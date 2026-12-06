@@ -30,6 +30,12 @@
         <env name="DB_URL" value=""/>
         <!-- Never the Neon direct host, even if a local .env sets one (review R7). -->
         <env name="DB_DIRECT_HOST" value=""/>
+        <!-- Invented Firebase web config, so the sign-in pages show their form
+             in every test run, whatever a local .env holds. -->
+        <env name="FIREBASE_PROJECT_ID" value="test-project"/>
+        <env name="FIREBASE_API_KEY" value="test-api-key"/>
+        <env name="FIREBASE_AUTH_DOMAIN" value="test-project.firebaseapp.com"/>
+        <env name="FIREBASE_APP_ID" value="1:1:web:test"/>
         <!-- Tests that need logs check them with Log::spy(); nothing goes to the terminal. -->
         <env name="LOG_CHANNEL" value="null"/>
         <env name="MAIL_MAILER" value="array"/>

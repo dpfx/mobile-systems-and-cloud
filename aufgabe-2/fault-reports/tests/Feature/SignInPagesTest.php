@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
@@ -76,6 +77,35 @@ class SignInPagesTest extends TestCase
                 ->assertSee('data-auth-domain="demo-project.firebaseapp.com"', false)
                 ->assertSee('data-project-id="demo-project"', false)
                 ->assertSee('data-app-id="1:123:web:abc"', false);
+        }
+    }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function firebaseConfigValues(): array
+    {
+        return [
+            'API key' => ['api_key'],
+            'auth domain' => ['auth_domain'],
+            'project ID' => ['project_id'],
+            'app ID' => ['app_id'],
+        ];
+    }
+
+    #[DataProvider('firebaseConfigValues')]
+    public function test_without_a_firebase_config_value_the_pages_say_that_sign_in_is_unavailable(string $key): void
+    {
+        // Review R1: without it, Firebase's script can't start, and the
+        // disabled buttons would stay without a word.
+        config(["services.firebase.$key" => '']);
+
+        foreach (['/login', '/register'] as $url) {
+            $this->get($url)
+                ->assertOk()
+                ->assertSee('Sign-in is not available right now. Please try again later.')
+                ->assertDontSee('id="credentials"', false)
+                ->assertDontSee('id="message"', false);
         }
     }
 

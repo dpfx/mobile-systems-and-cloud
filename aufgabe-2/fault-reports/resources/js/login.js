@@ -24,9 +24,32 @@ const MESSAGE_STYLES = {
     error: 'mt-4 rounded-lg border border-red-200 bg-red-50 p-3 text-red-800',
 };
 
+// Firebase reports problems as error codes; known codes become plain
+// sentences, others get the given message. With Firebase's email enumeration
+// protection, a wrong email and a wrong password give the same code, so the
+// message can't tell them apart either.
+const ERROR_MESSAGES = {
+    'auth/invalid-credential': 'Wrong email address or password.',
+    'auth/invalid-email': 'Please enter a valid email address.',
+    'auth/email-already-in-use': 'There is already an account with this email address. Please sign in.',
+    'auth/weak-password': 'Please choose a longer password (at least 6 characters).',
+    'auth/password-does-not-meet-requirements': 'This password does not meet the requirements. Please choose a stronger one.',
+    'auth/user-disabled': 'This account has been disabled. Please contact the facility team.',
+    'auth/too-many-requests': 'Too many attempts. Please wait a moment and try again.',
+    'auth/network-request-failed': 'No connection to the sign-in service. Please try again.',
+};
+
 const form = document.getElementById('credentials');
 if (form) {
-    start(form);
+    try {
+        start(form);
+    } catch (error) {
+        // E.g. Firebase's web config is broken. (When it is missing, the
+        // server shows a message instead of the form.) The buttons stay
+        // disabled, and the page says why (review R1).
+        console.warn('Sign-in could not start:', error?.code ?? error?.name);
+        show('Sign-in is not available right now. Please try again later.', 'error');
+    }
 }
 
 function start(form) {
@@ -38,34 +61,29 @@ function start(form) {
         appId: form.dataset.appId,
     });
 
-    // In-memory: Firebase keeps nothing in the browser's storage (the SDK
-    // calls this persistence type "NONE"), so no long-lived Firebase token
-    // stays on the device. Without a popup/redirect helper, it loads no iframe.
+    // In-memory: Firebase keeps no user and no token in the browser's storage
+    // (the SDK calls this persistence type "NONE"), so no long-lived Firebase
+    // token stays on the device. (Firebase's app package still stores a daily
+    // usage note, the date and SDK version, in IndexedDB; review R5.) Without a
+    // popup/redirect helper, it loads no iframe.
     const auth = initializeAuth(app, { persistence: inMemoryPersistence });
 
     const email = document.getElementById('email');
     const password = document.getElementById('password');
-    const message = document.getElementById('message');
     const buttons = form.querySelectorAll('button');
     const resend = document.getElementById('resend'); // only on the sign-in page
 
-    // Puts a message into the message area. A new element each time, so that
-    // screen readers announce every message, even the same text twice (review
-    // R7). textContent, never innerHTML: messages contain the typed address.
-    function show(text, kind = 'info') {
-        const box = document.createElement('p');
-        box.className = MESSAGE_STYLES[kind];
-        box.textContent = text;
-        message.replaceChildren(box);
-    }
+    // True once the ID token is on its way to the server (see signIn).
+    let handedOver = false;
 
     function setBusy(busy) {
         buttons.forEach((button) => (button.disabled = busy));
     }
 
     // Runs one action: checks the fields, disables the buttons meanwhile, shows
-    // errors as plain text, and always ends signed out of Firebase.
-    async function run(action) {
+    // errors as plain text, and always ends signed out of Firebase. "fallback"
+    // is the message for errors without a sentence of their own.
+    async function run(action, fallback) {
         if (!form.reportValidity()) {
             return;
         }
@@ -73,10 +91,15 @@ function start(form) {
         try {
             await action();
         } catch (error) {
-            show(describe(error), 'error');
+            showError(error, fallback);
         } finally {
             await signOut(auth);
-            setBusy(false);
+            // After the hand-over the browser is loading the next page: the
+            // buttons stay disabled, so a second click can't start another
+            // sign-in (review R3).
+            if (!handedOver) {
+                setBusy(false);
+            }
         }
     }
 
@@ -91,13 +114,31 @@ function start(form) {
 
         const token = await user.getIdToken();
         await signOut(auth);
-        document.getElementById('id_token').value = token;
+        const tokenField = document.getElementById('id_token');
+        tokenField.value = token;
+        handedOver = true;
         document.getElementById('token-form').submit();
+
+        // submit() has already read the form. Clear the token and the password,
+        // so the page doesn't keep them, e.g. in the browser's history (review R12).
+        tokenField.value = '';
+        password.value = '';
     }
 
     async function register() {
         const { user } = await createUserWithEmailAndPassword(auth, email.value, password.value);
-        await sendEmailVerification(user);
+
+        try {
+            await sendEmailVerification(user);
+        } catch (error) {
+            // The account exists now; only the email is missing. Say so whatever
+            // the error, so the person signs in instead of registering again
+            // (review R6).
+            logError(error);
+            show('Your account was created, but the email could not be sent. Please sign in to have it sent again.', 'error');
+            return;
+        }
+
         show(`We sent a link to ${user.email}. Click it to confirm your address, then sign in.`);
     }
 
@@ -115,30 +156,38 @@ function start(form) {
 
     // The submit button, or Enter in a field, runs the page's action. The
     // browser checks the fields first (required, type, minlength).
-    const actions = { 'sign-in': signIn, register };
+    const actions = {
+        'sign-in': () => run(signIn, 'Sign-in failed. Please try again.'),
+        register: () => run(register, 'The account could not be created. Please try again.'),
+    };
     form.addEventListener('submit', (event) => {
         event.preventDefault(); // email and password never go to our server
-        run(actions[form.dataset.mode]);
+        actions[form.dataset.mode]();
     });
 
-    resend?.addEventListener('click', () => run(sendEmailAgain));
+    resend?.addEventListener('click', () => run(sendEmailAgain, 'The email could not be sent. Please try again.'));
 
     // The page loaded with JavaScript: the buttons can be used now.
     setBusy(false);
 }
 
-// Firebase reports problems as error codes; these become plain sentences.
-// With Firebase's email enumeration protection, a wrong email and a wrong
-// password give the same code, so the message can't tell them apart either.
-function describe(error) {
-    const messages = {
-        'auth/invalid-credential': 'Wrong email address or password.',
-        'auth/invalid-email': 'Please enter a valid email address.',
-        'auth/email-already-in-use': 'There is already an account with this email address. Please sign in.',
-        'auth/weak-password': 'Please choose a longer password (at least 6 characters).',
-        'auth/too-many-requests': 'Too many attempts. Please wait a moment and try again.',
-        'auth/network-request-failed': 'No connection to the sign-in service. Please try again.',
-    };
+// Puts a message into the message area. A new element each time, so that
+// screen readers announce every message, even the same text twice (review R7).
+// textContent, never innerHTML: messages contain the typed address.
+function show(text, kind = 'info') {
+    const box = document.createElement('p');
+    box.className = MESSAGE_STYLES[kind];
+    box.textContent = text;
+    document.getElementById('message').replaceChildren(box);
+}
 
-    return messages[error?.code] ?? 'Sign-in failed. Please try again.';
+function showError(error, fallback) {
+    logError(error);
+    show(ERROR_MESSAGES[error?.code] ?? fallback, 'error');
+}
+
+// Only the code goes to the console: Firebase errors can carry the email
+// address in their other fields (review R6).
+function logError(error) {
+    console.warn('Firebase error:', error?.code ?? error?.name);
 }

@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 // calls below run, so the script and the tests share the same fakes.
 const firebase = vi.hoisted(() => ({
     createUserWithEmailAndPassword: vi.fn(),
+    initializeAuth: vi.fn(),
     sendEmailVerification: vi.fn(),
     signInWithEmailAndPassword: vi.fn(),
     signOut: vi.fn(),
@@ -14,7 +15,6 @@ const firebase = vi.hoisted(() => ({
 
 vi.mock('firebase/app', () => ({ initializeApp: vi.fn(() => ({})) }));
 vi.mock('firebase/auth', () => ({
-    initializeAuth: vi.fn(() => ({})),
     inMemoryPersistence: {},
     ...firebase,
 }));
@@ -45,14 +45,23 @@ const REGISTER_PAGE = `
     </form>`;
 
 let submit;
+let sentToken; // the token field's value at the moment the form was sent
+let warn;
 
 beforeEach(() => {
     Object.values(firebase).forEach((fake) => fake.mockReset());
+    firebase.initializeAuth.mockReturnValue({});
     firebase.signOut.mockResolvedValue();
     firebase.sendEmailVerification.mockResolvedValue();
 
     // jsdom can't navigate, so submitting the form is only recorded.
-    submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(() => {});
+    sentToken = undefined;
+    submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(function () {
+        sentToken = this.querySelector('#id_token')?.value;
+    });
+
+    // The script writes error codes to the console; the tests check them.
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
 afterEach(() => {
@@ -88,6 +97,10 @@ function firebaseError(code) {
     return Object.assign(new Error('Firebase error'), { code });
 }
 
+function verifiedUser() {
+    return { emailVerified: true, getIdToken: vi.fn().mockResolvedValue('id-token-1') };
+}
+
 describe('sign-in page', () => {
     it('enables the buttons once the script has started', async () => {
         await loadPage();
@@ -109,18 +122,43 @@ describe('sign-in page', () => {
     });
 
     it('hands the ID token of a verified sign-in to the server and signs out of Firebase', async () => {
-        const user = { emailVerified: true, getIdToken: vi.fn().mockResolvedValue('id-token-1') };
-        firebase.signInWithEmailAndPassword.mockResolvedValue({ user });
+        firebase.signInWithEmailAndPassword.mockResolvedValue({ user: verifiedUser() });
         await loadPage();
 
         await click('sign-in');
 
         expect(firebase.signInWithEmailAndPassword)
             .toHaveBeenCalledWith(expect.anything(), 'person@example.com', 'secret-password');
-        expect(element('id_token').value).toBe('id-token-1');
+        expect(sentToken).toBe('id-token-1');
         expect(submit).toHaveBeenCalledTimes(1);
         expect(submit.mock.contexts[0].id).toBe('token-form');
         expect(firebase.signOut).toHaveBeenCalled();
+    });
+
+    it('clears the token and the password once the form has been sent', async () => {
+        // Review R12: the page doesn't keep them, e.g. in the browser's history.
+        firebase.signInWithEmailAndPassword.mockResolvedValue({ user: verifiedUser() });
+        await loadPage();
+
+        await click('sign-in');
+
+        expect(sentToken).toBe('id-token-1');
+        expect(element('id_token').value).toBe('');
+        expect(element('password').value).toBe('');
+    });
+
+    it('keeps the buttons disabled after handing the token over', async () => {
+        // Review R3: the browser is loading the next page; a second click must
+        // not start another sign-in.
+        firebase.signInWithEmailAndPassword.mockResolvedValue({ user: verifiedUser() });
+        await loadPage();
+
+        await click('sign-in');
+        await click('sign-in');
+
+        expect(element('sign-in').disabled).toBe(true);
+        expect(element('resend').disabled).toBe(true);
+        expect(firebase.signInWithEmailAndPassword).toHaveBeenCalledTimes(1);
     });
 
     it('never sends an unverified sign-in to the server and offers to send the email again', async () => {
@@ -177,6 +215,38 @@ describe('sign-in page', () => {
         await click('sign-in');
 
         expect(element('message').textContent).toBe('Sign-in failed. Please try again.');
+    });
+
+    it('says when an account has been disabled', async () => {
+        // Review R6: "try again" would not help here.
+        firebase.signInWithEmailAndPassword.mockRejectedValue(firebaseError('auth/user-disabled'));
+        await loadPage();
+
+        await click('sign-in');
+
+        expect(element('message').textContent).toBe('This account has been disabled. Please contact the facility team.');
+    });
+
+    it('has its own message for unknown errors when sending the email again', async () => {
+        firebase.signInWithEmailAndPassword.mockResolvedValue({ user: { email: 'person@example.com', emailVerified: false } });
+        firebase.sendEmailVerification.mockRejectedValue(firebaseError('auth/something-new'));
+        await loadPage();
+
+        await click('resend');
+
+        expect(element('message').textContent).toBe('The email could not be sent. Please try again.');
+    });
+
+    it('writes only the error code to the console', async () => {
+        // Review R6: Firebase errors can carry the email address in other fields.
+        const error = Object.assign(firebaseError('auth/internal-error'), { customData: { email: 'person@example.com' } });
+        firebase.signInWithEmailAndPassword.mockRejectedValue(error);
+        await loadPage();
+
+        await click('sign-in');
+
+        expect(warn).toHaveBeenCalledWith('Firebase error:', 'auth/internal-error');
+        expect(JSON.stringify(warn.mock.calls)).not.toContain('person@example.com');
     });
 
     it('ignores clicks while an action is running', async () => {
@@ -236,6 +306,31 @@ describe('registration page', () => {
         expect(firebase.signOut).toHaveBeenCalled();
     });
 
+    it('has its own message for unknown errors', async () => {
+        // Review R6: not "Sign-in failed" on the registration page.
+        firebase.createUserWithEmailAndPassword.mockRejectedValue(firebaseError('auth/something-new'));
+        await loadPage(REGISTER_PAGE);
+
+        await click('register');
+
+        expect(element('message').textContent).toBe('The account could not be created. Please try again.');
+    });
+
+    it('says that the account exists when only the email could not be sent', async () => {
+        // Review R6: whatever the error, so the person signs in instead of
+        // registering again.
+        firebase.createUserWithEmailAndPassword.mockResolvedValue({ user: { email: 'person@example.com' } });
+        firebase.sendEmailVerification.mockRejectedValue(firebaseError('auth/too-many-requests'));
+        await loadPage(REGISTER_PAGE);
+
+        await click('register');
+
+        expect(element('message').textContent).toBe(
+            'Your account was created, but the email could not be sent. Please sign in to have it sent again.',
+        );
+        expect(warn).toHaveBeenCalledWith('Firebase error:', 'auth/too-many-requests');
+    });
+
     it('shows text as text, never as HTML', async () => {
         firebase.createUserWithEmailAndPassword.mockResolvedValue({ user: { email: '<img src=x>@example.com' } });
         await loadPage(REGISTER_PAGE);
@@ -253,5 +348,19 @@ describe('registration page', () => {
         await click('register');
 
         expect(firebase.createUserWithEmailAndPassword).not.toHaveBeenCalled();
+    });
+});
+
+describe('when Firebase cannot start', () => {
+    it('says that sign-in is not available and keeps the buttons disabled', async () => {
+        // Review R1, e.g. a broken API key in the config.
+        firebase.initializeAuth.mockImplementation(() => {
+            throw firebaseError('auth/invalid-api-key');
+        });
+        await loadPage();
+
+        expect(element('message').textContent).toBe('Sign-in is not available right now. Please try again later.');
+        expect(element('sign-in').disabled).toBe(true);
+        expect(warn).toHaveBeenCalledWith('Sign-in could not start:', 'auth/invalid-api-key');
     });
 });
