@@ -28,7 +28,7 @@ Deliverables from `../aufgabe-2.pdf` (pages 8–9) and the general rules (pages 
 ## Part B – Architecture decision (`docs/architecture.md`)
 - [x] At least three variants compared ("mindestens drei"): V1 (app calls the AI directly), V2 (own backend: container on PaaS/CaaS or functions on FaaS), V3 (BaaS with managed AI; Firebase AI Logic is the PDF's example). Criteria: API key protection, cost control, privacy (place of processing), vendor lock-in, latency, development effort, scalability. For vendor lock-in, note the PDF's hint on OpenAI-compatible interfaces. Done with V1–V3 only (student's choice; no local-model column), scale + / o / −, knock-out criteria from Part C; facts in `research.md` topics 1–3, 5, 6
 - [x] Decision with justification: **V2**, the reworked Laravel backend with the Claude API
-- [x] Concrete stack for V2: Google Cloud Run (EU region near Frankfurt), Neon Postgres (Frankfurt), Firebase Authentication (US only); facts in `research.md` topics 7 and 8
+- [x] Concrete stack for V2: Google Cloud Run (`europe-west1`, Belgium; set in Part C, Frankfurt as the alternative), Neon Postgres (Frankfurt), Firebase Authentication (US only); facts in `research.md` topics 7 and 8
 - [x] Architecture drawing (draw.io or ArchiMate): components, data flows, trust boundaries, region of data storage: `docs/architecture.drawio`, exported to `docs/architecture.png` (draw.io desktop)
 
 ## Part C – Implementation

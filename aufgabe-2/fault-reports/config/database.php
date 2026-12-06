@@ -97,6 +97,14 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Neon: the app talks to the pooled host (DB_URL). When a direct host
+            // is set, Laravel treats the connection as pooled and runs migrations
+            // over the direct host instead (Laravel 13 docs, "Pooled PostgreSQL
+            // connections"). Locally both stay empty.
+            'direct' => array_filter([
+                'host' => env('DB_DIRECT_HOST'),
+                'sslmode' => env('DB_DIRECT_SSLMODE'),
+            ]),
         ],
 
         'sqlsrv' => [

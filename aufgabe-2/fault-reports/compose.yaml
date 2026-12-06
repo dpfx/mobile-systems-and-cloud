@@ -1,0 +1,21 @@
+# Local development and tests only: a Postgres database with the same major
+# version as Neon's default (18). Production uses Neon, not this container.
+# Docker Compose reads DB_DATABASE, DB_USERNAME and DB_PASSWORD from the .env
+# file in this folder, so no password is written here.
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:?set DB_DATABASE in .env}
+      POSTGRES_USER: ${DB_USERNAME:?set DB_USERNAME in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+    ports:
+      # Reachable only from this machine.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      # Scripts here run once, on the first start with an empty volume.
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+
+volumes:
+  postgres-data:
