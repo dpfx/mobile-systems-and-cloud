@@ -99,11 +99,11 @@ Facts in `research.md` topics 7 and 8.
 
 | Component | Choice | Region | Reason |
 |---|---|---|---|
-| Backend | Google Cloud Run: the Laravel app as a container | An EU region near Frankfurt, fixed when deploying (G6) | Container platform as in the PDF's V2 example; free tier (G1); a spend cap pauses the service (G3); scales to zero (G4, G5) |
+| Backend | Google Cloud Run: the Laravel app as a container | `europe-west1` (Belgium), Tier 1 (G6, G11); Frankfurt `europe-west3`, next to Neon, is the alternative if Part D's timings show the distance matters | Container platform as in the PDF's V2 example; free tier (G1); a spend cap pauses the service (G3); scales to zero (G4, G5) |
 | Database | Neon Postgres, free plan | AWS Frankfurt, `aws-eu-central-1` (N4) | Official Laravel guide (N4); permanent free plan without a card, no pausing (N1); keeps Laravel's Eloquent, migrations, sessions and the database cache that the rate limiter per person needs |
-| Authentication | Firebase Authentication, free Spark plan, in its own Firebase project | US only (F9) | The PDF's example ("z. B. Firebase Authentication"), with a console listing the users. Login runs in the browser with Firebase's SDK; Laravel verifies the ID token with a JWT library (F8), because there is no PHP Admin SDK (K1). Roles (reporter, facility team) are kept in Neon, keyed by the Firebase user ID |
+| Authentication | Firebase Authentication, free Spark plan, in its own Firebase project | US only (F9) | The PDF's example ("z. B. Firebase Authentication"), with a console listing the users. Login runs in the browser with Firebase's SDK; Laravel verifies the ID token with a JWT library (F8), because there is no PHP Admin SDK (K1). Roles (reporter, facility team) are kept in Neon, keyed by the Firebase user ID. Anyone can register; a new account stays pending until the facility team approves it, and only the operator grants the facility-team role (artisan command) |
 | AI service | Claude API, `claude-haiku-5-5` | Inference "global" or "us", storage US (D1) | Decision above |
-| Secrets | Claude API key, Neon connection string, as environment variables from the platform's secret store | – | Never in the repo or the image (finding A4) |
+| Secrets | Claude API key, Neon connection string, Laravel's `APP_KEY`: in Google Secret Manager, passed to the service as environment variables with pinned versions (G14) | `europe-west1` | Never in the repo or the image (finding A4); free up to 6 versions (G15) |
 
 Before the first deployment: a Google Cloud billing account with a budget alert and the spend cap for Cloud Run (course rule; G2, G3). Firebase stays in a separate project, because a billing account would move it to the Blaze plan (F2).
 
@@ -121,7 +121,7 @@ Source: [`architecture.drawio`](architecture.drawio), drawn with draw.io (deskto
 
 Region of data storage:
 
-- **Neon, AWS Frankfurt (EU):** reports, users and roles, sessions, rate-limit counters (N4).
+- **Neon, AWS Frankfurt (EU):** reports, users and roles, sessions, rate-limit counters (N4); encrypted at rest with AES-256 (N10).
 - **Firebase Authentication, US:** user accounts with email addresses (F9).
 - **Anthropic, US:** title, location and description of a fault, kept up to 30 days, up to 2 years if flagged (D1, D2, D3).
-- **Cloud Run:** processes requests in an EU region and stores nothing itself; the secrets come from the service's environment.
+- **Cloud Run:** processes requests in `europe-west1` (Belgium) and stores nothing itself (in-memory filesystem, G23); the secrets come from Secret Manager in the same region (G14).
