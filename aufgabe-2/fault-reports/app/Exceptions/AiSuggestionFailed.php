@@ -1,0 +1,25 @@
+<?php
+
+namespace App\Exceptions;
+
+use RuntimeException;
+use Throwable;
+
+/**
+ * No AI suggestion could be made. The message is safe to show to the person
+ * using the form: it never names operator details such as the .env file
+ * (finding AI-S6). What went wrong is in $case and in the log.
+ */
+class AiSuggestionFailed extends RuntimeException
+{
+    /** Probably temporary: the network, a timeout, an overloaded service or an unusable answer. */
+    public const TRY_AGAIN = 'The AI could not suggest a priority right now. Please try again, or choose a priority yourself.';
+
+    /** Needs the operator: switched off, no key, or a rejected key or request. */
+    public const UNAVAILABLE = 'AI suggestions are not available right now. Please choose a priority yourself.';
+
+    public function __construct(public readonly string $case, string $message, ?Throwable $previous = null)
+    {
+        parent::__construct($message, previous: $previous);
+    }
+}

@@ -4,14 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Enums\Priority;
 use App\Enums\ReportStatus;
+use App\Exceptions\AiSuggestionFailed;
 use App\Models\FaultReport;
+use App\Models\Setting;
 use App\Services\PrioritySuggester;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
-use RuntimeException;
 
 class FaultReportController extends Controller
 {
@@ -47,6 +48,8 @@ class FaultReportController extends Controller
 
         return view('reports.create', [
             'suggestion' => $request->session()->get('suggestion'),
+            // Without the AI, the form shows a note instead of the button.
+            'aiEnabled' => Setting::aiEnabled(),
         ]);
     }
 
@@ -62,23 +65,32 @@ class FaultReportController extends Controller
             'description' => ['required', 'string', 'max:5000'],
         ]);
 
+        // The kill switch (php artisan ai:off, decision 5c): no call at all.
+        if (! Setting::aiEnabled()) {
+            $request->session()->forget('suggestion');
+
+            return redirect()->route('reports.create')->withInput()
+                ->withErrors(['suggestion' => AiSuggestionFailed::UNAVAILABLE]);
+        }
+
         try {
             $suggestion = $suggester->suggest(
                 $validated['title'],
                 $validated['location'],
                 $validated['description'],
             );
-        } catch (RuntimeException $e) {
-            // Log the details (to stderr, see config/logging.php), show a short message.
-            report($e);
+        } catch (AiSuggestionFailed $e) {
+            // PrioritySuggester has logged the details; the message is safe to
+            // show (finding AI-S6).
             $request->session()->forget('suggestion');
 
             return redirect()->route('reports.create')->withInput()->withErrors(['suggestion' => $e->getMessage()]);
         }
 
         // Kept in the session, not in a hidden form field, so that the saved
-        // AI suggestion is really what Claude said.
-        $request->session()->put('suggestion', $suggestion);
+        // AI suggestion is really what Claude said; together with a
+        // fingerprint of the text it was made for (finding K2).
+        $request->session()->put('suggestion', [...$suggestion, 'text_hash' => $this->textHash($validated)]);
 
         // Leave out an earlier priority choice, so the new suggestion is preselected.
         return redirect()->route('reports.create')->withInput($request->except('reported_priority'));
@@ -97,21 +109,31 @@ class FaultReportController extends Controller
             'reported_priority' => ['required', Rule::enum(Priority::class)],
         ]);
 
-        // Take the suggestion out of the session (if there is one) and save it
-        // too, but only with a known priority: the database refuses others
-        // (finding Q3). The full check of the AI's answer comes in step 3.
+        // Take the suggestion out of the session (if there is one). It is
+        // saved only if it was made for exactly this text: after an edit, or
+        // from a second tab, it would describe another report (finding K2).
         $suggestion = $request->session()->pull('suggestion');
-        // tryFrom() needs a string (null is deprecated in PHP 8.3); without a
-        // suggestion, '' matches no priority and gives null (review R9).
+        if (($suggestion['text_hash'] ?? null) !== $this->textHash($validated)) {
+            $suggestion = null;
+        }
+
+        // And only with a known priority: the database refuses others (finding
+        // Q3). tryFrom() needs a string (null is deprecated in PHP 8.3);
+        // without a suggestion, '' matches no priority and gives null (R9).
         $aiPriority = Priority::tryFrom($suggestion['priority'] ?? '');
+        $aiFields = $aiPriority === null ? [] : [
+            'ai_priority' => $aiPriority,
+            'ai_reason' => $suggestion['reason'],
+            // Which model and prompt made it, and its tokens (finding K4).
+            'ai_model' => $suggestion['model'],
+            'ai_prompt_version' => $suggestion['prompt_version'],
+            'ai_input_tokens' => $suggestion['input_tokens'],
+            'ai_output_tokens' => $suggestion['output_tokens'],
+        ];
 
         // Created through the signed-in account, which sets user_id. Name and
         // email are no longer typed into the form; the account provides them.
-        $report = $request->user()->faultReports()->create([
-            ...$validated,
-            'ai_priority' => $aiPriority,
-            'ai_reason' => $aiPriority ? $suggestion['reason'] : null,
-        ]);
+        $report = $request->user()->faultReports()->create([...$validated, ...$aiFields]);
 
         return redirect()
             ->route('reports.show', $report)
@@ -159,5 +181,17 @@ class FaultReportController extends Controller
         ]);
 
         return redirect()->route('reports.show', $report)->with('status', 'Priority and status saved.');
+    }
+
+    /**
+     * A fingerprint of the text a suggestion was made for (finding K2).
+     * serialize() turns the three fields into one string that can't be
+     * confused with a different split of the same characters.
+     *
+     * @param  array<string, string>  $fields
+     */
+    private function textHash(array $fields): string
+    {
+        return hash('sha256', serialize([$fields['title'], $fields['location'], $fields['description']]));
     }
 }

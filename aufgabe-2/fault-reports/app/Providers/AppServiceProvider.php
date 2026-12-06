@@ -2,9 +2,11 @@
 
 namespace App\Providers;
 
+use Anthropic\Client;
 use App\Models\FaultReport;
 use App\Models\User;
 use Illuminate\Foundation\Events\DiagnosingHealth;
+use GuzzleHttp\Client as GuzzleClient;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
@@ -18,7 +20,25 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // One Claude client, with the limits from config/services.php. The
+        // timeouts are set on the HTTP client (Guzzle), because the SDK doesn't
+        // enforce them itself (finding A2). The key is passed even when empty:
+        // with no key at all, the SDK would look for other credentials on the
+        // machine. Tests give the client a fake HTTP client instead.
+        $this->app->singleton(Client::class, function () {
+            $config = config('services.anthropic');
+
+            return new Client(
+                apiKey: (string) $config['key'],
+                requestOptions: [
+                    'transporter' => new GuzzleClient([
+                        'timeout' => $config['timeout'],
+                        'connect_timeout' => $config['connect_timeout'],
+                    ]),
+                    'maxRetries' => $config['max_retries'],
+                ],
+            );
+        });
     }
 
     /**

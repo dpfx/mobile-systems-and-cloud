@@ -14,8 +14,17 @@ return [
     |
     */
 
+    // Claude, for "Suggest priority". The key is secret: .env locally, Secret
+    // Manager in production.
     'anthropic' => [
         'key' => env('ANTHROPIC_API_KEY'),
+        'model' => env('ANTHROPIC_MODEL', 'claude-haiku-5-5'),
+        // In seconds. The SDK doesn't enforce a timeout itself; the HTTP client
+        // does (finding A2). With one retry, a call takes at most about twice
+        // the timeout plus a short wait.
+        'timeout' => 10,
+        'connect_timeout' => 3,
+        'max_retries' => 1,
     ],
 
     // Firebase Authentication. None of these values is secret: the project ID

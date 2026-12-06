@@ -60,6 +60,9 @@ php artisan migrate
 php artisan db:seed    # optional: adds six invented sample reports
 ```
 
+The AI suggestion starts switched off. To use it, put an Anthropic API key into `ANTHROPIC_API_KEY` in `.env`
+and run `php artisan ai:on` (see "Admin tasks").
+
 Start the server on port 8001, so the prototype can keep port 8000:
 
 ```bash
@@ -100,7 +103,13 @@ their account can be changed.
 php artisan user:role person@example.org facility   # facility team; also approves the account
 php artisan user:role person@example.org reporter   # back to reporter
 php artisan user:status person@example.org rejected # block, or undo a decision (pending, approved)
+php artisan ai:on                                   # switch the AI suggestion on
+php artisan ai:off                                  # kill switch: no more calls to Claude
 ```
+
+The AI switch is stored in the `settings` table, so it takes effect at once, without a new deployment; a fresh
+copy starts with the AI off. If real feature flags are needed later (per person, or a gradual rollout), Laravel
+Pennant is Laravel's official package for that.
 
 Every account must confirm its email address before it can sign in; `user:role … facility` also refuses an
 unconfirmed account, as a second check.
@@ -122,33 +131,43 @@ to link the old account to the new one yet.
 | `app/Policies/FaultReportPolicy.php`, `app/Providers/AppServiceProvider.php` | Who may open which report, and who may set its final priority and status |
 | `app/Http/Controllers/RegistrationController.php`, `app/Policies/UserPolicy.php` | The facility team's list of registrations waiting for approval |
 | `app/Enums/` | The allowed values for roles, account status, priorities and report status |
-| `app/Console/Commands/` | The admin commands `user:role` and `user:status` |
+| `app/Console/Commands/` | The admin commands `user:role`, `user:status`, `ai:on` and `ai:off` |
 | `app/Http/Controllers/FaultReportController.php` | List, form, suggestion, saving, detail, and the facility team's priority and status |
-| `app/Services/PrioritySuggester.php` | The call to Claude |
-| `app/Models/` | Users (Firebase ID, role, status) and reports |
-| `database/migrations/` | The tables; the prototype's migrations plus the changes for sign-in, final priority and status |
+| `app/Services/PrioritySuggester.php` | The call to Claude and the check of its answer |
+| `app/Exceptions/AiSuggestionFailed.php` | A failed suggestion, with a message that can be shown to people |
+| `app/Models/` | Users (Firebase ID, role, status), reports, and app settings (the AI switch) |
+| `database/migrations/` | The tables; the prototype's migrations plus the changes for sign-in, final priority and status, settings and AI details |
 | `database/seeders/FaultReportSeeder.php` | Invented sample data |
 | `resources/views/` | The pages: sign-in, registration, password reset, account status, registrations, list, form, detail and errors |
 | `tests/Feature/`, `tests/js/` | PHP tests (`php artisan test`) and tests of the sign-in script (`npm test`) |
+| `tests/Concerns/FakesClaude.php` | Fake answers from Claude's API for the tests |
 
 ### How "Suggest priority" works
 
-1. The button sends the form to `POST /reports/suggest`. No JavaScript is involved.
-2. The server checks title, location and description, then sends only these three fields to Claude. Nothing
-   about the account (such as its email address) is sent.
-3. Claude must answer with JSON in a fixed shape (`priority`: high/medium/low, `reason`: text).
-4. The server keeps the answer in the session and redirects back to the form. The suggested priority is
-   pre-selected there.
-5. When the report is saved, the suggestion is taken from the session and stored with it, if its priority
-   is one of the known values. The browser can't change what is stored as the AI suggestion.
+1. The button sends the form to `POST /reports/suggest`. No JavaScript is involved. While the AI is switched
+   off, the form shows a note instead of the button, and the server makes no call.
+2. The server checks title, location and description, then sends only these three fields to Claude, between
+   `<report>` tags that the text can't close. Nothing about the account (such as its email address) is sent.
+3. Claude must answer with JSON in a fixed shape (`priority`: high/medium/low, `reason`: text). The server
+   checks the answer again: exactly these two fields, a known priority, and a reason of 1 to 300 characters.
+   A different answer, a refusal or a cut-off answer counts as no suggestion; nothing is repaired.
+4. The server keeps the answer in the session, with a fingerprint of the text, and redirects back to the form.
+   The suggested priority is pre-selected there.
+5. When the report is saved, the suggestion is stored with it, together with the model, the prompt version
+   and the tokens used, but only if the text is still the same. The browser can't change what is stored as
+   the AI suggestion.
 
 ## Good to know
 
 - Every click on "Suggest priority" is one paid API request. If `ANTHROPIC_API_KEY` is empty, the app shows
   a message and sends nothing.
-- If Claude fails, the user sees a short message, and the details go to the log. The log is written to
-  stderr as JSON (one line per entry), which Cloud Run passes to Cloud Logging; locally it appears in the
-  terminal running `php artisan serve`.
+- The model is set with `ANTHROPIC_MODEL` (default `claude-haiku-5-5`). A call waits at most 10 seconds (3 to
+  connect) and is retried once; the limits are in `config/services.php`.
+- If Claude fails, the person sees a short message ("try again" or "not available") and can choose a priority
+  themselves. The details go to the log, one line per failure (case, HTTP status, request ID, tokens), never
+  the report text or the key; every successful call logs its token usage. The log is written to stderr as
+  JSON (one line per entry), which Cloud Run passes to Cloud Logging; locally it appears in the terminal
+  running `php artisan serve`.
 - `/up` is the health check: status 200 when the app runs and the database answers, otherwise 500.
 - Dates are shown in UTC (`timezone` in `config/app.php`).
 - The server accepts a Firebase ID token only within 5 minutes of the sign-in; the browser hands it over at

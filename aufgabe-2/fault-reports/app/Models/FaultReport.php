@@ -23,6 +23,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'reported_priority',
     'ai_priority',
     'ai_reason',
+    'ai_model',
+    'ai_prompt_version',
+    'ai_input_tokens',
+    'ai_output_tokens',
 ])]
 class FaultReport extends Model
 {

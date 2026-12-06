@@ -45,6 +45,12 @@
             @if ($report->ai_priority)
                 <p class="mt-2 text-sm">Suggested priority: <x-priority-badge :priority="$report->ai_priority" /></p>
                 <p class="mt-2 text-sm text-slate-700">{{ $report->ai_reason }}</p>
+                {{-- For the facility team: which model and prompt made it (finding K4). --}}
+                @if ($showReporter && $report->ai_model)
+                    <p class="mt-2 text-xs text-slate-500">
+                        {{ $report->ai_model }}, prompt version {{ $report->ai_prompt_version }}
+                    </p>
+                @endif
             @else
                 <p class="mt-2 text-sm text-slate-600">No suggestion was requested for this report.</p>
             @endif

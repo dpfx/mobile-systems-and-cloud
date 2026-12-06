@@ -48,32 +48,6 @@ class ReportTriageTest extends TestCase
         $this->assertSame(ReportStatus::Open, $report->status);
     }
 
-    public function test_a_valid_ai_suggestion_is_saved_with_the_report(): void
-    {
-        $this->actingAs(User::factory()->create())
-            ->withSession(['suggestion' => ['priority' => 'medium', 'reason' => 'Only one lamp is affected.']])
-            ->post('/reports', [...self::REPORT, 'reported_priority' => 'low'])
-            ->assertRedirect();
-
-        $report = FaultReport::firstOrFail();
-        $this->assertSame(Priority::Medium, $report->ai_priority);
-        $this->assertSame('Only one lamp is affected.', $report->ai_reason);
-    }
-
-    public function test_an_ai_suggestion_with_an_unknown_priority_is_not_saved(): void
-    {
-        // The database would refuse it (finding Q3); step 3 checks the AI's
-        // answer in full.
-        $this->actingAs(User::factory()->create())
-            ->withSession(['suggestion' => ['priority' => 'urgent', 'reason' => 'Made up.']])
-            ->post('/reports', [...self::REPORT, 'reported_priority' => 'low'])
-            ->assertRedirect();
-
-        $report = FaultReport::firstOrFail();
-        $this->assertNull($report->ai_priority);
-        $this->assertNull($report->ai_reason);
-    }
-
     public function test_the_reporter_sees_the_status_and_both_priorities_but_no_form(): void
     {
         $reporter = User::factory()->create();

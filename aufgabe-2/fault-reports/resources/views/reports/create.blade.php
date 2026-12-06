@@ -33,17 +33,24 @@
             <div>
                 <p class="font-medium">Your priority</p>
                 <p class="text-sm text-slate-600">
-                    Let the AI suggest a priority, then keep it or choose another one. The facility team sets the
-                    final priority.
+                    @if ($aiEnabled)
+                        Let the AI suggest a priority, then keep it or choose another one.
+                    @else
+                        AI suggestions are switched off right now, so please choose a priority yourself.
+                    @endif
+                    The facility team sets the final priority.
                 </p>
             </div>
 
-            {{-- This button sends the same form to a different URL. "formnovalidate" stops
-                 the browser from asking for the priority first. --}}
-            <button type="submit" formaction="{{ route('reports.suggest') }}" formnovalidate
-                    class="w-full rounded-lg border border-blue-600 px-4 py-3 font-medium text-blue-700 hover:bg-blue-50">
-                Suggest priority
-            </button>
+            {{-- Only while the AI is switched on (php artisan ai:on). This button sends the
+                 same form to a different URL. "formnovalidate" stops the browser from asking
+                 for the priority first. --}}
+            @if ($aiEnabled)
+                <button type="submit" formaction="{{ route('reports.suggest') }}" formnovalidate
+                        class="w-full rounded-lg border border-blue-600 px-4 py-3 font-medium text-blue-700 hover:bg-blue-50">
+                    Suggest priority
+                </button>
+            @endif
             @error('suggestion') <p class="text-sm text-red-700">{{ $message }}</p> @enderror
 
             @if ($suggestion)
