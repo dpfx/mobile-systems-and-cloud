@@ -21,7 +21,7 @@
                         {{-- The facility team's approval list, with the number waiting (UserPolicy). --}}
                         @can('viewAny', \App\Models\User::class)
                             <a href="{{ route('registrations.index') }}" class="text-sm font-medium text-blue-700 hover:underline">
-                                Registrations ({{ \App\Models\User::pending()->count() }})
+                                Registrations ({{ \App\Models\User::awaitingApproval()->count() }})
                             </a>
                         @endcan
                         <a href="{{ route('reports.create') }}"

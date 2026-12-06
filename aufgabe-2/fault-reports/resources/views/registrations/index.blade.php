@@ -9,7 +9,9 @@
             @foreach ($accounts as $account)
                 <li class="rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200">
                     <p class="break-all font-medium">{{ $account->email }}</p>
-                    <p class="mt-1 text-xs text-slate-500">Registered on {{ $account->created_at->format('j M Y, H:i') }}</p>
+                    {{-- The account row is created at the first sign-in with a confirmed
+                         address, so this is when the wait began (review R8). --}}
+                    <p class="mt-1 text-xs text-slate-500">Waiting since {{ $account->created_at->format('j M Y, H:i') }}</p>
 
                     <div class="mt-3 grid grid-cols-2 gap-2">
                         <form method="POST" action="{{ route('registrations.approve', $account) }}">

@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
@@ -21,13 +22,21 @@ class UserPolicy
     }
 
     /**
-     * Approving or rejecting one registration, only while it is still pending:
-     * a second click, or a colleague's, can't change a decision.
+     * Approving or rejecting one registration: only a reporter's, and only
+     * while it is still pending, so a later click can't change a decision.
+     * Two clicks at the same moment are caught by the conditional write in
+     * RegistrationController (review R2).
      */
     public function decide(User $user, User $account): Response
     {
         if (! $user->isFacility()) {
             return Response::deny();
+        }
+
+        // Giving a facility-team account access again is a role decision,
+        // which stays with the operator (review R1).
+        if ($account->role !== UserRole::Reporter) {
+            return Response::deny('Facility-team accounts are managed by the operator, not in this list.');
         }
 
         return $account->status === UserStatus::Pending

@@ -22,7 +22,7 @@ class RegistrationController extends Controller
 
         return view('registrations.index', [
             // Oldest first: whoever has waited longest comes first.
-            'accounts' => User::pending()->oldest()->get(),
+            'accounts' => User::awaitingApproval()->oldest()->get(),
         ]);
     }
 
@@ -40,8 +40,13 @@ class RegistrationController extends Controller
     {
         Gate::authorize('decide', $account);
 
-        $account->status = $status;
-        $account->save();
+        // Changes the account only if it is still waiting at this moment. If two
+        // colleagues click at once, both pass the check above, but the second
+        // write finds nothing left to change (review R2).
+        $changed = User::awaitingApproval()->whereKey($account->id)->update(['status' => $status]);
+        if ($changed === 0) {
+            abort(403, 'This registration has already been decided.');
+        }
 
         // Who decided about whom, as IDs only: no email address in the log.
         Log::info('Registration decided', [

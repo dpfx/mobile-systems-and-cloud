@@ -49,5 +49,18 @@ class AppServiceProvider extends ServiceProvider
 
             return $reports->findOrFail($id);
         });
+
+        // {account} in the approval routes is looked up only for the facility
+        // team. Everyone else gets 403 for every number, whether the account
+        // exists or not, so the routes don't tell which IDs exist (review R3).
+        // Needed because Laravel resolves route parameters before the
+        // "approved" check runs (SubstituteBindings comes first).
+        Route::bind('account', function (string $id) {
+            /** @var User|null $user */
+            $user = Auth::user();
+            abort_unless($user?->isFacility(), 403);
+
+            return User::findOrFail($id);
+        });
     }
 }

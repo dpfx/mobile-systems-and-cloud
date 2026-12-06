@@ -67,12 +67,14 @@ class User extends Authenticatable
     }
 
     /**
-     * Accounts waiting for the facility team's approval: User::pending().
+     * Registrations the facility team decides in the app: pending reporters,
+     * used as User::awaitingApproval(). A pending facility-team account is the
+     * operator's matter (artisan), so it is left out (review R1).
      *
      * @param  Builder<User>  $query
      */
-    public function scopePending(Builder $query): void
+    public function scopeAwaitingApproval(Builder $query): void
     {
-        $query->where('status', UserStatus::Pending);
+        $query->where('status', UserStatus::Pending)->where('role', UserRole::Reporter);
     }
 }
