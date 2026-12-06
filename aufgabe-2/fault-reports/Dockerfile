@@ -1,0 +1,66 @@
+# The container image for Google Cloud Run (Part C step 6). Two stages: Node
+# builds the CSS and JavaScript, then the PHP stage becomes the image that runs.
+# The facts behind each step are in docs/research.md, topic 12 (IDs in brackets).
+
+# Stage 1: build the assets (Tailwind CSS and the sign-in script with Firebase).
+FROM node:26-trixie-slim AS assets
+WORKDIR /app
+# Exactly the versions in the lock file. .npmrc switches off the packages'
+# install scripts, as it does locally.
+COPY package.json package-lock.json .npmrc ./
+RUN npm ci
+# What the build reads: the Vite config and resources/ (CSS, JavaScript, and
+# the Blade views, which Tailwind scans for class names).
+COPY vite.config.js ./
+COPY resources ./resources
+RUN npm run build
+
+# Stage 2: the image that runs. PHP 8.3 with Apache on Debian trixie [DK1].
+FROM php:8.3-apache-trixie
+
+# The PostgreSQL driver for PDO, which needs the libpq headers [DK1, PH5].
+# unzip lets Composer unpack the packages.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libpq-dev unzip \
+    && rm -rf /var/lib/apt/lists/* \
+    && docker-php-ext-install pdo_pgsql
+
+# PHP's production settings [DK1], then ours on top: don't reveal the PHP
+# version, which the production file still does (expose_php = On) [PH3, PH4].
+RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+COPY docker/php/production.ini "$PHP_INI_DIR/conf.d/production.ini"
+
+# Apache:
+# - serve only public/, the folder with index.php [LV7]; the two sed lines for
+#   the document root are the snippet from the image's documentation [DK1]
+# - mod_rewrite for public/.htaccess, which sends every request to index.php
+# - listen on the port that Cloud Run passes in PORT (8080 by default); the
+#   sed line is the one from Google's PHP quickstart [G5, G23]
+# - no access log: Cloud Run already logs every request [G26]
+ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
+RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \
+    && sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf \
+    && a2enmod rewrite \
+    && sed -i 's/80/${PORT}/g' /etc/apache2/sites-available/000-default.conf /etc/apache2/ports.conf \
+    && sed -i '/CustomLog/d' /etc/apache2/sites-available/000-default.conf \
+    && a2disconf other-vhosts-access-log
+
+# Composer from its official image [DK4]. Installed here, it checks the
+# packages' requirements against this PHP and its extensions.
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+
+WORKDIR /var/www/html
+# The app, without what .dockerignore leaves out (.env files, tests, local
+# packages, caches and logs).
+COPY . .
+# Only the packages the app needs to run, with an optimised class map.
+RUN composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+# The built CSS and JavaScript from stage 1.
+COPY --from=assets /app/public/build ./public/build
+# Laravel writes to storage/ and bootstrap/cache/ [LV7]; Apache's workers run
+# as www-data.
+RUN chown -R www-data:www-data storage bootstrap/cache
+
+# At start: cache the configuration with the environment's variables, then run
+# Apache (docker/start.sh).
+CMD ["/var/www/html/docker/start.sh"]

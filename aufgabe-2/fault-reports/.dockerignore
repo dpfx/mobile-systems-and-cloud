@@ -1,0 +1,27 @@
+# Files that must not go into the image (see the Dockerfile). The patterns start
+# at this folder, the build context (docs/research.md, topic 12: DK5).
+
+# Secrets and local settings: .env, .env.production and the like.
+.env
+.env.*
+
+# Installed or built in the image itself, never copied from this machine.
+node_modules
+vendor
+public/build
+public/hot
+
+# Local caches and logs. The folders stay, through their .gitignore files.
+bootstrap/cache/*.php
+storage/**
+!storage/**/.gitignore
+
+# Not needed to run the app.
+tests
+phpunit.xml
+vitest.config.js
+.phpunit.result.cache
+.phpunit.cache
+compose.yaml
+docker/postgres
+*.log

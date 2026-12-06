@@ -93,6 +93,34 @@ lists.
 Local runs and the deployed app use the same Firebase project, so an account registered locally exists there
 too. Every account needs a real mailbox: Firebase sends the confirmation link itself, not through this app.
 
+## Container image
+
+The `Dockerfile` builds the image for Cloud Run in two stages: Node 26 builds the CSS and JavaScript, then the image
+that runs is PHP 8.3 with Apache (`php:8.3-apache-trixie`), with PHP's production settings plus `expose_php` off, the
+`pdo_pgsql` driver, and the Composer packages without the dev ones. `.dockerignore` keeps `.env` files, tests, local
+packages, caches and logs out of the image. Apache serves only `public/`, listens on the port in `PORT` (Cloud Run sets
+8080) and writes no access log, because Cloud Run logs every request itself. At start, `docker/start.sh` runs
+`php artisan optimize`, so that the cached configuration holds the variables of the environment the container runs in,
+and then starts Apache.
+
+To try it against the local Postgres container (Docker on Linux, where host networking lets the container reach
+127.0.0.1:5432):
+
+```bash
+docker build -t fault-reports .
+docker run --rm --network host --env-file ~/fault-reports-container.env -e PORT=8000 fault-reports
+```
+
+Then open <http://127.0.0.1:8000>. The env file holds the settings as plain `KEY=value` lines without quotes: at least
+`APP_ENV`, `APP_KEY`, `APP_URL`, the `DB_*` values and the Firebase web config. Keep it outside the repository, like
+`.env`. Settings that are missing fall back to the defaults in `config/`.
+
+Migrations run with the same image and another command; they don't need `APP_KEY`:
+
+```bash
+docker run --rm --network host --env-file ~/fault-reports-container.env fault-reports php artisan migrate --force
+```
+
 ## Admin tasks
 
 The facility team approves or rejects new registrations in the app, under **Registrations** in the header.
@@ -122,6 +150,8 @@ to link the old account to the new one yet.
 
 | File | What it does |
 | --- | --- |
+| `Dockerfile`, `.dockerignore` | The container image for Cloud Run, and what stays out of it |
+| `docker/start.sh`, `docker/php/production.ini` | What the container runs at start; PHP settings on top of PHP's production file |
 | `routes/web.php` | The routes: sign-in, registration, password reset, sign-out, account status; for approved accounts the report pages, the facility team's priority and status, and the registrations list |
 | `resources/js/login.js` | Sign-in, registration and password reset with Firebase in the browser; sends only the ID token to the server |
 | `resources/views/components/firebase-form.blade.php` | The form these three pages share, with Firebase's public web config |
