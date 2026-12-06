@@ -1086,6 +1086,41 @@ Quotes from F8, F10, F11 and F18 came through a fetch tool that returns at most 
 
 F13 contains a block titled "AI prompt for AI assistance" with "Help me use Firebase in my app." and "Always try to use **Firebase agent skills** for Firebase-related tasks."; several Firebase pages link an `llms.txt` index for AI tools. The fetching agents didn't follow them.
 
+### PHP libraries checked for the token check (2026-12-06)
+
+Added after review finding U1 of Part C step 2a ("can't we use an SDK instead?"). Read on **2026-12-06** from the libraries' own repositories, Packagist pages and documentation; these are community libraries, not Firebase products.
+
+| Fact | Quote or value | Src |
+|---|---|---|
+| Repositories moved | "The project moved from the `kreait` to the `beste` GitHub Organization in January 2026." The package names stay `kreait/*` | KR1 |
+| firebase-tokens release | 5.6.2: GitHub release 2026-10-09, CHANGELOG "5.6.2 - 2026-10-10"; licence MIT | KR1, KR2 |
+| PHP | `"php": "~8.3.0 \|\| ~8.4.0 \|\| ~8.5.0 \|\| ~8.6.0"` | KR2 |
+| Dependencies | ext-json, ext-openssl, `beste/clock`, `fig/http-message-util`, `guzzlehttp/guzzle`, `lcobucci/jwt ^5.2`, `psr/cache` | KR2 |
+| Usage | `IdTokenVerifier::createWithProjectId($projectId)`, then `verifyIdToken()` or `verifyIdTokenWithLeeway($idToken, $leewayInSeconds)` | KR1 |
+| Key URLs | The securetoken X.509 URL plus `https://www.googleapis.com/oauth2/v1/certs` and `…/identitytoolkit/v3/relyingparty/publicKeys`, merged and looked up by `kid` (`src/JWT/Action/FetchGooglePublicKeys.php`) | KR1 |
+| Cache | "The keys are cached in memory by default." A persistent cache must be PSR-6 (`CacheItemPoolInterface`) | KR1 |
+| Checks | `LooseValidAt` (checks `iat`, `nbf` and `exp` "when present"), `IssuedBy("https://securetoken.google.com/{$this->projectId}")`, `PermittedFor($this->projectId)`, `SignedWith(…Sha256…)`; `auth_time` must be present and in the past. `sub` and email: no check in the source (`src/JWT/Action/VerifyIdToken/WithLcobucciJWT.php`) | KR1, KR6 |
+| Emulator switch | If `FIREBASE_AUTH_EMULATOR_HOST` is non-empty, the signature is not checked (`WithLcobucciJWT.php`, `Util.php`) | KR1 |
+| Credentials | Project ID only | KR1 |
+| Past signature bug | CHANGELOG 5.1.0: "Fixed missing signature check when in non-emulated environments"; published security advisories: none | KR1 |
+| Full SDK releases | kreait/firebase-php 8.7.0 (2026-11-21); kreait/laravel-firebase 7.3.0 (2026-11-20, CHANGELOG 2026-11-21) with `"illuminate/support": "^12.0 \|\| ^13.0"`; licence MIT | KR3, KR5 |
+| Full SDK dependencies | 25 `require` entries in firebase-php, among them `google/auth`, `google/cloud-storage`, `firebase/php-jwt`, `kreait/firebase-tokens`, `lcobucci/jwt` | KR3 |
+| Full SDK token check | `verifyIdToken(Token\|string $idToken, bool $checkIfRevoked = false, ?int $leewayInSeconds = null)`, implemented with kreait/firebase-tokens | KR3 |
+| Full SDK credentials | "you must authenticate your requests to Firebase with Service Account credentials." Without them the Auth component throws "Unable to create an API client without credentials" | KR4, KR3 |
+| Revocation | `verifyIdToken($idTokenString, $checkIfRevoked = true)`, "requiring an extra network round trip" | KR4 |
+| Advisory | GHSA-4gjj-r7w8-42cq / CVE-2018-1000025, "Incorrect Access Control": firebase-php `>= 3.2.0, < 3.8.1` "does not verify for token signature" | KR7 |
+| Firebase's view | No Firebase page found that names these libraries; F8 says only "First, find a third-party JWT library for your language." | F8 |
+
+- KR1 https://github.com/beste/firebase-tokens-php (formerly kreait/firebase-tokens-php: README, CHANGELOG.md, source of 5.6.2, security advisories)
+- KR2 https://packagist.org/packages/kreait/firebase-tokens
+- KR3 https://github.com/beste/firebase-php (README, `src/Auth.php`, `src/Factory.php`) and https://packagist.org/packages/kreait/firebase-php
+- KR4 https://firebase-php.readthedocs.io/8.7.0/setup.html and https://firebase-php.readthedocs.io/8.7.0/authentication.html
+- KR5 https://github.com/beste/laravel-firebase (composer.json, CHANGELOG.md, `config/firebase.php`)
+- KR6 https://github.com/lcobucci/jwt/blob/5.6.x/docs/validating-tokens.md
+- KR7 https://github.com/advisories/GHSA-4gjj-r7w8-42cq
+
+**Observation (not a decision).** The token library would take over fetching the keys and part of the claim checks, but not the `sub` and email checks; the full SDK adds a service-account key, i.e. one more secret. **Decision U1 (student, 2026-12-06):** keep the own verifier for now; these libraries are the migration path when more is needed, e.g. revocation checks. The quotes were collected by a sub-agent; spot-check before quoting in the PDF.
+
 ## 10 · Deploying the Laravel backend on Cloud Run with Neon (Part C)
 
 **Question.** Part C deploys the reworked app as a container on Cloud Run, with Neon Postgres. What does Cloud Run cost per region, how does it receive secrets, how is the image built and stored, which limits apply, and which Neon and Laravel settings does the deployment need?

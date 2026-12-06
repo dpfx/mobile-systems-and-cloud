@@ -14,6 +14,16 @@ use Throwable;
  * Checks a Firebase ID token the way Firebase's docs describe for servers
  * without an Admin SDK ("Verify ID tokens using a third-party JWT library",
  * research.md topic 9, F8). Firebase has no Admin SDK for PHP.
+ *
+ * A maintained community library can replace this class when needed (review
+ * finding U1; facts in research.md topic 9, "PHP libraries checked"):
+ * - kreait/firebase-tokens: the token check only, needs just the project ID.
+ * - kreait/firebase-php (with kreait/laravel-firebase): a full Admin SDK that
+ *   can also check whether a token was revoked, but needs a service-account
+ *   key, i.e. one more secret.
+ * We keep this class for now: it follows Firebase's checklist exactly, while
+ * the token library skips the sub and email checks (we would keep them),
+ * trusts two more key URLs and adds dependencies.
  */
 class FirebaseTokenVerifier
 {
