@@ -27,8 +27,8 @@ class LoginController extends Controller
      * in; an older token may have been copied from somewhere else. Firebase
      * recommends this check before turning an ID token into a session: "For
      * sensitive applications, the auth_time should be checked before issuing
-     * the session cookie", with 5 minutes in its examples
-     * (https://firebase.google.com/docs/auth/admin/manage-cookies).
+     * the session cookie", with 5 minutes in its examples (research.md
+     * topic 9, F25).
      */
     private const MAX_SIGN_IN_AGE_SECONDS = 5 * 60;
 

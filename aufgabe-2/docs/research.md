@@ -966,6 +966,7 @@ All pages in this section were read on **2026-12-05**; pages already cited keep 
 | Checking a token without the Admin SDK | Fetch Firebase's public X.509 certificates, cache them for `max-age`, check the RS256 signature with the key named by `kid`, then the claims `exp`, `iat`, `aud`, `iss`, `sub`, `auth_time` | F8 |
 | Token lifetime | One hour; checking revocation is described only for the Admin SDK | F18 |
 | Is the web config secret? | No: "non-secret identifiers"; the API key must stay restricted to Firebase APIs | F10, F11 |
+| Recent sign-in | For sensitive applications, check `auth_time` before turning an ID token into a session (examples: 5 minutes) | F25 |
 | Sign-in in the browser | npm package `firebase`; `signInWithEmailAndPassword`, `createUserWithEmailAndPassword`, `getIdToken` | F12, F13, F20 |
 | Can sign-up be switched off? | Yes, in the Authentication settings; whether this needs Identity Platform: not stated | F15 |
 | PHP library | `firebase/php-jwt` 7.2.2: no runtime dependencies, checks signature, `exp`, `nbf`, `iat`; the caller checks `aud`, `iss`, `sub`, `auth_time`. Google's `google/auth` is documented only for Google sign-in and IAP tokens | J1, J2, J3 |
@@ -987,6 +988,8 @@ All pages in this section were read on **2026-12-05**; pages already cited keep 
 | `email_verified` | "Whether or not the email of the user to whom the ID token belongs is verified, provided the user has an email." | F19 |
 | Lifetime | "Firebase ID tokens are short lived and last for an hour; the refresh token can be used to retrieve new ID tokens." | F18 |
 | Revocation | "Because Firebase ID tokens are stateless JWTs" … "performing this check on your server is an expensive operation"; with the Admin SDK "the additional checkRevoked boolean flag has to be passed to verifyIdToken". A server-side check without the Admin SDK: not stated | F18 |
+| Recent sign-in | Read 2026-12-06: "For sensitive applications, the `auth_time` should be checked before issuing the session cookie, minimizing the window of attack in case an ID token is stolen:"; comment in the examples: "Only process if the user just signed in in the last 5 minutes." | F25 |
+| CSRF | Read 2026-12-06: "Appropriate measures should be taken to prevent cross-site request forgery (CSRF) attacks." | F25 |
 
 #### Web config and API key
 
@@ -1045,6 +1048,7 @@ All pages in this section were read on **2026-12-05**; pages already cited keep 
 - F22 https://firebase.google.com/docs/auth/admin/create-custom-tokens
 - F23 https://firebase.google.com/docs/auth (section "Identity Platform")
 - F24 https://docs.cloud.google.com/identity-platform/docs/product-comparison
+- F25 https://firebase.google.com/docs/auth/admin/manage-cookies (read 2026-12-06; the page shows no date)
 - G7 https://docs.cloud.google.com/iam/docs/service-account-creds
 - G8 https://docs.cloud.google.com/endpoints/docs/openapi/authenticating-users-firebase
 - G9 https://docs.cloud.google.com/php/getting-started/authenticate-users
@@ -1057,7 +1061,7 @@ All pages in this section were read on **2026-12-05**; pages already cited keep 
 
 1. **`getToken`:** the modular snippet on F14 has the comment "Use User.getToken() instead."; the API reference has only `getIdToken` (F20). Probably a typo.
 2. **Sign-in errors:** the v8 reference lists `auth/user-not-found` and `auth/wrong-password` (F21); with email enumeration protection, on by default since 2023-09-15, invalid sign-ins return `INVALID_LOGIN_CREDENTIALS` (F17).
-3. **`localhost`:** F16 still says "The `localhost` domain is added by default" next to the dated note that this stopped for projects created after April 28, 2025.
+3. **`localhost`:** F16 still says "The `localhost` domain is added by default" next to the dated note that this stopped for projects created after April 28, 2025. Measured: the Firebase project created for this app in December 2026 lists `localhost` as a "Default" authorized domain (Firebase console, the student's screenshot of 2026-12-06); not explained.
 4. **Daily vs monthly users:** firebase.google.com/pricing (F1) shows Spark "With Identity Platform" as "50K MAUs"; F23 and the limits page (F5) give 3,000 daily active users.
 5. **php-jwt HTTP client:** the README says "can be any PSR-7 compatible HTTP client", the code type-hints a PSR-18 `ClientInterface` (J1).
 6. **php-jwt request limit:** the README says "the JWKS URI will not make more than 10 requests a second", the code has `private $maxCallsPerMinute = 10;` (J1).
@@ -1139,6 +1143,7 @@ All pages in this section were read on **2026-12-05**; pages already cited keep 
 | Container | Listen on `PORT` (8080 by default); in-memory filesystem; stdout and stderr go to Cloud Logging, one-line JSON is parsed | G23, G26 |
 | Neon | Postgres 18 by default; pooled connection for app traffic, direct connection for migrations; wakes "within a few hundred milliseconds"; AES-256 at rest | N4, N6–N10 |
 | Laravel | `--env` loads `.env.[env]`; trusted proxies in `bootstrap/app.php`; several rate limits per user need unique keys; pooled PostgreSQL connections | LV4–LV10 |
+| Staging (read 2026-12-06) | Neon branch (copy-on-write; 10 per project on Free, sharing the project's 100 CU-hours) or a separate Neon project; a separate Firebase project per environment (Firebase's recommendation); Cloud Run: a second service or project, or a tagged revision without traffic | N1, N2, N12, F26, F27, G11, G27, G28 |
 
 ### Details
 
@@ -1220,6 +1225,21 @@ All pages in this section were read on **2026-12-05**; pages already cited keep 
 | Limiter store | "Typically, the rate limiter utilizes your default application cache as defined by the `default` key"; a `limiter` key in `config/cache.php` selects another store; "When using the `redis`, `memcached`, or `database` cache stores, this value is incremented atomically" | LV9 |
 | Pooled PostgreSQL | `'pooled' => env('DB_POOLED', false),`; "When a PostgreSQL connection is configured as pooled, Laravel automatically enables emulated prepares for the pooled connection." "Laravel automatically uses the direct connection for migrations, schema dumps and restores, `db:wipe`, `db:show`, and `db:table`." | LV10 |
 
+
+#### Environments and staging (read 2026-12-06)
+
+| Fact | Quote | Src |
+|---|---|---|
+| Neon branch | "A branch is a copy-on-write clone of your data." | N12 |
+| Neon Free plan | "10 branches/project", "Extra branches are not available on the Free plan.", "100 CU-hours/project/month", "All computes in your project count toward usage", "100 projects" | N1, N2 |
+| Firebase environments | "Firebase recommends using a separate Firebase project for each environment in your development workflow." | F26 |
+| Firebase project quota | Spark accounts can create a limited number of projects, "usually around 5-10" | F27 |
+| Cloud Run services | "Maximum number of services 1000 per project and region" | G27 |
+| Free tier across projects | "The free tier usage is aggregated across projects by billing account and resets every month" | G11 |
+| Testing a revision | `gcloud run deploy … --no-traffic --tag TAG`: "The tag lets you directly test the new revision at a specific URL, without serving traffic." Staging: "Deploy the container to a Google Cloud project that you use only for staging, serving no traffic, and test against a tagged revision." | G28 |
+
+Interpretation: a staging branch inside the production Neon project shares that project's 100 CU-hours; a separate Neon project gets its own (from "All computes in your project count toward usage" and "100 CU-hours/project/month").
+
 - G1 https://docs.cloud.google.com/free/docs/free-cloud-features (read again)
 - G6 https://docs.cloud.google.com/run/docs/locations (read again)
 - G11 https://cloud.google.com/run/pricing
@@ -1237,7 +1257,11 @@ All pages in this section were read on **2026-12-05**; pages already cited keep 
 - G23 https://docs.cloud.google.com/run/docs/container-contract
 - G24 https://docs.cloud.google.com/run/docs/triggering/https-request
 - G25 https://docs.cloud.google.com/functions/docs/reference/headers
+- G11 read again on 2026-12-06 (free tier across projects)
 - G26 https://docs.cloud.google.com/run/docs/logging
+- G27 https://docs.cloud.google.com/run/quotas (read 2026-12-06)
+- G28 https://docs.cloud.google.com/run/docs/rollouts-rollbacks-traffic-migration (read 2026-12-06)
+- N1 https://neon.com/pricing and N2 https://neon.com/docs/introduction/plans (read again 2026-12-06)
 - N4 https://neon.com/docs/guides/laravel (read again; page shows "last updated 2026-11-19")
 - N6 https://neon.com/docs/postgresql/postgres-version-policy (page shows "last updated 2026-11-20")
 - N7 https://neon.com/docs/connect/connection-pooling
@@ -1245,6 +1269,7 @@ All pages in this section were read on **2026-12-05**; pages already cited keep 
 - N9 https://neon.com/docs/connect/connection-latency
 - N10 https://neon.com/docs/security/security-overview
 - N11 https://neon.com/docs/manage/projects
+- N12 https://neon.com/docs/introduction/branching (read 2026-12-06)
 - LV4 https://laravel.com/docs/13.x/configuration
 - LV5 https://laravel.com/docs/13.x/requests
 - LV6 https://laravel.com/docs/13.x/logging
@@ -1252,6 +1277,8 @@ All pages in this section were read on **2026-12-05**; pages already cited keep 
 - LV8 https://laravel.com/docs/13.x/routing
 - LV9 https://laravel.com/docs/13.x/rate-limiting
 - LV10 https://laravel.com/docs/13.x/database
+- F26 https://firebase.google.com/docs/projects/dev-workflows/general-best-practices and https://firebase.google.com/docs/projects/dev-workflows/overview-environments (read 2026-12-06)
+- F27 https://firebase.google.com/docs/projects/learn-more (read 2026-12-06)
 
 ### Contradictions in the official pages
 

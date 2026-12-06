@@ -33,7 +33,7 @@ Deliverables from `../aufgabe-2.pdf` (pages 8–9) and the general rules (pages 
 
 ## Part C – Implementation
 - [x] Decided: new development or rework of the prototype (the PDF allows both): **rework**; the final app lives in `aufgabe-2/fault-reports/`, a copy of the prototype, which stays unchanged in `aufgabe-2/prototype/` for Part A's references
-- [ ] Authentication; each person sees only their own reports
+- [x] Authentication; each person sees only their own reports: Firebase Authentication (email and password, verified email, password reset), ID token checked on the server, new accounts approved by the facility team, policies per report; steps 2a and 2b with their reviews (`2006730` to `6b07d81`). Runs locally; the cloud deployment follows in step 6
 - [ ] No API key of the AI service in the app
 - [ ] Structured AI answer (JSON), validated on the server (allowed values, lengths); defined behaviour on invalid answer, timeout and outage of the AI service
 - [ ] Storage in a cloud database

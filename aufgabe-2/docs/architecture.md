@@ -113,6 +113,24 @@ Alternatives not chosen:
 - **Database:** Supabase ("Free projects are paused after 1 week of inactivity", S1). Cloud Firestore (NoSQL: no Eloquent, migrations or cache store for Laravel, so the data layer and the rate limiter would have to be rewritten; interpretation).
 - **Authentication:** Laravel's built-in login (data in the EU, but no auth console of its own). WorkOS AuthKit (data location not stated, WO1). Neon Auth (PHP support not stated, N5).
 
+
+## Environments
+
+Facts in `research.md` topic 10 ("Environments and staging").
+
+| Environment | App | Database | Firebase Authentication | Settings and secrets |
+|---|---|---|---|---|
+| Local development | `php artisan serve` on the developer's machine | Postgres 18 in Docker, database `fault_reports` | The production project; `localhost` is an authorized domain there (`research.md` topic 9, contradiction 3); real accounts with real mailboxes | `.env` (not in Git) |
+| Automated tests | `php artisan test` (PHPUnit) and `npm test` (Vitest) | Postgres in Docker, database `fault_reports_test`; each test rolls back its changes | None: PHPUnit checks self-made tokens against faked Google certificates or fakes the token check, Vitest fakes the SDK; `phpunit.xml` sets invented web config | `phpunit.xml` overrides `.env` |
+| Production (step 6) | Cloud Run, `europe-west1` | Neon, Frankfurt | The one Firebase project | Secret Manager (G14) |
+
+There is no staging environment (decided for this project): one person develops it, it has no users yet, and changes are checked locally and by the tests. Sharing the Firebase project between local development and production is a simplification; Firebase itself recommends one project per environment (F26). How staging would be added, for example for Task 3's deployment pipeline:
+
+- **Database:** a Neon branch of the production database, "a copy-on-write clone of your data" (N12). On the Free plan, a project has 10 branches, but all its computes share the project's 100 CU-hours (N1, N2), so a busy staging branch would use up production's allowance; a separate Neon project has its own (interpretation).
+- **Authentication:** a second Firebase project, as Firebase recommends (F26); a Spark account can create "usually around 5-10" projects (F27).
+- **App:** a second Cloud Run service (up to 1,000 per project and region, G27) or a Google Cloud project "that you use only for staging" (G28); the free tier is shared by all projects of one billing account (G11). A new release can also be deployed to production with `--no-traffic --tag` and tested at its own URL before it gets traffic (G28).
+- **Settings:** own secrets and web config per environment; the code doesn't change, because all of it comes from environment variables.
+
 ## Architecture drawing
 
 ![Architecture of V2: components, data flows, trust boundaries and regions](architecture.png)
