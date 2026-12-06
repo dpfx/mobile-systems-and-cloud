@@ -97,6 +97,22 @@ class ReportListTest extends TestCase
             ->assertSee(route('reports.index', ['page' => 1]), false);
     }
 
+    public function test_the_page_links_have_plain_labels_and_no_dark_or_focus_overrides(): void
+    {
+        // Review R2 of step 5a: our copy of Laravel's view
+        // (resources/views/vendor/pagination/tailwind.blade.php). On the last
+        // page, "previous" is a link and "next" is disabled; both have labels.
+        $reporter = User::factory()->create();
+        FaultReport::factory()->for($reporter)->count((new FaultReport)->getPerPage() + 1)->create();
+
+        $this->actingAs($reporter)->get('/?page=2')
+            ->assertSee('aria-label="Previous page"', false)
+            ->assertSee('aria-label="Next page"', false)
+            ->assertDontSee('&amp;laquo;', false)
+            ->assertDontSee('focus:outline-none', false)
+            ->assertDontSee('dark:', false);
+    }
+
     public function test_the_order_of_the_list_has_an_index(): void
     {
         $this->assertTrue(Schema::hasIndex('fault_reports', ['created_at', 'id']));

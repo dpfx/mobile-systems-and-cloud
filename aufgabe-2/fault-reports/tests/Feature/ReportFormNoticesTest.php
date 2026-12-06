@@ -23,7 +23,7 @@ class ReportFormNoticesTest extends TestCase
         Setting::setAiEnabled($aiEnabled);
 
         $this->actingAs(User::factory()->create())->get('/reports/create')
-            ->assertSee('call <strong>112</strong> first', false)
+            ->assertSee('get to safety and call <strong>112</strong>', false)
             ->assertSee('This form is not an emergency channel.');
     }
 

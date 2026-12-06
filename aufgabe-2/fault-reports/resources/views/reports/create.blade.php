@@ -4,7 +4,7 @@
     {{-- Finding K3: an acute danger must not wait for the facility team. --}}
     <p class="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900">
         <strong>Emergency?</strong> If people are in danger (fire, smoke, a smell of gas, flooding or an injury),
-        call <strong>112</strong> first. This form is not an emergency channel.
+        get to safety and call <strong>112</strong>. This form is not an emergency channel.
     </p>
 
     <form method="POST" action="{{ route('reports.store') }}"
