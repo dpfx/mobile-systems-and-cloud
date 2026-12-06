@@ -27,7 +27,11 @@ return Application::configure(basePath: dirname(__DIR__))
             headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO,
         );
 
-        $middleware->append(SecurityHeaders::class);
+        // prepend, not append: as the outermost middleware it also adds the
+        // headers to responses that Laravel's own middleware creates before a
+        // route runs, e.g. 413 for a too large request or 503 in maintenance
+        // mode (review R6).
+        $middleware->prepend(SecurityHeaders::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

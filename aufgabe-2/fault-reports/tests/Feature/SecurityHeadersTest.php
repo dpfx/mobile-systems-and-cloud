@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 /**
- * Finding S4: every response carries the security headers.
+ * Finding S4 and review findings R5 and R6: every response carries the
+ * complete set of security headers, error responses included.
  */
 class SecurityHeadersTest extends TestCase
 {
@@ -17,13 +19,21 @@ class SecurityHeadersTest extends TestCase
         $response = $this->get('/');
 
         $response->assertOk();
-        $response->assertHeader('X-Frame-Options', 'DENY');
-        $response->assertHeader('X-Content-Type-Options', 'nosniff');
-        $response->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+        $this->assertSecurityHeaders($response);
+    }
 
-        $csp = $response->headers->get('Content-Security-Policy');
-        $this->assertStringContainsString("default-src 'self'", $csp);
-        $this->assertStringContainsString("frame-ancestors 'none'", $csp);
+    public function test_error_responses_send_the_security_headers_too(): void
+    {
+        // A route that doesn't exist.
+        $notFound = $this->get('/no-such-page');
+        $notFound->assertNotFound();
+        $this->assertSecurityHeaders($notFound);
+
+        // A request that claims to be larger than PHP's post_max_size. Laravel's
+        // ValidatePostSize middleware rejects it before any route runs.
+        $tooLarge = $this->withServerVariables(['CONTENT_LENGTH' => PHP_INT_MAX])->post('/reports');
+        $tooLarge->assertStatus(413);
+        $this->assertSecurityHeaders($tooLarge);
     }
 
     public function test_inline_styles_carry_the_nonce_from_the_policy(): void
@@ -47,5 +57,27 @@ class SecurityHeadersTest extends TestCase
         $this->get('http://localhost/')->assertHeaderMissing('Strict-Transport-Security');
 
         $this->get('https://localhost/')->assertHeader('Strict-Transport-Security', 'max-age=31536000');
+    }
+
+    /**
+     * Checks all headers, and the whole policy rather than parts of it, so that
+     * removing any directive makes the test fail.
+     */
+    private function assertSecurityHeaders(TestResponse $response): void
+    {
+        $response->assertHeader('X-Frame-Options', 'DENY');
+        $response->assertHeader('X-Content-Type-Options', 'nosniff');
+        $response->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+
+        // The nonce changes with every request, so take it from the header.
+        $csp = (string) $response->headers->get('Content-Security-Policy');
+        preg_match("/'nonce-([^']+)'/", $csp, $match);
+        $this->assertNotEmpty($match, 'The policy has no nonce.');
+
+        $this->assertSame(
+            "default-src 'self'; style-src 'self' 'nonce-{$match[1]}'; img-src 'self' data:; "
+            ."object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+            $csp,
+        );
     }
 }
