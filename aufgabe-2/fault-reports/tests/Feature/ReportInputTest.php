@@ -107,7 +107,7 @@ class ReportInputTest extends TestCase
         $text = [
             'title' => 'Leak 💧 in Gebäude B – Raum 1.21',
             'location' => 'Bâtiment C, salle 2.14 👨‍👩‍👧',
-            'description' => "First line\r\nSecond line\n\tIndented line",
+            'description' => "First line\r\nSecond line\rThird line\n\tIndented line",
         ];
 
         $this->actingAs(User::factory()->create())->post('/reports', [...$text, 'reported_priority' => 'low'])
@@ -116,6 +116,20 @@ class ReportInputTest extends TestCase
         $report = FaultReport::sole();
         $this->assertSame($text['title'], $report->title);
         $this->assertSame($text['location'], $report->location);
-        $this->assertSame($text['description'], $report->description);
+        // Every line break is saved as LF (review E1 of step 4).
+        $this->assertSame("First line\nSecond line\nThird line\n\tIndented line", $report->description);
+    }
+
+    public function test_a_line_break_counts_as_one_character_like_in_the_form(): void
+    {
+        // Review E1 of step 4: 11 lines of 90 characters and 10 line breaks
+        // are 1,000 characters for the form, but arrive with CR LF (1,010).
+        $lines = array_fill(0, 11, str_repeat('x', 90));
+
+        $this->actingAs(User::factory()->create())
+            ->post('/reports', [...self::REPORT, 'reported_priority' => 'low', 'description' => implode("\r\n", $lines)])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(implode("\n", $lines), FaultReport::sole()->description);
     }
 }

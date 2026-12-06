@@ -104,6 +104,21 @@ class ReportSuggestionTest extends TestCase
         $this->assertNull($report->ai_model);
     }
 
+    public function test_a_suggestion_for_text_with_line_breaks_is_saved_with_it(): void
+    {
+        // Review E1 of step 4: both actions change CR LF to LF, so the
+        // fingerprint made for the suggestion still matches when saving.
+        Setting::setAiEnabled(true);
+        $this->fakeClaude([$this->claudeSuggestion('high', 'Water is damaging the ceiling.')]);
+        $reporter = User::factory()->create();
+        $report = [...self::REPORT, 'description' => "Water drips onto a shelf.\r\nThe books are wet."];
+
+        $this->actingAs($reporter)->post('/reports/suggest', $report);
+        $this->actingAs($reporter)->post('/reports', [...$report, 'reported_priority' => 'high']);
+
+        $this->assertSame(Priority::High, FaultReport::firstOrFail()->ai_priority);
+    }
+
     public function test_a_suggestion_survives_a_failed_save_with_the_same_text(): void
     {
         // Review R8: saving without a priority fails; the suggestion stays

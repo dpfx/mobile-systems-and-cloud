@@ -81,6 +81,7 @@ class FaultReportController extends Controller
     public function suggest(Request $request, PrioritySuggester $suggester)
     {
         // Claude only needs the fault itself to suggest a priority.
+        $this->normalizeLineBreaks($request);
         $validated = $request->validate($this->textRules(), self::TEXT_MESSAGES);
 
         // The kill switch (php artisan ai:off, decision 5c): no call at all.
@@ -119,6 +120,7 @@ class FaultReportController extends Controller
      */
     public function store(Request $request)
     {
+        $this->normalizeLineBreaks($request);
         $validated = $request->validate([
             ...$this->textRules(),
             // The reporter's view; the facility team sets the final priority.
@@ -221,6 +223,23 @@ class FaultReportController extends Controller
             'location' => ['required', 'string', 'max:'.FaultReport::MAX_LOCATION_LENGTH, $noControlCharacters],
             'description' => ['required', 'string', 'max:'.FaultReport::MAX_DESCRIPTION_LENGTH, $noControlCharacters],
         ];
+    }
+
+    /**
+     * Browsers send a line break as CR LF, but count it as one character for
+     * the form's maxlength. So line breaks become LF before the check, and
+     * the server counts like the form (review E1 of step 4). A lone CR
+     * becomes LF too. Both suggest() and store() do this, so the fingerprint
+     * of a suggestion still matches when the report is saved.
+     */
+    private function normalizeLineBreaks(Request $request): void
+    {
+        foreach (['title', 'location', 'description'] as $field) {
+            $value = $request->input($field);
+            if (is_string($value)) {
+                $request->merge([$field => str_replace(["\r\n", "\r"], "\n", $value)]);
+            }
+        }
     }
 
     /**
