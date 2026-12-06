@@ -24,12 +24,16 @@ class SecurityHeaders
 
         // The browser may load scripts, styles, fonts and data only from this
         // app, and no other site may show it in a frame. The sign-in script may
-        // also talk to the two Firebase hosts the SDK calls (read from the
-        // installed SDK 13.4.0: identitytoolkit for sign-in and registration,
-        // securetoken for ID tokens).
+        // also talk to Firebase's sign-in host, identitytoolkit: sign-in,
+        // registration and Firebase's emails go there (read from the installed
+        // SDK 13.4.0). The SDK's other host, securetoken, only renews a token
+        // shortly before it expires, which never happens here: the token is
+        // handed over seconds after the sign-in (review R4).
+        // If reCAPTCHA protection for sign-in is ever switched on in Firebase,
+        // the SDK loads a script from www.google.com; this policy would block it.
         $response->headers->set('Content-Security-Policy', implode('; ', [
             "default-src 'self'",
-            "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com",
+            "connect-src 'self' https://identitytoolkit.googleapis.com",
             "style-src 'self' 'nonce-".Vite::cspNonce()."'",
             "img-src 'self' data:",
             "object-src 'none'",
