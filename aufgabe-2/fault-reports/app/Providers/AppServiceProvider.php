@@ -80,7 +80,7 @@ class AppServiceProvider extends ServiceProvider
         // team. Everyone else gets 403 for every number, whether the account
         // exists or not, so the routes don't tell which IDs exist (review R3).
         // Needed because Laravel resolves route parameters before the
-        // "approved" check runs (SubstituteBindings comes first).
+        // controller checks who may decide (UserPolicy).
         Route::bind('account', function (string $id) {
             /** @var User|null $user */
             $user = Auth::user();
@@ -94,13 +94,15 @@ class AppServiceProvider extends ServiceProvider
 
     /**
      * The rate limits of decision 4b against runaway costs (finding S2). The
-     * "throttle" middleware in routes/web.php uses them by name. For each
-     * request, Laravel first checks all of its limits, then counts the request
-     * for each of them, and only then runs the controller. So a refused
-     * request isn't counted, and one that fails later (e.g. Claude doesn't
-     * answer) is (decision 5b). Each limit of one name gets its own key
-     * ("by"), as Laravel's documentation asks for. The counters are kept in
-     * the default cache (CACHE_STORE; the database in production).
+     * "throttle" middleware in routes/web.php uses them by name. It runs after
+     * the sign-in and "approved" checks (bootstrap/app.php), so only approved
+     * accounts are counted. For each request, Laravel first checks all of its
+     * limits, then counts the request for each of them, and only then runs
+     * the controller. So a refused request isn't counted, and one that fails
+     * later (e.g. Claude doesn't answer) is (decision 5b). Each limit of one
+     * name gets its own key ("by"), as Laravel's documentation asks for. The
+     * counters are kept in the default cache (CACHE_STORE; the database in
+     * production).
      *
      * A refused request goes back to its page with a message, instead of
      * Laravel's 429 page (step 4, decision 2).

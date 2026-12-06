@@ -174,10 +174,12 @@ class RegistrationTest extends TestCase
 
     public function test_a_rejected_account_cannot_approve_anyone(): void
     {
+        // The status page, as for pending accounts: since review R1 of step 4,
+        // "approved" runs before {account} is looked up (bootstrap/app.php).
         $account = User::factory()->pending()->create();
 
         $this->actingAs(User::factory()->rejected()->create())->post(route('registrations.approve', $account))
-            ->assertForbidden();
+            ->assertRedirect(route('account.status'));
 
         $this->assertSame(UserStatus::Pending, $account->fresh()->status);
     }

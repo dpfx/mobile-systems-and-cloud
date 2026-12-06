@@ -6,6 +6,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -36,6 +37,17 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // The name used in routes/web.php for "approved accounts only".
         $middleware->alias(['approved' => EnsureUserIsApproved::class]);
+
+        // "approved" runs before the rate limits (review R1 of step 4).
+        // Laravel sorts some middleware by a priority list, and the rate
+        // limiter (throttle) is on it, right after the sign-in check;
+        // "approved" isn't, so it would run only after the throttle. Then
+        // requests from pending and rejected accounts would be counted, also
+        // in the daily total for everyone.
+        $middleware->prependToPriorityList(
+            before: ThrottleRequests::class,
+            prepend: EnsureUserIsApproved::class,
+        );
 
         // Signed-in people who open /login go to their reports. (Guests who open
         // a protected page go to the route named "login", Laravel's default.)

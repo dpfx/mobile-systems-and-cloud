@@ -139,6 +139,25 @@ class RateLimitTest extends TestCase
         $this->assertCount(2, $this->claudeRequests);
     }
 
+    public function test_pending_and_rejected_accounts_do_not_use_up_the_daily_total(): void
+    {
+        // Review R1: they are sent to the status page before the limits are
+        // counted. Otherwise four requests from them would use up a total of 2.
+        config(['limits.ai_suggestions_per_day_total' => 2]);
+        Setting::setAiEnabled(true);
+        $this->fakeClaude($this->suggestions(1));
+
+        foreach ([User::factory()->pending()->create(), User::factory()->rejected()->create()] as $account) {
+            for ($i = 0; $i < 2; $i++) {
+                $this->actingAs($account)->post('/reports/suggest', self::REPORT)
+                    ->assertRedirect(route('account.status'));
+            }
+        }
+
+        $this->actingAs(User::factory()->create())->post('/reports/suggest', self::REPORT)->assertSessionHasNoErrors();
+        $this->assertCount(1, $this->claudeRequests);
+    }
+
     public function test_the_eleventh_report_within_an_hour_is_refused_and_the_text_is_kept(): void
     {
         $reporter = User::factory()->create();
