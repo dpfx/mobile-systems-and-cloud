@@ -17,7 +17,7 @@ Deliverables from `../aufgabe-2.pdf` (pages 8–9) and the general rules (pages 
 - [x] Prototype generated (Claude Opus 5.5, separate project), copied unchanged into `aufgabe-2/prototype/` (without `vendor/`, `node_modules/`, `.env`) and committed as "raw AI output: prototype" (`fdde36c`; `.env.example` added in `6ccd6c3`)
 - [ ] `firebase_example` in the repo (if used)
 - [x] Prototype running locally (2026-11-29, for A.2): with its own defaults from `.env.example`, invented seed data, `php artisan serve` on 127.0.0.1:8000, no API key
-- [ ] Claude API: a spend limit or cost alert for the key before the first call (PDF page 4), ideally a separate workspace with its own key (student)
+- [x] Claude API: a spend limit or cost alert for the key before the first call (PDF page 4): spend limit set by the student, confirmed on 2026-12-06 before the first call; the key is only in the local `.env` (gitignored)
 - [x] Model chosen (student, 2026-11-29): `claude-haiku-5-5`; prices at the time of writing (not yet verified on the official pricing page, Part E): Claude Haiku 5.5 $0.10 / $0.50, Claude Opus 5.5 $4 / $20 per million input / output tokens
 
 ## Part A – Review of the prototype (`docs/findings.md`)
@@ -34,8 +34,8 @@ Deliverables from `../aufgabe-2.pdf` (pages 8–9) and the general rules (pages 
 ## Part C – Implementation
 - [x] Decided: new development or rework of the prototype (the PDF allows both): **rework**; the final app lives in `aufgabe-2/fault-reports/`, a copy of the prototype, which stays unchanged in `aufgabe-2/prototype/` for Part A's references
 - [x] Authentication; each person sees only their own reports: Firebase Authentication (email and password, verified email, password reset), ID token checked on the server, new accounts approved by the facility team, policies per report; steps 2a and 2b with their reviews (`2006730` to `6b07d81`). Runs locally; the cloud deployment follows in step 6
-- [ ] No API key of the AI service in the app
-- [ ] Structured AI answer (JSON), validated on the server (allowed values, lengths); defined behaviour on invalid answer, timeout and outage of the AI service
+- [x] No API key of the AI service in the app: the key stays on the server (`.env` locally, Secret Manager in production, step 6); the browser never receives it, and the tests run without a key (step 3, `516203b` to `d8cf129`)
+- [x] Structured AI answer (JSON), validated on the server (allowed values, lengths); defined behaviour on invalid answer, timeout and outage of the AI service: step 3 (`516203b` to `d8cf129`), with tests against a faked API and a real check on 2026-12-06 (2 calls, one of them a prompt-injection attempt)
 - [ ] Storage in a cloud database
 - [ ] Cost protection: limited input length, rate limit per person, limited answer length
 - [ ] Versioning with Git
