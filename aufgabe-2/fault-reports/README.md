@@ -162,8 +162,8 @@ to link the old account to the new one yet.
 
 ## Good to know
 
-- Every click on "Suggest priority" is one paid API request. If `ANTHROPIC_API_KEY` is empty, the app shows
-  a message and sends nothing.
+- Every click on "Suggest priority" is one paid API request, unless a rate limit, the text check, the AI switch
+  or an empty `ANTHROPIC_API_KEY` stops it first; then the app shows a message and sends nothing.
 - The model is set with `ANTHROPIC_MODEL` (default `claude-haiku-5-5`). A call waits at most 10 seconds (3 to
   connect) and is not retried automatically, because the SDK would wait as long as the server's `retry-after`
   asks; the limits are in `config/services.php`. The app always talks to `https://api.anthropic.com`, whatever
@@ -177,11 +177,12 @@ to link the old account to the new one yet.
 - Rate limits against runaway costs and floods of requests (`config/limits.php`): "Suggest priority" 5 times
   per minute and 30 times per day per person, and 300 times per day for all people together; saving 10 reports
   per hour per person; signing in 20 times per minute per IP address. A minute, hour or day starts with the
-  first counted request, not on the clock. A failed AI call counts too; a refused request doesn't. A refused
-  request goes back to its page with a message, so it shows up in the request log as a redirect (302), not as
-  429. Requests sent at the same moment can go slightly over a limit, because Laravel first checks all limits
-  and then counts. The counters are kept in the cache (`CACHE_STORE`; in production the database's `cache`
-  table).
+  first counted request, not on the clock. Only approved accounts are counted. A request counts once it is
+  past the limits, even if it then fails (invalid text, the AI switched off, or Claude doesn't answer); a
+  request refused by a limit doesn't count. A refused request goes back to its page with a message, so it
+  shows up in the request log as a redirect (302), not as 429. Requests sent at the same moment can go
+  slightly over a limit, because Laravel first checks all limits and then counts. The counters are kept in the
+  cache (`CACHE_STORE`; in production the database's `cache` table).
 - Report texts: title and location up to 100 characters, the description up to 1,000. No control characters
   except tab and line breaks (Postgres would cut the saved text at a NUL byte), and only valid UTF-8 (the
   database would refuse anything else with an error). The form uses the same lengths.

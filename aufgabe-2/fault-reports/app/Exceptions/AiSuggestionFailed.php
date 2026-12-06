@@ -15,11 +15,11 @@ class AiSuggestionFailed extends RuntimeException
     /** Probably temporary: the network, a timeout, an overloaded service or an unusable answer. */
     public const TRY_AGAIN = 'The AI could not suggest a priority right now. Please try again, or choose a priority yourself.';
 
-    /** Needs the operator: switched off, no key, or a rejected key or request. */
+    /** Needs the operator (switched off, no key, a rejected key or request), or the daily total for everyone was reached (AppServiceProvider). */
     public const UNAVAILABLE = 'AI suggestions are not available right now. Please choose a priority yourself.';
 
-    /** This person's rate limit was reached, so no request was sent (decision 5b; the limiter in AppServiceProvider). */
-    public const LIMIT_REACHED = 'You have asked for many AI suggestions in a short time. Please choose a priority yourself, or try again later.';
+    /** This person's limit per minute or per day was reached, so no request was sent (decision 5b; the limiter in AppServiceProvider). */
+    public const LIMIT_REACHED = 'You have reached the limit for AI suggestions for now. Please choose a priority yourself, or try again later.';
 
     public function __construct(public readonly string $case, string $message, ?Throwable $previous = null)
     {

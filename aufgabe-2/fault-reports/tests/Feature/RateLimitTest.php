@@ -27,13 +27,14 @@ class RateLimitTest extends TestCase
 
     private const SAVE_LIMIT_MESSAGE = 'You have saved many reports in a short time. Please try again later.';
 
-    public function test_the_sixth_suggestion_within_a_minute_is_refused_without_a_call(): void
+    public function test_a_suggestion_over_the_limit_per_minute_is_refused_without_a_call(): void
     {
         Setting::setAiEnabled(true);
-        $this->fakeClaude($this->suggestions(6));
+        $perMinute = config('limits.ai_suggestions_per_minute');
+        $this->fakeClaude($this->suggestions($perMinute + 1));
         $reporter = User::factory()->create();
 
-        for ($i = 0; $i < 5; $i++) {
+        for ($i = 0; $i < $perMinute; $i++) {
             $this->actingAs($reporter)->post('/reports/suggest', self::REPORT)->assertSessionHasNoErrors();
         }
 
@@ -42,36 +43,38 @@ class RateLimitTest extends TestCase
             ->assertRedirect(route('reports.create'))
             ->assertSessionHasErrors(['suggestion' => AiSuggestionFailed::LIMIT_REACHED])
             ->assertSessionHasInput('title', 'Water dripping');
-        $this->assertCount(5, $this->claudeRequests);
+        $this->assertCount($perMinute, $this->claudeRequests);
     }
 
     public function test_failed_suggestions_count_too(): void
     {
         // Decision 5b: a failed call may have cost money as well.
         Setting::setAiEnabled(true);
-        $this->fakeClaude(array_map(fn () => $this->claudeError(500, 'api_error'), range(1, 6)));
+        $perMinute = config('limits.ai_suggestions_per_minute');
+        $this->fakeClaude(array_map(fn () => $this->claudeError(500, 'api_error'), range(1, $perMinute + 1)));
         $reporter = User::factory()->create();
 
-        for ($i = 0; $i < 5; $i++) {
+        for ($i = 0; $i < $perMinute; $i++) {
             $this->actingAs($reporter)->post('/reports/suggest', self::REPORT)
                 ->assertSessionHasErrors(['suggestion' => AiSuggestionFailed::TRY_AGAIN]);
         }
 
         $this->actingAs($reporter)->post('/reports/suggest', self::REPORT)
             ->assertSessionHasErrors(['suggestion' => AiSuggestionFailed::LIMIT_REACHED]);
-        $this->assertCount(5, $this->claudeRequests);
+        $this->assertCount($perMinute, $this->claudeRequests);
     }
 
     public function test_a_refused_click_is_not_counted(): void
     {
-        // With a daily limit of 6, a counted refusal would use up the sixth
-        // call of the day.
-        config(['limits.ai_suggestions_per_day' => 6]);
+        // The daily limit is lowered to one more than the limit per minute:
+        // a counted refusal would use up that last call of the day.
+        $perMinute = config('limits.ai_suggestions_per_minute');
+        config(['limits.ai_suggestions_per_day' => $perMinute + 1]);
         Setting::setAiEnabled(true);
-        $this->fakeClaude($this->suggestions(6));
+        $this->fakeClaude($this->suggestions($perMinute + 1));
         $reporter = User::factory()->create();
 
-        for ($i = 0; $i < 5; $i++) {
+        for ($i = 0; $i < $perMinute; $i++) {
             $this->actingAs($reporter)->post('/reports/suggest', self::REPORT);
         }
         $this->actingAs($reporter)->post('/reports/suggest', self::REPORT)
@@ -80,11 +83,15 @@ class RateLimitTest extends TestCase
         $this->travel(61)->seconds();
 
         $this->actingAs($reporter)->post('/reports/suggest', self::REPORT)->assertSessionHasNoErrors();
-        $this->assertCount(6, $this->claudeRequests);
+        $this->assertCount($perMinute + 1, $this->claudeRequests);
     }
 
-    public function test_the_daily_limit_per_person_holds_for_24_hours(): void
+    public function test_the_daily_limit_per_person_lasts_24_hours_from_the_first_call(): void
     {
+        // Not until midnight (review R3): the first call is at 23:00, the
+        // limit still holds at 01:00 and ends 24 hours after that call.
+        $firstCall = now()->setTime(23, 0)->toImmutable();
+        $this->travelTo($firstCall);
         Setting::setAiEnabled(true);
         $perMinute = config('limits.ai_suggestions_per_minute');
         $perDay = config('limits.ai_suggestions_per_day');
@@ -99,12 +106,11 @@ class RateLimitTest extends TestCase
             $this->actingAs($reporter)->post('/reports/suggest', self::REPORT)->assertSessionHasNoErrors();
         }
 
-        $this->travel(61)->seconds();
+        $this->travelTo($firstCall->addHours(2));
         $this->actingAs($reporter)->post('/reports/suggest', self::REPORT)
             ->assertSessionHasErrors(['suggestion' => AiSuggestionFailed::LIMIT_REACHED]);
 
-        // The day starts with the first counted call, not at midnight.
-        $this->travel(1)->days();
+        $this->travelTo($firstCall->addDay()->addSecond());
         $this->actingAs($reporter)->post('/reports/suggest', self::REPORT)->assertSessionHasNoErrors();
         $this->assertCount($perDay + 1, $this->claudeRequests);
     }
@@ -112,15 +118,17 @@ class RateLimitTest extends TestCase
     public function test_one_persons_limit_does_not_affect_another(): void
     {
         Setting::setAiEnabled(true);
-        $this->fakeClaude($this->suggestions(6));
+        $perMinute = config('limits.ai_suggestions_per_minute');
+        $this->fakeClaude($this->suggestions($perMinute + 1));
         $first = User::factory()->create();
 
-        for ($i = 0; $i < 6; $i++) {
+        // One more than allowed, so the first person is at the limit.
+        for ($i = 0; $i <= $perMinute; $i++) {
             $this->actingAs($first)->post('/reports/suggest', self::REPORT);
         }
 
         $this->actingAs(User::factory()->create())->post('/reports/suggest', self::REPORT)->assertSessionHasNoErrors();
-        $this->assertCount(6, $this->claudeRequests);
+        $this->assertCount($perMinute + 1, $this->claudeRequests);
     }
 
     public function test_the_daily_total_for_everyone_says_not_available(): void
@@ -158,12 +166,13 @@ class RateLimitTest extends TestCase
         $this->assertCount(1, $this->claudeRequests);
     }
 
-    public function test_the_eleventh_report_within_an_hour_is_refused_and_the_text_is_kept(): void
+    public function test_a_report_over_the_limit_per_hour_is_refused_and_the_text_is_kept(): void
     {
+        $perHour = config('limits.reports_per_hour');
         $reporter = User::factory()->create();
         $report = [...self::REPORT, 'reported_priority' => 'medium'];
 
-        for ($i = 0; $i < 10; $i++) {
+        for ($i = 0; $i < $perHour; $i++) {
             $this->actingAs($reporter)->post('/reports', $report)->assertSessionHasNoErrors();
         }
 
@@ -172,7 +181,7 @@ class RateLimitTest extends TestCase
             ->assertSessionHasErrors(['save' => self::SAVE_LIMIT_MESSAGE])
             ->assertSessionHasInput('description', 'Water drips onto a shelf.')
             ->assertSessionHasInput('reported_priority', 'medium');
-        $this->assertSame(10, FaultReport::count());
+        $this->assertSame($perHour, FaultReport::count());
 
         // What the person sees, through another refused request (not counted
         // either). Following its redirect, because after a session assertion
@@ -184,13 +193,13 @@ class RateLimitTest extends TestCase
 
         $this->travel(1)->hours();
         $this->actingAs($reporter)->post('/reports', $report)->assertSessionHasNoErrors();
-        $this->assertSame(11, FaultReport::count());
+        $this->assertSame($perHour + 1, FaultReport::count());
     }
 
     public function test_a_report_refused_by_the_limit_keeps_its_ai_suggestion(): void
     {
         $reporter = User::factory()->create();
-        for ($i = 0; $i < 10; $i++) {
+        for ($i = 0; $i < config('limits.reports_per_hour'); $i++) {
             $this->actingAs($reporter)->post('/reports', [...self::REPORT, 'reported_priority' => 'low']);
         }
 
@@ -206,15 +215,16 @@ class RateLimitTest extends TestCase
         $this->assertSame('Water is damaging the ceiling.', FaultReport::latest('id')->firstOrFail()->ai_reason);
     }
 
-    public function test_the_21st_sign_in_from_one_address_is_refused_before_the_token_check(): void
+    public function test_a_sign_in_over_the_limit_per_address_is_refused_before_the_token_check(): void
     {
-        // 20 tokens from one address and one from another reach the check;
-        // the 21st from the first address doesn't.
+        // The allowed tokens from one address and one from another reach the
+        // check; one more from the first address doesn't.
+        $perMinute = config('limits.sign_ins_per_minute');
         $this->mock(FirebaseTokenVerifier::class)
-            ->shouldReceive('verify')->times(21)->andThrow(new InvalidFirebaseToken('Test token.'));
+            ->shouldReceive('verify')->times($perMinute + 1)->andThrow(new InvalidFirebaseToken('Test token.'));
 
         $this->withServerVariables(['REMOTE_ADDR' => '10.1.1.1']);
-        for ($i = 0; $i < 20; $i++) {
+        for ($i = 0; $i < $perMinute; $i++) {
             $this->post('/login', ['id_token' => 'bad-token'])
                 ->assertSessionHasErrors(['login' => 'Sign-in failed. Please try again.']);
         }

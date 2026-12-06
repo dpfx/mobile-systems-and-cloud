@@ -8,8 +8,10 @@
  * request, not on the clock (e.g. not at midnight).
  */
 return [
-    // "Suggest priority", per person. Each click is one paid Claude call and
-    // counts even if the call fails (decision 5b).
+    // "Suggest priority", per person. A click counts once it is past the
+    // limits, even if it then fails (invalid text, the AI switched off, or
+    // Claude doesn't answer; decision 5b). A click refused by a limit
+    // doesn't count.
     'ai_suggestions_per_minute' => 5,
     'ai_suggestions_per_day' => 30,
 

@@ -69,7 +69,8 @@ class ReportInputTest extends TestCase
     }
 
     /**
-     * Each in the middle of a text (Laravel already trims the ends).
+     * Each in the middle of a text: before validation, Laravel trims
+     * whitespace and NUL bytes at the ends (TrimStrings).
      *
      * @return array<string, array{string}>
      */
@@ -98,8 +99,8 @@ class ReportInputTest extends TestCase
         }
 
         $this->assertSame(0, FaultReport::count());
-        // The form still shows, with what was typed.
-        $this->actingAs($reporter)->get('/reports/create')->assertOk();
+        // The form still opens (no error page), with the rest of what was typed.
+        $this->actingAs($reporter)->get('/reports/create')->assertOk()->assertSee('Building C, Room 2.14');
     }
 
     public function test_line_breaks_tabs_emoji_and_other_languages_are_allowed(): void
