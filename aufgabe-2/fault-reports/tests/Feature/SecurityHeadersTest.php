@@ -76,7 +76,8 @@ class SecurityHeadersTest extends TestCase
         $this->assertNotEmpty($match, 'The policy has no nonce.');
 
         $this->assertSame(
-            "default-src 'self'; style-src 'self' 'nonce-{$match[1]}'; img-src 'self' data:; "
+            "default-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; "
+            ."style-src 'self' 'nonce-{$match[1]}'; img-src 'self' data:; "
             ."object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
             $csp,
         );

@@ -23,10 +23,13 @@ class SecurityHeaders
         $response = $next($request);
 
         // The browser may load scripts, styles, fonts and data only from this
-        // app, and no other site may show it in a frame. Step 2 adds the
-        // Firebase addresses that the login needs.
+        // app, and no other site may show it in a frame. The sign-in script may
+        // also talk to the two Firebase hosts the SDK calls (read from the
+        // installed SDK 13.4.0: identitytoolkit for sign-in and registration,
+        // securetoken for ID tokens).
         $response->headers->set('Content-Security-Policy', implode('; ', [
             "default-src 'self'",
+            "connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com",
             "style-src 'self' 'nonce-".Vite::cspNonce()."'",
             "img-src 'self' data:",
             "object-src 'none'",

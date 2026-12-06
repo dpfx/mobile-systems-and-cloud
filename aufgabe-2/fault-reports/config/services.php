@@ -18,10 +18,14 @@ return [
         'key' => env('ANTHROPIC_API_KEY'),
     ],
 
-    // Firebase Authentication. The project ID is not secret: it is part of every
-    // ID token ("aud") and of the web config in the browser.
+    // Firebase Authentication. None of these values is secret: the project ID
+    // is part of every ID token ("aud"), and the web config is meant to be in
+    // the browser ("non-secret identifiers", research.md topic 9, F11).
     'firebase' => [
         'project_id' => env('FIREBASE_PROJECT_ID'),
+        'api_key' => env('FIREBASE_API_KEY'),
+        'auth_domain' => env('FIREBASE_AUTH_DOMAIN'),
+        'app_id' => env('FIREBASE_APP_ID'),
     ],
 
     'postmark' => [

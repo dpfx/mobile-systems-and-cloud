@@ -4,8 +4,8 @@ A Laravel app for reporting faults in campus buildings, such as broken lights, h
 The reporter fills in a form and clicks **Suggest priority**. Claude (`claude-haiku-5-5`) suggests high,
 medium or low with a one-sentence reason. The reporter keeps that priority or picks another one, then saves.
 
-People sign in with Firebase Authentication (email and password). Anyone can register; a new account waits
-until it is approved. Reporters see only their own reports; the facility team sees all of them, with the
+People sign in with Firebase Authentication (email and password). Anyone can register; the email address must
+be confirmed through the link in Firebase's email, and a new account waits until it is approved. Reporters see only their own reports; the facility team sees all of them, with the
 reporter's email address.
 
 This is the reworked version of the prototype in `../prototype/` (Task 2, Part C). It is built to run on Google
@@ -33,7 +33,16 @@ APP_ENV=local
 APP_DEBUG=true
 SESSION_SECURE_COOKIE=false   # the local server has no HTTPS
 DB_PASSWORD=choose-a-local-password
-FIREBASE_PROJECT_ID=your-firebase-project-id
+```
+
+Then add your Firebase web app's config (Firebase console: Project settings, General, Your apps). These values
+are not secret; Firebase's sign-in script needs them in the browser:
+
+```
+FIREBASE_PROJECT_ID=…
+FIREBASE_API_KEY=…
+FIREBASE_AUTH_DOMAIN=….firebaseapp.com
+FIREBASE_APP_ID=1:…:web:…
 ```
 
 Start Postgres, install the packages and create the tables:
@@ -69,8 +78,8 @@ To start over with an empty database plus the sample reports: `php artisan migra
 accounts (`reporter1@`, `reporter2@`, `facility1@example.com`) are invented and can't sign in; they only fill the
 lists.
 
-The sign-in page needs Firebase's browser script, which is not built yet (Part C, step 2b). Until then, the
-tests cover sign-in with self-made tokens.
+Local runs and the deployed app use the same Firebase project, so an account registered locally exists there
+too. Every account needs a real mailbox: Firebase sends the confirmation link itself, not through this app.
 
 ## Admin tasks
 
@@ -83,8 +92,8 @@ php artisan user:role person@example.org reporter   # back to reporter
 php artisan user:status person@example.org rejected # block (or: pending, approved)
 ```
 
-The facility role needs a verified email address: the person clicks the link in Firebase's verification email
-and signs in again. If an address is no longer verified, the account falls back to reporter at its next sign-in.
+Every account must confirm its email address before it can sign in; `user:role … facility` also refuses an
+unconfirmed account, as a second check.
 
 If a person registers a new Firebase account with an email address an older account in the app still uses (e.g.
 after deleting their Firebase account), sign-in is refused with a message and a log warning. There is no command
@@ -95,6 +104,7 @@ to link the old account to the new one yet.
 | File | What it does |
 | --- | --- |
 | `routes/web.php` | The routes: sign-in, sign-out, account status, and the report pages (approved accounts only) |
+| `resources/js/login.js` | Sign-in and registration with Firebase in the browser; sends only the ID token to the server |
 | `app/Http/Controllers/Auth/LoginController.php` | Sign-in with a Firebase ID token, sign-out |
 | `app/Services/FirebaseTokenVerifier.php` | Checks Firebase ID tokens (Firebase's checklist for servers without an Admin SDK) |
 | `app/Http/Middleware/EnsureUserIsApproved.php` | Sends pending and rejected accounts to the status page |

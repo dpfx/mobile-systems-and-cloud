@@ -38,7 +38,9 @@ class SetUserRole extends Command
 
         // Only someone who proved control of the address may see every report
         // (review finding R1): otherwise anyone could register a staff
-        // member's address first and be promoted by mistake.
+        // member's address first and be promoted by mistake. Sign-in already
+        // requires a verified address, so this is the second line of defence,
+        // in case that rule is ever loosened.
         if ($role === UserRole::Facility && ! $user->email_verified) {
             $this->error('The email address is not verified. The person must click the link in Firebase\'s email and sign in again.');
 

@@ -27,15 +27,31 @@ class LoginTest extends TestCase
         $this->get('/login')->assertOk()->assertSee('Create account');
     }
 
+    public function test_the_sign_in_page_carries_firebases_public_web_config(): void
+    {
+        config(['services.firebase' => [
+            'project_id' => 'demo-project',
+            'api_key' => 'demo-api-key',
+            'auth_domain' => 'demo-project.firebaseapp.com',
+            'app_id' => '1:123:web:abc',
+        ]]);
+
+        $this->get('/login')
+            ->assertSee('data-api-key="demo-api-key"', false)
+            ->assertSee('data-auth-domain="demo-project.firebaseapp.com"', false)
+            ->assertSee('data-project-id="demo-project"', false)
+            ->assertSee('data-app-id="1:123:web:abc"', false);
+    }
+
     public function test_a_new_account_is_created_as_a_pending_reporter_and_signed_in(): void
     {
-        $this->acceptToken('valid-token', new FirebaseIdentity('uid-new', 'new@example.com', emailVerified: false));
+        $this->acceptToken('valid-token', new FirebaseIdentity('uid-new', 'new@example.com', emailVerified: true));
 
         $this->post('/login', ['id_token' => 'valid-token'])->assertRedirect(route('reports.index'));
 
         $user = User::where('firebase_uid', 'uid-new')->firstOrFail();
         $this->assertSame('new@example.com', $user->email);
-        $this->assertFalse($user->email_verified);
+        $this->assertTrue($user->email_verified);
         $this->assertSame(UserRole::Reporter, $user->role);
         $this->assertSame(UserStatus::Pending, $user->status);
         $this->assertAuthenticatedAs($user);
@@ -54,16 +70,29 @@ class LoginTest extends TestCase
         $this->assertSame(UserStatus::Approved, $user->fresh()->status);
     }
 
-    public function test_a_facility_account_without_a_verified_email_falls_back_to_reporter(): void
+    public function test_an_unverified_email_address_is_refused_and_nothing_is_stored(): void
     {
-        Log::spy();
+        // Every account needs a verified address (decided 2026-12-06).
+        $this->acceptToken('valid-token', new FirebaseIdentity('uid-new', 'new@example.com', emailVerified: false));
+
+        $this->from('/login')->post('/login', ['id_token' => 'valid-token'])
+            ->assertRedirect('/login')
+            ->assertSessionHasErrors(['login' => 'Please verify your email address first: click the link we sent you, then sign in again.']);
+
+        $this->assertGuest();
+        $this->assertDatabaseCount('users', 0);
+    }
+
+    public function test_an_existing_account_with_an_unverified_address_is_refused_too(): void
+    {
+        // E.g. after a change of address in Firebase, which must be confirmed again.
         $user = User::factory()->facility()->create(['firebase_uid' => 'uid-staff']);
-        $this->acceptToken('valid-token', new FirebaseIdentity('uid-staff', 'staff@example.com', emailVerified: false));
+        $this->acceptToken('valid-token', new FirebaseIdentity('uid-staff', 'new-address@example.com', emailVerified: false));
 
-        $this->post('/login', ['id_token' => 'valid-token']);
+        $this->post('/login', ['id_token' => 'valid-token'])->assertSessionHasErrors('login');
 
-        $this->assertSame(UserRole::Reporter, $user->fresh()->role);
-        Log::shouldHaveReceived('warning')->withArgs(fn ($message) => str_contains($message, 'Facility role removed'));
+        $this->assertGuest();
+        $this->assertNotSame('new-address@example.com', $user->fresh()->email);
     }
 
     public function test_a_facility_account_with_a_verified_email_keeps_its_role(): void
@@ -80,7 +109,7 @@ class LoginTest extends TestCase
     {
         // Review finding R5: the test client sends no cookies by itself, so the
         // session cookie is sent back explicitly, as a browser would.
-        $this->acceptToken('valid-token', new FirebaseIdentity('uid-new', 'new@example.com', emailVerified: false));
+        $this->acceptToken('valid-token', new FirebaseIdentity('uid-new', 'new@example.com', emailVerified: true));
         $cookie = config('session.cookie');
         $this->get('/login');
         $before = session()->getId();
