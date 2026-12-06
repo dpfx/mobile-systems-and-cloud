@@ -37,7 +37,7 @@ Deliverables from `../aufgabe-2.pdf` (pages 8–9) and the general rules (pages 
 - [x] No API key of the AI service in the app: the key stays on the server (`.env` locally, Secret Manager in production, step 6); the browser never receives it, and the tests run without a key (step 3, `516203b` to `d8cf129`)
 - [x] Structured AI answer (JSON), validated on the server (allowed values, lengths); defined behaviour on invalid answer, timeout and outage of the AI service: step 3 (`516203b` to `d8cf129`), with tests against a faked API and a real check on 2026-12-06 (2 calls, one of them a prompt-injection attempt)
 - [ ] Storage in a cloud database
-- [ ] Cost protection: limited input length, rate limit per person, limited answer length
+- [x] Cost protection: limited input length, rate limit per person, limited answer length: step 4 (`17703a9` to `0ef27e3`): title and location 100, description 1,000 characters (line breaks counted once), no control characters, one rule set for suggestion and saving; AI suggestion 5/min and 30/day per person, 300/day for everyone; saving 10/hour per person; sign-in 20/min per IP; only approved accounts are counted. Answer length from step 3 (`max_tokens` 1024, reason at most 300 characters)
 - [ ] Versioning with Git
 - [ ] Findings from Part A fixed, as far as they concern the architecture
 
