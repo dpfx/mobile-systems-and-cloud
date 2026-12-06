@@ -5,8 +5,8 @@ The reporter fills in a form and clicks **Suggest priority**. Claude (`claude-ha
 medium or low with a one-sentence reason. The reporter keeps that priority or picks another one, then saves.
 
 People sign in with Firebase Authentication (email and password). Anyone can register; the email address must
-be confirmed through the link in Firebase's email, and a new account waits until it is approved. Reporters see only their own reports; the facility team sees all of them, with the
-reporter's email address.
+be confirmed through the link in Firebase's email, and a new account waits until it is approved. Reporters see
+only their own reports; the facility team sees all of them, with the reporter's email address.
 
 This is the reworked version of the prototype in `../prototype/` (Task 2, Part C). It is built to run on Google
 Cloud Run with a Neon Postgres database; the deployment is not set up yet.
@@ -14,9 +14,11 @@ Cloud Run with a Neon Postgres database; the deployment is not set up yet.
 ## Requirements
 
 - PHP 8.3 or newer with the `pdo_pgsql` extension, and Composer
-- Node.js 20.19+ or 22.12+, and npm
+- Node.js 26 (LTS), and npm. `.nvmrc` names the version, so `nvm use` picks it; Firebase's packages need
+  24.12 or newer
 - Docker with Docker Compose (for the local Postgres database)
-- A Firebase project with the Email/Password sign-in method (its project ID goes into `FIREBASE_PROJECT_ID`)
+- A Firebase project with the Email/Password sign-in method and a web app; its four config values go into
+  `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN` and `FIREBASE_APP_ID` (see below)
 - An Anthropic API key (only needed for "Suggest priority")
 
 ## Run it locally
@@ -64,14 +66,19 @@ php artisan serve --port=8001
 
 Open <http://localhost:8001>. To check the phone layout, use your browser's device toolbar (F12, then the phone icon).
 
-Run `npm run build` again after changing views or CSS. The Vite dev server (`npm run dev`) doesn't work here: the
-Content Security Policy only allows scripts and styles from the app itself, plus inline styles that carry the
-random value (nonce) the app sets for each request.
+Run `npm run build` again after changing views, CSS or JavaScript, and after pulling changes. Without a current
+build, pages fail with "Vite manifest not found" or "Unable to locate file in Vite manifest", and so do the
+tests that load them; a CI pipeline must therefore build before it runs the tests.
 
-Run the tests (they need the Postgres container and never call the Claude API):
+The Vite dev server (`npm run dev`) doesn't work here: the Content Security Policy only allows scripts and styles
+from the app itself, plus inline styles that carry the random value (nonce) the app sets for each request.
+
+Run the tests. The PHP tests need the Postgres container; the JavaScript tests run the sign-in script in a
+simulated browser page with Firebase faked. Neither calls the Claude API or Firebase:
 
 ```bash
 php artisan test
+npm test
 ```
 
 To start over with an empty database plus the sample reports: `php artisan migrate:fresh --seed`. The seeded
@@ -103,8 +110,9 @@ to link the old account to the new one yet.
 
 | File | What it does |
 | --- | --- |
-| `routes/web.php` | The routes: sign-in, sign-out, account status, and the report pages (approved accounts only) |
-| `resources/js/login.js` | Sign-in and registration with Firebase in the browser; sends only the ID token to the server |
+| `routes/web.php` | The routes: sign-in, registration, password reset, sign-out, account status, and the report pages (approved accounts only) |
+| `resources/js/login.js` | Sign-in, registration and password reset with Firebase in the browser; sends only the ID token to the server |
+| `resources/views/components/firebase-form.blade.php` | The form these three pages share, with Firebase's public web config |
 | `app/Http/Controllers/Auth/LoginController.php` | Sign-in with a Firebase ID token, sign-out |
 | `app/Services/FirebaseTokenVerifier.php` | Checks Firebase ID tokens (Firebase's checklist for servers without an Admin SDK) |
 | `app/Http/Middleware/EnsureUserIsApproved.php` | Sends pending and rejected accounts to the status page |
@@ -115,7 +123,8 @@ to link the old account to the new one yet.
 | `app/Models/` | Users (Firebase ID, role, status) and reports |
 | `database/migrations/` | The tables; the prototype's migrations plus the changes for sign-in |
 | `database/seeders/FaultReportSeeder.php` | Invented sample data |
-| `resources/views/` | The pages: sign-in, account status, list, form and detail |
+| `resources/views/` | The pages: sign-in, registration, password reset, account status, list, form, detail and errors |
+| `tests/Feature/`, `tests/js/` | PHP tests (`php artisan test`) and tests of the sign-in script (`npm test`) |
 
 ### How "Suggest priority" works
 
@@ -137,5 +146,12 @@ to link the old account to the new one yet.
   terminal running `php artisan serve`.
 - `/up` is the health check: status 200 when the app runs and the database answers, otherwise 500.
 - Dates are shown in UTC (`timezone` in `config/app.php`).
+- The server accepts a Firebase ID token only within 5 minutes of the sign-in; the browser hands it over at
+  once, so this only stops tokens copied from elsewhere.
+- `npm audit` reports `@grpc/grpc-js` (GHSA-m9gg-hp2v-232j, GHSA-f596-whhp-79r4). It comes with Firebase's
+  Firestore package, which this app doesn't use: the built browser script contains neither grpc nor Firestore
+  code, and both advisory titles describe gRPC servers. Firebase 13.4.0, the latest release in December 2026,
+  pins grpc-js to 1.9.x, and `npm audit fix --force` would downgrade Firebase to 9.14.0. Check again when
+  Firebase updates.
 - Not included yet: the facility team's approval list and final priority, editing or deleting reports,
   pagination.
