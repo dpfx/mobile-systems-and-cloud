@@ -86,10 +86,10 @@ class LoginController extends Controller
             return $this->refuseTakenEmail($identity->uid);
         }
 
+        // Auth::login() also gives the session a new ID, so an ID known before
+        // the sign-in can't be reused (session fixation; Laravel's SessionGuard
+        // calls regenerate() itself, review finding R5).
         Auth::login($user);
-
-        // A new session ID after sign-in, so an ID known before can't be reused.
-        $request->session()->regenerate();
 
         return redirect()->intended(route('reports.index'));
     }

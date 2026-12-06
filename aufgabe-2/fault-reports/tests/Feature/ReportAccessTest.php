@@ -41,6 +41,22 @@ class ReportAccessTest extends TestCase
             ->assertRedirect(route('account.status'));
     }
 
+    public function test_pending_accounts_cannot_save_reports(): void
+    {
+        $this->actingAs(User::factory()->pending()->create())
+            ->post('/reports', ['title' => 'Lamp', 'location' => 'A 1.01', 'description' => 'Broken.', 'priority' => 'low'])
+            ->assertRedirect(route('account.status'));
+
+        $this->assertDatabaseCount('fault_reports', 0);
+    }
+
+    public function test_the_facility_role_alone_does_not_get_past_the_approval(): void
+    {
+        foreach ([User::factory()->facility()->pending()->create(), User::factory()->facility()->rejected()->create()] as $user) {
+            $this->actingAs($user)->get('/')->assertRedirect(route('account.status'));
+        }
+    }
+
     public function test_rejected_accounts_are_told_so(): void
     {
         $rejected = User::factory()->rejected()->create();
@@ -67,6 +83,28 @@ class ReportAccessTest extends TestCase
 
         // Someone else's report looks as if it didn't exist.
         $this->actingAs($reporter)->get(route('reports.show', $other))->assertNotFound();
+    }
+
+    public function test_a_foreign_report_looks_exactly_like_a_missing_one(): void
+    {
+        // Review finding R6: the same ID first as someone else's report, then
+        // after it was deleted. Both answers must be identical.
+        config(['app.debug' => false]);
+        $reporter = User::factory()->create();
+        $foreign = FaultReport::factory()->create();
+
+        $whileForeign = $this->actingAs($reporter)->getJson(route('reports.show', $foreign));
+        $foreign->delete();
+        $whileMissing = $this->actingAs($reporter)->getJson(route('reports.show', $foreign));
+
+        $whileForeign->assertNotFound();
+        $whileMissing->assertNotFound();
+        $this->assertSame($whileMissing->json(), $whileForeign->json());
+    }
+
+    public function test_a_report_address_that_is_not_a_number_is_not_found(): void
+    {
+        $this->actingAs(User::factory()->create())->get('/reports/abc')->assertNotFound();
     }
 
     public function test_the_facility_team_sees_all_reports_with_the_reporter(): void

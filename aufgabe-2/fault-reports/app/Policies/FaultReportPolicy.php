@@ -12,9 +12,10 @@ use Illuminate\Auth\Access\Response;
 class FaultReportPolicy
 {
     /**
-     * The facility team sees every report, a reporter only their own. For
-     * anyone else the report answers 404, as if it didn't exist, so guessing
-     * IDs reveals nothing (AI review finding S3).
+     * The facility team sees every report, a reporter only their own; anyone
+     * else gets 404. The route binding in AppServiceProvider already looks
+     * reports up only among those the person may see, so this policy is the
+     * second line of defence, e.g. if a new route forgets that binding.
      */
     public function view(User $user, FaultReport $report): Response
     {

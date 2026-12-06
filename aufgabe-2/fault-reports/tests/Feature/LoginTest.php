@@ -78,12 +78,19 @@ class LoginTest extends TestCase
 
     public function test_the_session_id_changes_at_sign_in(): void
     {
+        // Review finding R5: the test client sends no cookies by itself, so the
+        // session cookie is sent back explicitly, as a browser would.
         $this->acceptToken('valid-token', new FirebaseIdentity('uid-new', 'new@example.com', emailVerified: false));
+        $cookie = config('session.cookie');
         $this->get('/login');
         $before = session()->getId();
 
-        $this->post('/login', ['id_token' => 'valid-token']);
+        // Control: with that cookie, an ordinary request keeps the session ID.
+        $this->withCookie($cookie, $before)->get('/login');
+        $this->assertSame($before, session()->getId());
 
+        // Signing in with the same cookie gives a new ID (no session fixation).
+        $this->withCookie($cookie, $before)->post('/login', ['id_token' => 'valid-token']);
         $this->assertNotSame($before, session()->getId());
     }
 

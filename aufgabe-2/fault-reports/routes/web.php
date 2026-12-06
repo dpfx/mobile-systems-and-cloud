@@ -22,6 +22,10 @@ Route::middleware('auth')->group(function () {
         Route::get('/reports/create', [FaultReportController::class, 'create'])->name('reports.create');
         Route::post('/reports/suggest', [FaultReportController::class, 'suggest'])->name('reports.suggest');
         Route::post('/reports', [FaultReportController::class, 'store'])->name('reports.store');
-        Route::get('/reports/{report}', [FaultReportController::class, 'show'])->name('reports.show');
+        // Only numbers match, so text like /reports/abc never reaches the
+        // database (where it would not be a valid ID).
+        Route::get('/reports/{report}', [FaultReportController::class, 'show'])
+            ->whereNumber('report')
+            ->name('reports.show');
     });
 });
