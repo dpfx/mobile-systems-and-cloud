@@ -21,6 +21,9 @@
             <label for="password" class="block font-medium">Password</label>
             <input id="password" type="password" autocomplete="current-password" required
                    class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base">
+            <a href="{{ route('password.request') }}" class="mt-1 inline-block text-sm text-blue-700 hover:underline">
+                Forgot your password?
+            </a>
         </div>
 
         <button type="submit" id="sign-in" disabled

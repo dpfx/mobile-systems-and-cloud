@@ -9,6 +9,7 @@ const firebase = vi.hoisted(() => ({
     createUserWithEmailAndPassword: vi.fn(),
     initializeAuth: vi.fn(),
     sendEmailVerification: vi.fn(),
+    sendPasswordResetEmail: vi.fn(),
     signInWithEmailAndPassword: vi.fn(),
     signOut: vi.fn(),
 }));
@@ -19,8 +20,9 @@ vi.mock('firebase/auth', () => ({
     ...firebase,
 }));
 
-// The parts of the pages that the script uses: resources/views/auth/login.blade.php
-// and register.blade.php, both with components/firebase-form.blade.php.
+// The parts of the pages that the script uses: resources/views/auth/login.blade.php,
+// register.blade.php and forgot-password.blade.php, all with
+// components/firebase-form.blade.php.
 const CONFIG = `data-api-key="test-api-key" data-auth-domain="test.firebaseapp.com"
     data-project-id="test-project" data-app-id="1:1:web:1"`;
 
@@ -42,6 +44,13 @@ const REGISTER_PAGE = `
         <input id="email" type="email" required>
         <input id="password" type="password" required minlength="6">
         <button type="submit" id="register" disabled>Create account</button>
+    </form>`;
+
+const RESET_PAGE = `
+    <div id="message" role="status"></div>
+    <form id="credentials" data-mode="reset" ${CONFIG}>
+        <input id="email" type="email" required>
+        <button type="submit" id="send-reset-link" disabled>Send reset link</button>
     </form>`;
 
 let submit;
@@ -75,7 +84,9 @@ async function loadPage(page = SIGN_IN_PAGE) {
     vi.resetModules();
     await import('../../resources/js/login.js');
     element('email').value = 'person@example.com';
-    element('password').value = 'secret-password';
+    if (element('password')) {
+        element('password').value = 'secret-password';
+    }
 }
 
 function element(id) {
@@ -306,6 +317,19 @@ describe('registration page', () => {
         expect(firebase.signOut).toHaveBeenCalled();
     });
 
+    it('points to the password reset when the address already has an account', async () => {
+        // Review R13: e.g. someone forgot they registered, or another person
+        // registered the address first.
+        firebase.createUserWithEmailAndPassword.mockRejectedValue(firebaseError('auth/email-already-in-use'));
+        await loadPage(REGISTER_PAGE);
+
+        await click('register');
+
+        expect(element('message').textContent).toBe(
+            'There is already an account with this email address. Please sign in, or reset your password if you forgot it.',
+        );
+    });
+
     it('has its own message for unknown errors', async () => {
         // Review R6: not "Sign-in failed" on the registration page.
         firebase.createUserWithEmailAndPassword.mockRejectedValue(firebaseError('auth/something-new'));
@@ -348,6 +372,60 @@ describe('registration page', () => {
         await click('register');
 
         expect(firebase.createUserWithEmailAndPassword).not.toHaveBeenCalled();
+    });
+});
+
+describe('password reset page', () => {
+    const ANSWER = 'If there is an account for person@example.com, we sent it a link to choose a new password.';
+
+    it('asks Firebase to send the reset link', async () => {
+        firebase.sendPasswordResetEmail.mockResolvedValue();
+        await loadPage(RESET_PAGE);
+
+        await click('send-reset-link');
+
+        expect(firebase.sendPasswordResetEmail).toHaveBeenCalledWith(expect.anything(), 'person@example.com');
+        expect(element('message').textContent).toBe(ANSWER);
+        expect(firebase.signInWithEmailAndPassword).not.toHaveBeenCalled();
+    });
+
+    it('gives the same answer for an address without an account', async () => {
+        // Review R13: the page doesn't tell anyone which addresses have an
+        // account (Firebase's email enumeration protection gives no error).
+        firebase.sendPasswordResetEmail.mockRejectedValue(firebaseError('auth/user-not-found'));
+        await loadPage(RESET_PAGE);
+
+        await click('send-reset-link');
+
+        expect(element('message').textContent).toBe(ANSWER);
+        expect(element('message').firstElementChild.className).toContain('text-blue-900');
+    });
+
+    it('shows other errors', async () => {
+        firebase.sendPasswordResetEmail.mockRejectedValue(firebaseError('auth/too-many-requests'));
+        await loadPage(RESET_PAGE);
+
+        await click('send-reset-link');
+
+        expect(element('message').textContent).toBe('Too many attempts. Please wait a moment and try again.');
+    });
+
+    it('has its own message for unknown errors', async () => {
+        firebase.sendPasswordResetEmail.mockRejectedValue(firebaseError('auth/something-new'));
+        await loadPage(RESET_PAGE);
+
+        await click('send-reset-link');
+
+        expect(element('message').textContent).toBe('The email could not be sent. Please try again.');
+    });
+
+    it('sends nothing while the email field is empty', async () => {
+        await loadPage(RESET_PAGE);
+        element('email').value = '';
+
+        await click('send-reset-link');
+
+        expect(firebase.sendPasswordResetEmail).not.toHaveBeenCalled();
     });
 });
 

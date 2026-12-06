@@ -5,12 +5,14 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\FaultReportController;
 use Illuminate\Support\Facades\Route;
 
-// Sign-in and registration for people who aren't signed in yet. Registering
-// happens in the browser with Firebase, so its page needs no controller.
+// Sign-in, registration and password reset for people who aren't signed in
+// yet. Registering and resetting happen in the browser with Firebase, so their
+// pages need no controller.
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
     Route::post('/login', [LoginController::class, 'store'])->name('login.store');
     Route::view('/register', 'auth.register')->name('register');
+    Route::view('/forgot-password', 'auth.forgot-password')->name('password.request');
 });
 
 // Everything else needs a signed-in account (finding S1).

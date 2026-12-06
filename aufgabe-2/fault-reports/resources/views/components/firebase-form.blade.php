@@ -1,8 +1,8 @@
 @props(['mode'])
 
-{{-- The form for signing in or registering with Firebase. The script
-     resources/js/login.js runs it in the mode given here ("sign-in" or
-     "register").
+{{-- The form for signing in, registering or resetting a password with
+     Firebase. The script resources/js/login.js runs it in the mode given here
+     ("sign-in", "register" or "reset").
 
      Email and password go to Firebase in the browser, never to this server:
      the form has no action and its fields have no name attribute, so even a

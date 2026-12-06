@@ -1,6 +1,6 @@
-// Sign-in and registration with Firebase Authentication in the browser (Task 2,
-// Part C, step 2b). The page says which one through data-mode on the form
-// (resources/views/components/firebase-form.blade.php).
+// Sign-in, registration and password reset with Firebase Authentication in the
+// browser (Task 2, Part C, step 2b). The page says which one through data-mode
+// on the form (resources/views/components/firebase-form.blade.php).
 //
 // Email and password go only to Firebase. After a successful sign-in with a
 // verified email address, the browser sends the ID token once to our server
@@ -14,6 +14,7 @@ import {
     inMemoryPersistence,
     initializeAuth,
     sendEmailVerification,
+    sendPasswordResetEmail,
     signInWithEmailAndPassword,
     signOut,
 } from 'firebase/auth';
@@ -31,7 +32,7 @@ const MESSAGE_STYLES = {
 const ERROR_MESSAGES = {
     'auth/invalid-credential': 'Wrong email address or password.',
     'auth/invalid-email': 'Please enter a valid email address.',
-    'auth/email-already-in-use': 'There is already an account with this email address. Please sign in.',
+    'auth/email-already-in-use': 'There is already an account with this email address. Please sign in, or reset your password if you forgot it.',
     'auth/weak-password': 'Please choose a longer password (at least 6 characters).',
     'auth/password-does-not-meet-requirements': 'This password does not meet the requirements. Please choose a stronger one.',
     'auth/user-disabled': 'This account has been disabled. Please contact the facility team.',
@@ -154,11 +155,28 @@ function start(form) {
         show(`We sent the link again to ${user.email}.`);
     }
 
+    async function sendResetLink() {
+        try {
+            await sendPasswordResetEmail(auth, email.value);
+        } catch (error) {
+            // With Firebase's email enumeration protection (on by default), an
+            // unknown address raises no error. Without it, the page still gives
+            // the same answer, so it doesn't tell which addresses have an
+            // account (review R13).
+            if (error?.code !== 'auth/user-not-found') {
+                throw error;
+            }
+        }
+
+        show(`If there is an account for ${email.value}, we sent it a link to choose a new password.`);
+    }
+
     // The submit button, or Enter in a field, runs the page's action. The
     // browser checks the fields first (required, type, minlength).
     const actions = {
         'sign-in': () => run(signIn, 'Sign-in failed. Please try again.'),
         register: () => run(register, 'The account could not be created. Please try again.'),
+        reset: () => run(sendResetLink, 'The email could not be sent. Please try again.'),
     };
     form.addEventListener('submit', (event) => {
         event.preventDefault(); // email and password never go to our server

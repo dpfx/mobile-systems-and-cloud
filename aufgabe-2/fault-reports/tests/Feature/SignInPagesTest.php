@@ -8,12 +8,17 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * The sign-in and registration pages. What their script does is tested in
- * tests/js/login.test.js; here only what the server sends.
+ * The sign-in, registration and password-reset pages. What their script does
+ * is tested in tests/js/login.test.js; here only what the server sends.
  */
 class SignInPagesTest extends TestCase
 {
     use RefreshDatabase;
+
+    /**
+     * The pages with the Firebase form (components/firebase-form.blade.php).
+     */
+    private const PAGES = ['/login', '/register', '/forgot-password'];
 
     public function test_the_sign_in_page_has_one_submit_button_and_links_to_registration(): void
     {
@@ -22,7 +27,8 @@ class SignInPagesTest extends TestCase
             ->assertSee('data-mode="sign-in"', false)
             ->assertSee('<button type="submit" id="sign-in"', false)
             ->assertSee('autocomplete="current-password"', false)
-            ->assertSee('href="'.route('register').'"', false);
+            ->assertSee('href="'.route('register').'"', false)
+            ->assertSee('href="'.route('password.request').'"', false);
     }
 
     public function test_registration_has_a_page_of_its_own(): void
@@ -39,15 +45,27 @@ class SignInPagesTest extends TestCase
             ->assertSee('href="'.route('login').'"', false);
     }
 
+    public function test_the_forgot_password_page_asks_only_for_the_email(): void
+    {
+        // Review R13: a way back in for people who forgot their password, or
+        // whose address someone else registered first.
+        $this->get('/forgot-password')
+            ->assertOk()
+            ->assertSee('Forgot your password?')
+            ->assertSee('data-mode="reset"', false)
+            ->assertSee('<button type="submit" id="send-reset-link"', false)
+            ->assertDontSee('id="password"', false)
+            ->assertSee('href="'.route('login').'"', false);
+    }
+
     public function test_email_and_password_fields_have_no_name_so_no_form_sends_them(): void
     {
         // Browsers only send fields that have a name. Email and password go to
         // Firebase through the script, never to this server.
-        foreach (['/login', '/register'] as $url) {
+        foreach (self::PAGES as $url) {
             $html = $this->get($url)->getContent();
 
             $this->assertStringContainsString('id="email"', $html, $url);
-            $this->assertStringContainsString('id="password"', $html, $url);
             $this->assertStringNotContainsString('name="email"', $html, $url);
             $this->assertStringNotContainsString('name="password"', $html, $url);
         }
@@ -57,7 +75,7 @@ class SignInPagesTest extends TestCase
     {
         // Review R7: present and empty, not hidden, so that screen readers
         // announce the messages the script puts in.
-        foreach (['/login', '/register'] as $url) {
+        foreach (self::PAGES as $url) {
             $this->get($url)->assertSee('<div id="message" role="status"></div>', false);
         }
     }
@@ -71,7 +89,7 @@ class SignInPagesTest extends TestCase
             'app_id' => '1:123:web:abc',
         ]]);
 
-        foreach (['/login', '/register'] as $url) {
+        foreach (self::PAGES as $url) {
             $this->get($url)
                 ->assertSee('data-api-key="demo-api-key"', false)
                 ->assertSee('data-auth-domain="demo-project.firebaseapp.com"', false)
@@ -100,7 +118,7 @@ class SignInPagesTest extends TestCase
         // disabled buttons would stay without a word.
         config(["services.firebase.$key" => '']);
 
-        foreach (['/login', '/register'] as $url) {
+        foreach (self::PAGES as $url) {
             $this->get($url)
                 ->assertOk()
                 ->assertSee('Sign-in is not available right now. Please try again later.')
@@ -109,8 +127,12 @@ class SignInPagesTest extends TestCase
         }
     }
 
-    public function test_signed_in_people_are_sent_from_the_registration_page_to_their_reports(): void
+    public function test_signed_in_people_are_sent_from_these_pages_to_their_reports(): void
     {
-        $this->actingAs(User::factory()->create())->get('/register')->assertRedirect(route('reports.index'));
+        $this->actingAs(User::factory()->create());
+
+        foreach (self::PAGES as $url) {
+            $this->get($url)->assertRedirect(route('reports.index'));
+        }
     }
 }
