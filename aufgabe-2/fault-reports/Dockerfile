@@ -37,13 +37,29 @@ COPY docker/php/production.ini "$PHP_INI_DIR/conf.d/production.ini"
 # - listen on the port that Cloud Run passes in PORT (8080 by default); the
 #   sed line is the one from Google's PHP quickstart [G5, G23]
 # - no access log: Cloud Run already logs every request [G26]
+# - ServerName https://…:443 in the site: HTTPS ends at Cloud Run's front end,
+#   so Apache's own redirects (e.g. /reports/ to /reports) must point to https
+#   without a port; Apache keeps the host name the browser sent (review R1)
+#   [AH1]. The global ServerName only stops Apache's start-up warning that it
+#   can't tell its own name.
+# - switch off modules the app doesn't use: alias (serves Apache's /icons/),
+#   autoindex (folder listings) and status (/server-status) (review R2); -f
+#   because Debian marks alias and autoindex as essential
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
 RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \
     && sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf /etc/apache2/conf-available/*.conf \
     && a2enmod rewrite \
     && sed -i 's/80/${PORT}/g' /etc/apache2/sites-available/000-default.conf /etc/apache2/ports.conf \
     && sed -i '/CustomLog/d' /etc/apache2/sites-available/000-default.conf \
-    && a2disconf other-vhosts-access-log
+    && a2disconf other-vhosts-access-log \
+    && sed -i 's!#ServerName www.example.com!ServerName https://localhost:443!' /etc/apache2/sites-available/000-default.conf \
+    && echo 'ServerName localhost' > /etc/apache2/conf-available/servername.conf \
+    && a2enconf servername \
+    && a2dismod -f alias autoindex status
+
+# For documentation only: Cloud Run sends requests to the port in PORT, 8080
+# by default [G23]. The base image's 80 stays listed too; EXPOSE only adds.
+EXPOSE 8080
 
 # Composer from its official image [DK4]. Installed here, it checks the
 # packages' requirements against this PHP and its extensions.

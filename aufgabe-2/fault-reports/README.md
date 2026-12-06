@@ -99,7 +99,9 @@ The `Dockerfile` builds the image for Cloud Run in two stages: Node 26 builds th
 that runs is PHP 8.3 with Apache (`php:8.3-apache-trixie`), with PHP's production settings plus `expose_php` off, the
 `pdo_pgsql` driver, and the Composer packages without the dev ones. `.dockerignore` keeps `.env` files, tests, local
 packages, caches and logs out of the image. Apache serves only `public/`, listens on the port in `PORT` (Cloud Run sets
-8080) and writes no access log, because Cloud Run logs every request itself. At start, `docker/start.sh` runs
+8080) and writes no access log, because Cloud Run logs every request itself. Its own redirects (e.g. from `/reports/` to
+`/reports`) point to https without a port, because Cloud Run ends HTTPS in front of the container; in a local run over
+plain http, such a redirect therefore leads nowhere. At start, `docker/start.sh` runs
 `php artisan optimize`, so that the cached configuration holds the variables of the environment the container runs in,
 and then starts Apache.
 
