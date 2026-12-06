@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Vite;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -13,6 +14,12 @@ class SecurityHeaders
 {
     public function handle(Request $request, Closure $next): Response
     {
+        // A new random value (nonce) for each request. Laravel adds it to the
+        // tags it writes into the page, including the inline <style> with the
+        // font rules from @fonts; the policy below allows only inline styles
+        // that carry this value (review finding R1).
+        Vite::useCspNonce();
+
         $response = $next($request);
 
         // The browser may load scripts, styles, fonts and data only from this
@@ -20,6 +27,7 @@ class SecurityHeaders
         // Firebase addresses that the login needs.
         $response->headers->set('Content-Security-Policy', implode('; ', [
             "default-src 'self'",
+            "style-src 'self' 'nonce-".Vite::cspNonce()."'",
             "img-src 'self' data:",
             "object-src 'none'",
             "base-uri 'self'",

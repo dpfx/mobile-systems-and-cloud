@@ -50,7 +50,8 @@ php artisan serve --port=8001
 Open <http://localhost:8001>. To check the phone layout, use your browser's device toolbar (F12, then the phone icon).
 
 Run `npm run build` again after changing views or CSS. The Vite dev server (`npm run dev`) doesn't work here: the
-Content Security Policy only allows scripts and styles from the app itself.
+Content Security Policy only allows scripts and styles from the app itself, plus inline styles that carry the
+random value (nonce) the app sets for each request.
 
 Run the tests (they need the Postgres container and never call the Claude API):
 

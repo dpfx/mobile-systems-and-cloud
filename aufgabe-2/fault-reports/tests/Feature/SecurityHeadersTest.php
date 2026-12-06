@@ -26,6 +26,22 @@ class SecurityHeadersTest extends TestCase
         $this->assertStringContainsString("frame-ancestors 'none'", $csp);
     }
 
+    public function test_inline_styles_carry_the_nonce_from_the_policy(): void
+    {
+        // The form page contains the inline <style> written by @fonts.
+        $response = $this->get('/reports/create');
+
+        $response->assertOk();
+        preg_match("/'nonce-([^']+)'/", $response->headers->get('Content-Security-Policy'), $match);
+        $this->assertNotEmpty($match, 'The policy has no nonce.');
+
+        preg_match_all('/<style[^>]*>/', $response->getContent(), $styleTags);
+        $this->assertNotEmpty($styleTags[0], 'The page has no inline <style>, so this test checks nothing.');
+        foreach ($styleTags[0] as $tag) {
+            $this->assertStringContainsString('nonce="'.$match[1].'"', $tag);
+        }
+    }
+
     public function test_hsts_is_sent_over_https_only(): void
     {
         $this->get('http://localhost/')->assertHeaderMissing('Strict-Transport-Security');
