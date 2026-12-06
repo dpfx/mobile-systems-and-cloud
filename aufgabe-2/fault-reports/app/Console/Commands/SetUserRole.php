@@ -8,8 +8,8 @@ use App\Models\User;
 use Illuminate\Console\Command;
 
 /**
- * Admin task (artisan is the admin area): makes an account a facility-team
- * member or a reporter again. Facility-team members are approved as well, and
+ * Admin task (roles are set only with artisan): makes an account a
+ * facility-team member or a reporter again. Facility-team members are approved as well, and
  * their email address must be verified.
  */
 class SetUserRole extends Command

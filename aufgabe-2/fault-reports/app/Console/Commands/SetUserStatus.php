@@ -7,8 +7,9 @@ use App\Models\User;
 use Illuminate\Console\Command;
 
 /**
- * Admin task (artisan is the admin area): approves, declines or blocks an
- * account, e.g. "rejected" to block a reporter who was approved before.
+ * Admin task: approves, declines or blocks an account, e.g. "rejected" to
+ * block a reporter who was approved before, or to change a decision. New
+ * reporters are usually approved in the app, under Registrations.
  */
 class SetUserStatus extends Command
 {

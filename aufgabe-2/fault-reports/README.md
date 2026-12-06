@@ -113,7 +113,7 @@ to link the old account to the new one yet.
 
 | File | What it does |
 | --- | --- |
-| `routes/web.php` | The routes: sign-in, registration, password reset, sign-out, account status, and the report pages (approved accounts only) |
+| `routes/web.php` | The routes: sign-in, registration, password reset, sign-out, account status; for approved accounts the report pages, the facility team's priority and status, and the registrations list |
 | `resources/js/login.js` | Sign-in, registration and password reset with Firebase in the browser; sends only the ID token to the server |
 | `resources/views/components/firebase-form.blade.php` | The form these three pages share, with Firebase's public web config |
 | `app/Http/Controllers/Auth/LoginController.php` | Sign-in with a Firebase ID token, sign-out |
@@ -126,7 +126,7 @@ to link the old account to the new one yet.
 | `app/Http/Controllers/FaultReportController.php` | List, form, suggestion, saving, detail, and the facility team's priority and status |
 | `app/Services/PrioritySuggester.php` | The call to Claude |
 | `app/Models/` | Users (Firebase ID, role, status) and reports |
-| `database/migrations/` | The tables; the prototype's migrations plus the changes for sign-in |
+| `database/migrations/` | The tables; the prototype's migrations plus the changes for sign-in, final priority and status |
 | `database/seeders/FaultReportSeeder.php` | Invented sample data |
 | `resources/views/` | The pages: sign-in, registration, password reset, account status, registrations, list, form, detail and errors |
 | `tests/Feature/`, `tests/js/` | PHP tests (`php artisan test`) and tests of the sign-in script (`npm test`) |
@@ -139,8 +139,8 @@ to link the old account to the new one yet.
 3. Claude must answer with JSON in a fixed shape (`priority`: high/medium/low, `reason`: text).
 4. The server keeps the answer in the session and redirects back to the form. The suggested priority is
    pre-selected there.
-5. When the report is saved, the suggestion is taken from the session and stored with it. The browser
-   can't change what is stored as the AI suggestion.
+5. When the report is saved, the suggestion is taken from the session and stored with it, if its priority
+   is one of the known values. The browser can't change what is stored as the AI suggestion.
 
 ## Good to know
 
