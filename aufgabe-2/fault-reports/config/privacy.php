@@ -7,7 +7,11 @@
  * 4). Where a value is empty, the page says it isn't set in this copy.
  */
 return [
-    // Who is responsible (Art. 13(1)(a) GDPR): name and postal address.
+    // Who is responsible (Art. 13(1)(a) GDPR): name and postal address. The
+    // page also says that no data protection officer has been appointed, which
+    // assumes a private person runs the app (step 5b, decision 2).
+    // Values with spaces need quotes in .env; "\n" starts a new line, e.g.
+    // PRIVACY_CONTROLLER="Name\nStreet 1\n12345 Town".
     'controller' => env('PRIVACY_CONTROLLER'),
 
     // How to reach them, e.g. an email address.

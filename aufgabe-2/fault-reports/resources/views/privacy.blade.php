@@ -1,13 +1,17 @@
 {{-- The privacy notice (finding D2), following Art. 13 GDPR point by point.
      The facts come from docs/research.md (topic 2: Anthropic; topic 11: GDPR,
-     Firebase Authentication, Neon, Cloud Run and Cloud Logging, supervisory
-     authority). Who is responsible and the deletion date come from
-     config/privacy.php, set where the app is deployed. --}}
+     Firebase Authentication, Neon, Cloud Run and Cloud Logging, the EU-US Data
+     Privacy Framework, the supervisory authority) and from the code. Who is
+     responsible and the deletion date come from config/privacy.php, set where
+     the app is deployed. The Cloud Run region (Belgium) is the one decided for
+     the deployment; check it again when deploying. --}}
 
 @php
-    $notSet = 'Not set in this copy of the app; it is set where the app is deployed.';
-    // Inside a sentence (storage periods), a placeholder that reads as part of it.
-    $dateNotSet = 'a date that is not set in this copy of the app';
+    $controller = config('privacy.controller');
+    $contact = config('privacy.contact');
+    $deleteBy = config('privacy.delete_by');
+    // The session's lifetime in minutes (SESSION_LIFETIME); the cookies last as long.
+    $sessionMinutes = config('session.lifetime');
 @endphp
 
 <x-layout title="Privacy">
@@ -19,8 +23,8 @@
 
         <p class="rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900">
             This app is a student project for a university course, not a public service. Please use invented data
-            only: an email address you don't mind using for a test, and no real names or details about other people
-            in your reports.
+            only: a test email address (it must be able to receive the confirmation email), and no real names or
+            details about other people in your reports.
         </p>
 
         <section>
@@ -28,11 +32,11 @@
             <dl class="mt-2 space-y-2">
                 <div>
                     <dt class="text-sm font-medium text-slate-500">Controller</dt>
-                    <dd class="whitespace-pre-line">{{ config('privacy.controller') ?: $notSet }}</dd>
+                    <dd class="whitespace-pre-line">{{ filled($controller) ? $controller : 'Not configured.' }}</dd>
                 </div>
                 <div>
                     <dt class="text-sm font-medium text-slate-500">Contact</dt>
-                    <dd>{{ config('privacy.contact') ?: $notSet }}</dd>
+                    <dd>{{ filled($contact) ? $contact : 'Not configured.' }}</dd>
                 </div>
             </dl>
             <p class="mt-2">No data protection officer has been appointed.</p>
@@ -43,77 +47,97 @@
             <ul class="mt-2 list-disc space-y-2 pl-5">
                 <li>
                     <strong>Your account:</strong> your email address and password, managed by Google Firebase (the
-                    password only as a hash), and in this app your email address, a Firebase user ID, your role and
-                    whether your account is approved. Purpose: signing you in and showing you your reports.
-                    Legal basis: Art. 6(1)(b) GDPR, providing the app you use.
+                    password only as a hash), and in this app your email address and whether it is verified, a
+                    Firebase user ID, your role, whether your account is approved, and when the account was created
+                    and last changed. The facility team sees your email address when it approves accounts.
+                    Purpose: signing you in and showing you your reports. Legal basis: Art. 6(1)(b) GDPR, providing
+                    the app you use.
                 </li>
                 <li>
                     <strong>Your reports:</strong> title, location, description, priorities and status, with the time
-                    and your account. The facility team sees all reports together with the reporter's email address.
-                    Purpose: getting the fault fixed. Legal basis: Art. 6(1)(b) GDPR.
+                    and your account, and, if you used the AI suggestion, the suggested priority and reason, the AI
+                    model and the number of tokens used. The facility team sees all reports together with the
+                    reporter's email address. Purpose: getting the fault fixed. Legal basis: Art. 6(1)(b) GDPR.
                 </li>
                 <li>
                     <strong>AI suggestion (optional):</strong> only when you click "Suggest priority", the title,
                     location and description of your report are sent to Anthropic, which returns a suggested priority
-                    and a reason. Your email address and other account details are not sent. Legal basis: Art. 6(1)(b) GDPR, a feature
-                    you ask for with the click.
+                    and a reason. Your email address and other account details are not sent. Legal basis:
+                    Art. 6(1)(b) GDPR, a feature you ask for with the click.
                 </li>
                 <li>
                     <strong>Security:</strong> your IP address and browser (user agent) in the session record and in
-                    the hosting's request logs, and counters of sign-in attempts, AI suggestions and saved reports.
+                    the hosting's request logs; the app's own log lines, which contain your account ID or Firebase
+                    user ID (an error message from the database can also contain parts of the record concerned);
+                    and counters of sign-in attempts, AI suggestions and saved reports.
                     Firebase also uses IP addresses and browser details to prevent abuse. Purpose: keeping the app
                     secure and preventing misuse and runaway costs. Legal basis: Art. 6(1)(f) GDPR; the legitimate
                     interest is an app that can't be misused or attacked.
                 </li>
                 <li>
-                    <strong>Cookies:</strong> two cookies that last two hours: one keeps you signed in, the other
-                    protects forms against cross-site request forgery. They are needed for the app to work.
+                    <strong>Cookies:</strong> two cookies, each for {{ $sessionMinutes }} minutes. One keeps you
+                    signed in (part of your account, Art. 6(1)(b) GDPR). The other, XSRF-TOKEN, is set by the
+                    framework the app is built with (Laravel) by default, for JavaScript clients; this app doesn't
+                    use it.
                 </li>
             </ul>
         </section>
 
         <section>
             <h2 class="text-lg font-semibold">Who receives the data</h2>
-            <p class="mt-2">These providers process the data on our behalf (as processors), under their data
-                processing terms:</p>
+            <p class="mt-2">These providers process the data for this app, under their data processing terms:</p>
             <ul class="mt-2 list-disc space-y-2 pl-5">
-                <li><strong>Google</strong> (Firebase Authentication): your account.
+                <li><strong>Google</strong> (Firebase Authentication): your account, as processor.
                     <a href="https://cloud.google.com/terms/data-processing-addendum" class="text-blue-700 hover:underline">Cloud Data Processing Addendum</a></li>
-                <li><strong>Google</strong> (Cloud Run and Cloud Logging): runs the app and keeps its logs.</li>
-                <li><strong>Databricks, Inc.</strong> (Neon): the database.
+                <li><strong>Google</strong> (Cloud Run and Cloud Logging): runs the app and keeps its logs, under the
+                    same addendum. Google's own data about the use of its cloud services is covered by the
+                    <a href="https://cloud.google.com/terms/cloud-privacy-notice" class="text-blue-700 hover:underline">Google Cloud Privacy Notice</a>.</li>
+                <li><strong>Databricks, Inc.</strong> (Neon): the database, as processor.
                     <a href="https://www.databricks.com/legal/dpa" class="text-blue-700 hover:underline">Data Processing Addendum</a></li>
-                <li><strong>Anthropic</strong>: the report text for AI suggestions.
+                <li><strong>Anthropic</strong>: the report text for AI suggestions, as processor.
                     <a href="https://www.anthropic.com/legal/data-processing-addendum" class="text-blue-700 hover:underline">Data Processing Addendum</a></li>
             </ul>
         </section>
 
         <section>
             <h2 class="text-lg font-semibold">Transfers outside the EU</h2>
+            <p class="mt-2">For transfers to companies in the USA that participate in the EU–U.S. Data Privacy
+                Framework, the European Commission adopted an adequacy decision on 10 July 2023 (Art. 45 GDPR).</p>
             <ul class="mt-2 list-disc space-y-2 pl-5">
-                <li><strong>Firebase Authentication</strong> runs only in data centres in the USA. Google LLC is
-                    certified under the EU–U.S. Data Privacy Framework; otherwise standard contractual clauses apply
+                <li><strong>Firebase Authentication</strong> runs only in data centres in the USA. Google LLC
+                    participates in the Data Privacy Framework, so the adequacy decision applies; otherwise standard
+                    contractual clauses apply
                     (<a href="https://cloud.google.com/terms/alternative-transfer-solution" class="text-blue-700 hover:underline">Google's transfer terms</a>,
                     <a href="https://cloud.google.com/terms/sccs/eu-c2p" class="text-blue-700 hover:underline">standard contractual clauses</a>).</li>
-                <li><strong>Anthropic</strong> processes AI requests in the USA or elsewhere in the world, under the
-                    standard contractual clauses in its data processing addendum.</li>
-                <li><strong>Neon</strong> keeps the database in Frankfurt (EU). Support staff and subprocessors of
-                    Databricks outside the EU may access it; Databricks, Inc. and Neon, LLC are certified under the
-                    EU–U.S. Data Privacy Framework, and their data processing addendum provides standard contractual
-                    clauses.</li>
+                <li><strong>Cloud Run</strong> runs the app in Belgium (EU). Under Google's data processing terms,
+                    Google and its subprocessors may also process data in other countries, e.g. for technical
+                    support around the world; the same adequacy decision and standard contractual clauses apply.</li>
                 <li><strong>Google Cloud Logging</strong> stores the app's logs in Google's worldwide log storage
-                    unless it is configured otherwise; the same Data Privacy Framework certification and standard
-                    contractual clauses apply.</li>
+                    unless it is configured otherwise; the same adequacy decision and standard contractual clauses
+                    apply.</li>
+                <li><strong>Neon</strong> keeps the database in Frankfurt (EU). Support staff and subprocessors of
+                    Databricks outside the EU may access it. Databricks, Inc. and Neon, LLC participate in the Data
+                    Privacy Framework, so the adequacy decision applies; their data processing addendum also provides
+                    standard contractual clauses.</li>
+                <li><strong>Anthropic</strong> processes AI requests in the USA or elsewhere in the world. Its terms
+                    don't mention the Data Privacy Framework; the transfers use the standard contractual clauses in
+                    its data processing addendum.</li>
             </ul>
+            <p class="mt-2">Copies of these safeguards: through the links on this page, or from the contact above.</p>
         </section>
 
         <section>
             <h2 class="text-lg font-semibold">How long the data are kept</h2>
             <ul class="mt-2 list-disc space-y-2 pl-5">
                 <li><strong>Accounts and reports:</strong> until the course project ends, at the latest until
-                    <strong>{{ config('privacy.delete_by') ?: $dateNotSet }}</strong>; then the database, the Firebase
-                    project and the cloud project are deleted. Earlier on request.</li>
-                <li><strong>Session records:</strong> they expire two hours after your last request and are then
-                    cleaned up.</li>
+                    <strong>{{ filled($deleteBy) ? $deleteBy : 'a date that is not configured' }}</strong>; then the
+                    database, the Firebase project and the cloud project are deleted. The providers then delete their
+                    copies within their own periods: Neon within 7 days, Google after a recovery period of up to
+                    30 days and then within 180 days. Earlier on request.</li>
+                <li><strong>Session records:</strong> they expire {{ $sessionMinutes }} minutes after your last request
+                    and are deleted some time after that.</li>
+                <li><strong>Counters for the limits:</strong> they count for a minute, an hour or a day; the stored
+                    entries stay until the database is deleted at the latest.</li>
                 <li><strong>Hosting logs:</strong> 30 days.</li>
                 <li><strong>Firebase:</strong> IP addresses for a few weeks; the other account data until the account
                     is deleted, then out of Google's systems within 180 days.</li>

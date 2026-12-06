@@ -97,6 +97,10 @@ return [
             'prefix_indexes' => true,
             'search_path' => 'public',
             'sslmode' => env('DB_SSLMODE', 'prefer'),
+            // Error messages show the SQL without its values, so a failed query
+            // doesn't write report text or email addresses into the log (review
+            // R4 of step 5b). Postgres's own message can still quote a row.
+            'mask_bindings_in_exception_messages' => true,
             // Neon: the app talks to the pooled host (DB_URL). When a direct host
             // is set, Laravel treats the connection as pooled and runs migrations
             // over the direct host instead (Laravel 13 docs, "Pooled PostgreSQL

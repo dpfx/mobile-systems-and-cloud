@@ -5,6 +5,13 @@
         and the facility team approves the account before you can report faults.
     </p>
 
+    {{-- Finding D2: where the account data go, said before they are entered. --}}
+    <p class="mt-2 text-sm text-slate-600">
+        Your email address and password are managed by Google Firebase in the USA. This is a student project:
+        please use a test email address (it must be able to receive the confirmation email).
+        <a href="{{ route('privacy') }}" class="text-blue-700 hover:underline">Privacy notice</a>
+    </p>
+
     <x-firebase-form mode="register">
         <div>
             <label for="email" class="block font-medium">Email address</label>
@@ -27,13 +34,6 @@
             Create account
         </button>
     </x-firebase-form>
-
-    {{-- Finding D2: where the account data go, said where they are entered. --}}
-    <p class="mt-4 text-sm text-slate-600">
-        Your email address and password are managed by Google Firebase in the USA. This is a student project:
-        please use an email address you don't mind using for a test.
-        <a href="{{ route('privacy') }}" class="text-blue-700 hover:underline">Privacy notice</a>
-    </p>
 
     <p class="mt-4 text-center">
         Already have an account? <a href="{{ route('login') }}" class="text-blue-700 hover:underline">Sign in</a>

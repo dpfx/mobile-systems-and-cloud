@@ -203,8 +203,13 @@ to link the old account to the new one yet.
   readers, the browser's focus outline and no dark-mode colours.
 - The report form starts with an emergency notice (get to safety and call 112; the form is not an emergency
   channel), and while the AI is on, it says that the AI's suggestion can be wrong.
-- The privacy notice is at `/privacy`, linked in every page's footer; its facts come from `docs/research.md`
-  (topics 2 and 11). Who is responsible, how to reach them and the date by which data are deleted come from
-  `PRIVACY_CONTROLLER`, `PRIVACY_CONTACT` and `PRIVACY_DELETE_BY`: set them where the app is deployed (empty
-  values show a placeholder). The registration page and the "Suggest priority" text say where the data go.
+- The privacy notice is at `/privacy`, linked in the footer of every page that uses the app's layout (the error
+  pages have none); its facts come from `docs/research.md` (topics 2 and 11). Who is responsible, how to reach
+  them and the date by which data are deleted come from `PRIVACY_CONTROLLER`, `PRIVACY_CONTACT` and
+  `PRIVACY_DELETE_BY`: set them where the app is deployed (empty values show "Not configured"; values with spaces
+  need quotes in `.env`). The page says that no data protection officer has been appointed, which assumes a
+  private person runs the app. The registration page and the "Suggest priority" text say where the data go.
+- Database error messages show the SQL without its values (`mask_bindings_in_exception_messages` in
+  `config/database.php`), so report text and email addresses don't reach the log that way; Postgres's own message
+  can still quote a row.
 - Not included yet: emails about decisions (the status page shows them), editing or deleting reports, filters.

@@ -14,7 +14,7 @@ class PrivacyPageTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const NOT_SET = 'Not set in this copy of the app';
+    private const NOT_SET = 'Not configured.';
 
     public function test_everyone_can_read_the_privacy_notice(): void
     {
@@ -36,23 +36,53 @@ class PrivacyPageTest extends TestCase
             ->assertSee('privacy@example.com')
             ->assertSee('31 March 2027')
             ->assertDontSee(self::NOT_SET)
-            ->assertDontSee('a date that is not set');
+            ->assertDontSee('a date that is not configured');
     }
 
     public function test_without_configuration_it_says_the_details_are_not_set(): void
     {
         config(['privacy.controller' => null, 'privacy.contact' => null, 'privacy.delete_by' => null]);
 
-        $page = $this->get('/privacy')->assertSee('<strong>a date that is not set in this copy of the app</strong>', false);
+        $page = $this->get('/privacy')->assertSee('<strong>a date that is not configured</strong>', false);
         // Controller and contact.
         $this->assertSame(2, substr_count($page->getContent(), self::NOT_SET));
+    }
+
+    public function test_values_of_only_spaces_count_as_not_configured(): void
+    {
+        // Review R11 of step 5b: filled(), not just a non-empty string.
+        config(['privacy.controller' => '   ', 'privacy.contact' => '   ', 'privacy.delete_by' => '   ']);
+
+        $this->assertSame(2, substr_count($this->get('/privacy')->getContent(), self::NOT_SET));
+    }
+
+    public function test_configured_values_are_shown_as_text_not_html(): void
+    {
+        // Review R14 of step 5b.
+        config(['privacy.controller' => '<b>Bold</b>']);
+
+        $this->get('/privacy')
+            ->assertSee('&lt;b&gt;Bold&lt;/b&gt;', false)
+            ->assertDontSee('<b>Bold</b>', false);
+    }
+
+    public function test_the_cookie_and_session_lifetime_follow_the_configuration(): void
+    {
+        // Review R12 of step 5b: SESSION_LIFETIME, in minutes.
+        config(['session.lifetime' => 30]);
+
+        $this->get('/privacy')
+            ->assertSee('two cookies, each for 30 minutes')
+            ->assertSee('they expire 30 minutes after your last request');
     }
 
     public function test_it_covers_every_recipient_both_legal_bases_and_the_authority(): void
     {
         $this->get('/privacy')->assertSee([
-            'Firebase Authentication', 'Cloud Run', 'Neon', 'Anthropic',
+            'Firebase Authentication', 'Cloud Run', 'Cloud Logging', 'Neon', 'Anthropic',
             'Art. 6(1)(b) GDPR', 'Art. 6(1)(f) GDPR', 'Art. 22 GDPR',
+            // Review R1, R2 and R8 of step 5b.
+            'XSRF-TOKEN', 'adequacy decision on 10 July 2023', 'standard contractual clauses',
             'Der Landesbeauftragte für den Datenschutz und die Informationsfreiheit Baden-Württemberg',
         ]);
     }
@@ -65,7 +95,8 @@ class PrivacyPageTest extends TestCase
 
     public function test_the_registration_page_says_where_the_account_data_go(): void
     {
+        // Before the form, where the data are entered (review R15 of step 5b).
         $this->get('/register')
-            ->assertSee('Your email address and password are managed by Google Firebase in the USA.');
+            ->assertSeeInOrder(['Your email address and password are managed by Google Firebase in the USA.', 'id="credentials"'], false);
     }
 }
