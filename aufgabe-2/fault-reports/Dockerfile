@@ -40,8 +40,9 @@ COPY docker/php/production.ini "$PHP_INI_DIR/conf.d/production.ini"
 # - ServerName https://…:443 in the site: HTTPS ends at Cloud Run's front end,
 #   so Apache's own redirects (e.g. /reports/ to /reports) must point to https
 #   without a port; Apache keeps the host name the browser sent (review R1)
-#   [AH1]. The global ServerName only stops Apache's start-up warning that it
-#   can't tell its own name.
+#   [AH1]. The grep stops the build if the sed found nothing to replace (e.g.
+#   in a newer base image). The global ServerName only stops Apache's
+#   start-up warning that it can't tell its own name.
 # - switch off modules the app doesn't use: alias (serves Apache's /icons/),
 #   autoindex (folder listings) and status (/server-status) (review R2); -f
 #   because Debian marks alias and autoindex as essential
@@ -53,6 +54,7 @@ RUN sed -ri -e 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-av
     && sed -i '/CustomLog/d' /etc/apache2/sites-available/000-default.conf \
     && a2disconf other-vhosts-access-log \
     && sed -i 's!#ServerName www.example.com!ServerName https://localhost:443!' /etc/apache2/sites-available/000-default.conf \
+    && grep -q 'ServerName https://localhost:443' /etc/apache2/sites-available/000-default.conf \
     && echo 'ServerName localhost' > /etc/apache2/conf-available/servername.conf \
     && a2enconf servername \
     && a2dismod -f alias autoindex status
