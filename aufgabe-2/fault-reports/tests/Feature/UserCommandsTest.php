@@ -9,7 +9,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * The admin area: artisan commands that set roles and statuses (decision 3c).
+ * The admin area: artisan commands that set roles and statuses (the app has
+ * no admin pages).
  */
 class UserCommandsTest extends TestCase
 {

@@ -45,7 +45,7 @@ class LoginTest extends TestCase
 
     public function test_a_new_account_is_created_as_a_pending_reporter_and_signed_in(): void
     {
-        $this->acceptToken('valid-token', new FirebaseIdentity('uid-new', 'new@example.com', emailVerified: true));
+        $this->acceptToken('valid-token', $this->identity('uid-new', 'new@example.com', emailVerified: true));
 
         $this->post('/login', ['id_token' => 'valid-token'])->assertRedirect(route('reports.index'));
 
@@ -57,10 +57,13 @@ class LoginTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
-    public function test_an_existing_account_signs_in_and_its_email_is_refreshed(): void
+    public function test_an_existing_account_signs_in_and_its_email_and_verified_flag_are_refreshed(): void
     {
-        $user = User::factory()->create(['firebase_uid' => 'uid-1', 'email' => 'old@example.com']);
-        $this->acceptToken('valid-token', new FirebaseIdentity('uid-1', 'changed@example.com', emailVerified: true));
+        // Stored as unverified, so the test shows that the flag comes from the
+        // token (review R10; the factory's default is verified). Such accounts
+        // exist from before every address had to be verified.
+        $user = User::factory()->unverified()->create(['firebase_uid' => 'uid-1', 'email' => 'old@example.com']);
+        $this->acceptToken('valid-token', $this->identity('uid-1', 'changed@example.com', emailVerified: true));
 
         $this->post('/login', ['id_token' => 'valid-token'])->assertRedirect(route('reports.index'));
 
@@ -73,7 +76,7 @@ class LoginTest extends TestCase
     public function test_an_unverified_email_address_is_refused_and_nothing_is_stored(): void
     {
         // Every account needs a verified address (decided 2026-12-06).
-        $this->acceptToken('valid-token', new FirebaseIdentity('uid-new', 'new@example.com', emailVerified: false));
+        $this->acceptToken('valid-token', $this->identity('uid-new', 'new@example.com', emailVerified: false));
 
         $this->from('/login')->post('/login', ['id_token' => 'valid-token'])
             ->assertRedirect('/login')
@@ -86,19 +89,48 @@ class LoginTest extends TestCase
     public function test_an_existing_account_with_an_unverified_address_is_refused_too(): void
     {
         // E.g. after a change of address in Firebase, which must be confirmed again.
-        $user = User::factory()->facility()->create(['firebase_uid' => 'uid-staff']);
-        $this->acceptToken('valid-token', new FirebaseIdentity('uid-staff', 'new-address@example.com', emailVerified: false));
+        $user = User::factory()->facility()->create(['firebase_uid' => 'uid-staff', 'email' => 'staff@example.com']);
+        $this->acceptToken('valid-token', $this->identity('uid-staff', 'new-address@example.com', emailVerified: false));
 
-        $this->post('/login', ['id_token' => 'valid-token'])->assertSessionHasErrors('login');
+        $this->post('/login', ['id_token' => 'valid-token'])
+            ->assertSessionHasErrors(['login' => 'Please verify your email address first: click the link we sent you, then sign in again.']);
+
+        // Nothing about the account changed (review R10).
+        $this->assertGuest();
+        $user->refresh();
+        $this->assertSame('staff@example.com', $user->email);
+        $this->assertTrue($user->email_verified);
+        $this->assertSame(UserRole::Facility, $user->role);
+    }
+
+    public function test_a_token_from_a_sign_in_older_than_five_minutes_is_refused(): void
+    {
+        // Review finding R12: the browser sends the token seconds after signing
+        // in, so an older one may have been copied from somewhere else.
+        $this->acceptToken('old-sign-in', $this->identity('uid-new', 'new@example.com', authTime: time() - 6 * 60));
+
+        $this->from('/login')->post('/login', ['id_token' => 'old-sign-in'])
+            ->assertRedirect('/login')
+            ->assertSessionHasErrors(['login' => 'This sign-in has expired. Please sign in again.']);
 
         $this->assertGuest();
-        $this->assertNotSame('new-address@example.com', $user->fresh()->email);
+        $this->assertDatabaseCount('users', 0);
+    }
+
+    public function test_a_token_from_a_sign_in_four_minutes_ago_is_accepted(): void
+    {
+        // The counterpart: a slow hand-over within the five minutes still works.
+        $this->acceptToken('recent-sign-in', $this->identity('uid-new', 'new@example.com', authTime: time() - 4 * 60));
+
+        $this->post('/login', ['id_token' => 'recent-sign-in'])->assertRedirect(route('reports.index'));
+
+        $this->assertAuthenticated();
     }
 
     public function test_a_facility_account_with_a_verified_email_keeps_its_role(): void
     {
         $user = User::factory()->facility()->create(['firebase_uid' => 'uid-staff']);
-        $this->acceptToken('valid-token', new FirebaseIdentity('uid-staff', 'staff@example.com', emailVerified: true));
+        $this->acceptToken('valid-token', $this->identity('uid-staff', 'staff@example.com', emailVerified: true));
 
         $this->post('/login', ['id_token' => 'valid-token']);
 
@@ -109,7 +141,7 @@ class LoginTest extends TestCase
     {
         // Review finding R5: the test client sends no cookies by itself, so the
         // session cookie is sent back explicitly, as a browser would.
-        $this->acceptToken('valid-token', new FirebaseIdentity('uid-new', 'new@example.com', emailVerified: true));
+        $this->acceptToken('valid-token', $this->identity('uid-new', 'new@example.com', emailVerified: true));
         $cookie = config('session.cookie');
         $this->get('/login');
         $before = session()->getId();
@@ -180,7 +212,7 @@ class LoginTest extends TestCase
         // account was deleted and registered again (review finding R3).
         Log::spy();
         $old = User::factory()->facility()->create(['firebase_uid' => 'uid-old', 'email' => 'staff@example.com']);
-        $this->acceptToken('valid-token', new FirebaseIdentity('uid-new', 'staff@example.com', emailVerified: true));
+        $this->acceptToken('valid-token', $this->identity('uid-new', 'staff@example.com', emailVerified: true));
 
         $this->from('/login')->post('/login', ['id_token' => 'valid-token'])
             ->assertRedirect('/login')
@@ -202,6 +234,15 @@ class LoginTest extends TestCase
         $this->actingAs(User::factory()->create())->post('/logout')->assertRedirect(route('login'));
 
         $this->assertGuest();
+    }
+
+    /**
+     * Who a valid token belongs to. By default the sign-in happened a few
+     * seconds ago, as when the browser hands the token over.
+     */
+    private function identity(string $uid, string $email, bool $emailVerified = true, ?int $authTime = null): FirebaseIdentity
+    {
+        return new FirebaseIdentity($uid, $email, $emailVerified, $authTime ?? time() - 5);
     }
 
     private function acceptToken(string $token, FirebaseIdentity $identity): void

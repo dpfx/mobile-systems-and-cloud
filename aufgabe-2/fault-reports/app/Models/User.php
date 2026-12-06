@@ -26,7 +26,8 @@ class User extends Authenticatable
     use HasFactory;
 
     /**
-     * New accounts are reporters waiting for approval (decision 3a).
+     * New accounts are reporters waiting for approval: anyone can register,
+     * but only approved accounts can use the app.
      */
     protected $attributes = [
         'role' => UserRole::Reporter->value,

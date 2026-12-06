@@ -53,18 +53,21 @@ class FirebaseTokenVerifierTest extends TestCase
         ]);
     }
 
-    public function test_a_valid_token_returns_the_user_id_and_email(): void
+    public function test_a_valid_token_returns_the_user_id_email_and_sign_in_time(): void
     {
-        $identity = $this->verifier()->verify($this->token());
+        $signedIn = time() - 30;
+        $identity = $this->verifier()->verify($this->token(['auth_time' => $signedIn]));
 
         $this->assertSame('firebase-user-1', $identity->uid);
         $this->assertSame('reporter@example.com', $identity->email);
         $this->assertTrue($identity->emailVerified);
+        $this->assertSame($signedIn, $identity->authTime);
     }
 
     public function test_an_unverified_or_odd_email_verified_claim_counts_as_not_verified(): void
     {
-        // Not a reason to reject the token: reporters may sign in unverified.
+        // Not a reason for the verifier to reject the token: LoginController
+        // decides what an unverified address may do (it refuses the sign-in).
         foreach ([false, null, 'true', 1] as $value) {
             $identity = $this->verifier()->verify($this->token(['email_verified' => $value]));
 

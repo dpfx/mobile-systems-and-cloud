@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Lets only approved accounts through. Pending and rejected accounts are sent
  * to the status page, so they can neither see reports nor trigger the paid AI
- * suggestion (decision 3a).
+ * suggestion.
  */
 class EnsureUserIsApproved
 {

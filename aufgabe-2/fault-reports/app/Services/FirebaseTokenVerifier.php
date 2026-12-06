@@ -97,7 +97,7 @@ class FirebaseTokenVerifier
         // or odd value counts as not verified.
         $emailVerified = ($claims->email_verified ?? false) === true;
 
-        return new FirebaseIdentity($claims->sub, $claims->email, $emailVerified);
+        return new FirebaseIdentity($claims->sub, $claims->email, $emailVerified, $claims->auth_time);
     }
 
     /**
