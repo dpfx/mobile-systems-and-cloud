@@ -5,19 +5,28 @@ namespace App\Http\Controllers;
 use App\Models\FaultReport;
 use App\Services\PrioritySuggester;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use RuntimeException;
 
 class FaultReportController extends Controller
 {
     /**
-     * List all reports, newest first.
+     * List reports, newest first: the facility team sees all of them (with the
+     * reporter), a reporter only their own (finding S1).
      */
-    public function index()
+    public function index(Request $request)
     {
-        $reports = FaultReport::latest()->get();
+        $user = $request->user();
 
-        return view('reports.index', ['reports' => $reports]);
+        $reports = $user->isFacility()
+            ? FaultReport::with('user')->latest()->get()
+            : $user->faultReports()->latest()->get();
+
+        return view('reports.index', [
+            'reports' => $reports,
+            'showReporter' => $user->isFacility(),
+        ]);
     }
 
     /**
@@ -80,15 +89,15 @@ class FaultReportController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'location' => ['required', 'string', 'max:255'],
             'description' => ['required', 'string', 'max:5000'],
-            'reporter_name' => ['required', 'string', 'max:255'],
-            'reporter_email' => ['required', 'email', 'max:255'],
             'priority' => ['required', Rule::in(FaultReport::PRIORITIES)],
         ]);
 
         // Take the suggestion out of the session (if there is one) and save it too.
         $suggestion = $request->session()->pull('suggestion');
 
-        $report = FaultReport::create([
+        // Created through the signed-in account, which sets user_id. Name and
+        // email are no longer typed into the form; the account provides them.
+        $report = $request->user()->faultReports()->create([
             ...$validated,
             'ai_priority' => $suggestion['priority'] ?? null,
             'ai_reason' => $suggestion['reason'] ?? null,
@@ -100,10 +109,16 @@ class FaultReportController extends Controller
     }
 
     /**
-     * Show one report with all its details.
+     * Show one report with all its details, if the policy allows it: one's own
+     * report, or any report for the facility team. Otherwise 404.
      */
-    public function show(FaultReport $report)
+    public function show(Request $request, FaultReport $report)
     {
-        return view('reports.show', ['report' => $report]);
+        Gate::authorize('view', $report);
+
+        return view('reports.show', [
+            'report' => $report,
+            'showReporter' => $request->user()->isFacility(),
+        ]);
     }
 }

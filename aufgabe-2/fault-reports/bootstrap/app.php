@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureUserIsApproved;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -32,6 +33,13 @@ return Application::configure(basePath: dirname(__DIR__))
         // route runs, e.g. 413 for a too large request or 503 in maintenance
         // mode (review R6).
         $middleware->prepend(SecurityHeaders::class);
+
+        // The name used in routes/web.php for "approved accounts only".
+        $middleware->alias(['approved' => EnsureUserIsApproved::class]);
+
+        // Signed-in people who open /login go to their reports. (Guests who open
+        // a protected page go to the route named "login", Laravel's default.)
+        $middleware->redirectUsersTo(fn () => route('reports.index'));
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

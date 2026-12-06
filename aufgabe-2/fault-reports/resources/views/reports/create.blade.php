@@ -29,22 +29,6 @@
             @error('description') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
         </div>
 
-        <div>
-            <label for="reporter_name" class="block font-medium">Your name</label>
-            <input id="reporter_name" name="reporter_name" type="text" value="{{ old('reporter_name') }}" required
-                   maxlength="255" autocomplete="name"
-                   class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base">
-            @error('reporter_name') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
-        </div>
-
-        <div>
-            <label for="reporter_email" class="block font-medium">Your email address</label>
-            <input id="reporter_email" name="reporter_email" type="email" value="{{ old('reporter_email') }}" required
-                   maxlength="255" autocomplete="email"
-                   class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base">
-            @error('reporter_email') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
-        </div>
-
         <div class="space-y-4 border-t border-slate-200 pt-5">
             <div>
                 <p class="font-medium">Priority</p>
@@ -52,7 +36,7 @@
             </div>
 
             {{-- This button sends the same form to a different URL. "formnovalidate" stops
-                 the browser from asking for the name, email and priority first. --}}
+                 the browser from asking for the priority first. --}}
             <button type="submit" formaction="{{ route('reports.suggest') }}" formnovalidate
                     class="w-full rounded-lg border border-blue-600 px-4 py-3 font-medium text-blue-700 hover:bg-blue-50">
                 Suggest priority

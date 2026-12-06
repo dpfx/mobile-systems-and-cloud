@@ -1,0 +1,115 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Enums\UserRole;
+use App\Enums\UserStatus;
+use App\Exceptions\InvalidFirebaseToken;
+use App\Models\User;
+use App\Services\FirebaseIdentity;
+use App\Services\FirebaseTokenVerifier;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use RuntimeException;
+use Tests\TestCase;
+
+/**
+ * Sign-in and sign-out (finding S1). The token check itself is tested in
+ * FirebaseTokenVerifierTest; here it is replaced by a fake.
+ */
+class LoginTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_guests_see_the_sign_in_page(): void
+    {
+        $this->get('/login')->assertOk()->assertSee('Create account');
+    }
+
+    public function test_a_new_account_is_created_as_a_pending_reporter_and_signed_in(): void
+    {
+        $this->acceptToken('valid-token', new FirebaseIdentity('uid-new', 'new@example.com'));
+
+        $this->post('/login', ['id_token' => 'valid-token'])->assertRedirect(route('reports.index'));
+
+        $user = User::where('firebase_uid', 'uid-new')->firstOrFail();
+        $this->assertSame('new@example.com', $user->email);
+        $this->assertSame(UserRole::Reporter, $user->role);
+        $this->assertSame(UserStatus::Pending, $user->status);
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_an_existing_account_signs_in_and_its_email_is_refreshed(): void
+    {
+        $user = User::factory()->create(['firebase_uid' => 'uid-1', 'email' => 'old@example.com']);
+        $this->acceptToken('valid-token', new FirebaseIdentity('uid-1', 'changed@example.com'));
+
+        $this->post('/login', ['id_token' => 'valid-token'])->assertRedirect(route('reports.index'));
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertSame('changed@example.com', $user->fresh()->email);
+        $this->assertSame(UserStatus::Approved, $user->fresh()->status);
+    }
+
+    public function test_the_session_id_changes_at_sign_in(): void
+    {
+        $this->acceptToken('valid-token', new FirebaseIdentity('uid-new', 'new@example.com'));
+        $this->get('/login');
+        $before = session()->getId();
+
+        $this->post('/login', ['id_token' => 'valid-token']);
+
+        $this->assertNotSame($before, session()->getId());
+    }
+
+    public function test_an_invalid_token_does_not_sign_in(): void
+    {
+        $this->mock(FirebaseTokenVerifier::class)
+            ->shouldReceive('verify')->andThrow(new InvalidFirebaseToken('expired'));
+
+        $this->from('/login')->post('/login', ['id_token' => 'old-token'])
+            ->assertRedirect('/login')
+            ->assertSessionHasErrors('login');
+
+        $this->assertGuest();
+        $this->assertDatabaseCount('users', 0);
+    }
+
+    public function test_sign_in_fails_cleanly_when_firebase_is_unreachable(): void
+    {
+        $this->mock(FirebaseTokenVerifier::class)
+            ->shouldReceive('verify')->andThrow(new RuntimeException('Could not load Firebase certificates'));
+
+        $this->from('/login')->post('/login', ['id_token' => 'any-token'])
+            ->assertRedirect('/login')
+            ->assertSessionHasErrors('login');
+
+        $this->assertGuest();
+    }
+
+    public function test_a_token_is_required(): void
+    {
+        $this->mock(FirebaseTokenVerifier::class)->shouldNotReceive('verify');
+
+        $this->from('/login')->post('/login', [])->assertSessionHasErrors('id_token');
+
+        $this->assertGuest();
+    }
+
+    public function test_signed_in_people_are_sent_from_the_sign_in_page_to_their_reports(): void
+    {
+        $this->actingAs(User::factory()->create())->get('/login')->assertRedirect(route('reports.index'));
+    }
+
+    public function test_sign_out_ends_the_session(): void
+    {
+        $this->actingAs(User::factory()->create())->post('/logout')->assertRedirect(route('login'));
+
+        $this->assertGuest();
+    }
+
+    private function acceptToken(string $token, FirebaseIdentity $identity): void
+    {
+        $this->mock(FirebaseTokenVerifier::class)
+            ->shouldReceive('verify')->with($token)->andReturn($identity);
+    }
+}

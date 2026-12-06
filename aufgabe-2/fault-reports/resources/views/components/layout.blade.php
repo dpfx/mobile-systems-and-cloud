@@ -15,11 +15,24 @@
             <a href="{{ route('reports.index') }}" class="text-lg font-semibold">
                 {{ config('app.name') }}
             </a>
-            <a href="{{ route('reports.create') }}"
-               class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700">
-                Report a fault
-            </a>
+            @auth
+                @if (auth()->user()->isApproved())
+                    <a href="{{ route('reports.create') }}"
+                       class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700">
+                        Report a fault
+                    </a>
+                @endif
+            @endauth
         </div>
+        @auth
+            <div class="mx-auto flex max-w-2xl items-center justify-between gap-4 px-4 pb-2 text-sm text-slate-600">
+                <span class="break-all">Signed in as {{ auth()->user()->email }}</span>
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button type="submit" class="text-blue-700 hover:underline">Sign out</button>
+                </form>
+            </div>
+        @endauth
     </header>
 
     <main class="mx-auto max-w-2xl px-4 py-6">

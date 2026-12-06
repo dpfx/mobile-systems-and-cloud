@@ -16,7 +16,8 @@ class SecurityHeadersTest extends TestCase
 
     public function test_pages_send_the_security_headers(): void
     {
-        $response = $this->get('/');
+        // The sign-in page, the one page guests can open.
+        $response = $this->get('/login');
 
         $response->assertOk();
         $this->assertSecurityHeaders($response);
@@ -38,8 +39,8 @@ class SecurityHeadersTest extends TestCase
 
     public function test_inline_styles_carry_the_nonce_from_the_policy(): void
     {
-        // The form page contains the inline <style> written by @fonts.
-        $response = $this->get('/reports/create');
+        // Every page contains the inline <style> written by @fonts in the layout.
+        $response = $this->get('/login');
 
         $response->assertOk();
         preg_match("/'nonce-([^']+)'/", $response->headers->get('Content-Security-Policy'), $match);

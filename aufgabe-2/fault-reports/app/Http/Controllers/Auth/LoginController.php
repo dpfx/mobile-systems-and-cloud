@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Http\Controllers\Auth;
+
+use App\Exceptions\InvalidFirebaseToken;
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Services\FirebaseTokenVerifier;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Log;
+use Illuminate\View\View;
+use RuntimeException;
+
+/**
+ * Sign-in in two halves: the browser signs in with Firebase (email and
+ * password never reach this server) and sends the resulting ID token here once.
+ * After checking it, Laravel's own session keeps the person signed in.
+ */
+class LoginController extends Controller
+{
+    /**
+     * The sign-in and registration page.
+     */
+    public function create(): View
+    {
+        return view('auth.login');
+    }
+
+    /**
+     * Checks the Firebase ID token and signs the person in.
+     */
+    public function store(Request $request, FirebaseTokenVerifier $verifier): RedirectResponse
+    {
+        // Firebase ID tokens are about 1 KB; anything much longer isn't one.
+        $request->validate(['id_token' => ['required', 'string', 'max:4096']]);
+
+        try {
+            $identity = $verifier->verify($request->input('id_token'));
+        } catch (InvalidFirebaseToken $e) {
+            // Expected for forged or expired tokens: a warning without stack trace.
+            Log::warning('Firebase sign-in rejected', ['reason' => $e->getMessage()]);
+
+            return back()->withErrors(['login' => 'Sign-in failed. Please try again.']);
+        } catch (RuntimeException $e) {
+            // Our side failed (configuration, Google's keys unreachable).
+            report($e);
+
+            return back()->withErrors(['login' => 'Sign-in is not available right now. Please try again later.']);
+        }
+
+        // Find the account by its Firebase ID, or create it as a pending
+        // reporter (the model's defaults). The email is refreshed each time.
+        $user = User::firstOrNew(['firebase_uid' => $identity->uid]);
+        $user->email = $identity->email;
+        $user->save();
+
+        Auth::login($user);
+
+        // A new session ID after sign-in, so an ID known before can't be reused.
+        $request->session()->regenerate();
+
+        return redirect()->intended(route('reports.index'));
+    }
+
+    /**
+     * Signs out and ends the session.
+     */
+    public function destroy(Request $request): RedirectResponse
+    {
+        Auth::logout();
+
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('login');
+    }
+}

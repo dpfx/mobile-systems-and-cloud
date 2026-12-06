@@ -1,5 +1,5 @@
-<x-layout title="All reports">
-    <h1 class="text-2xl font-semibold">All reports</h1>
+<x-layout :title="$showReporter ? 'All reports' : 'Your reports'">
+    <h1 class="text-2xl font-semibold">{{ $showReporter ? 'All reports' : 'Your reports' }}</h1>
 
     @if ($reports->isEmpty())
         <p class="mt-4 text-slate-600">No faults have been reported yet.</p>
@@ -14,7 +14,13 @@
                             <x-priority-badge :priority="$report->priority" />
                         </div>
                         <p class="mt-1 text-sm text-slate-600">{{ $report->location }}</p>
-                        <p class="mt-1 text-xs text-slate-500">{{ $report->created_at->format('j M Y, H:i') }}</p>
+                        <p class="mt-1 text-xs text-slate-500">
+                            {{ $report->created_at->format('j M Y, H:i') }}
+                            {{-- Only the facility team sees who reported it. --}}
+                            @if ($showReporter)
+                                · <span class="break-all">{{ $report->user->email }}</span>
+                            @endif
+                        </p>
                     </a>
                 </li>
             @endforeach

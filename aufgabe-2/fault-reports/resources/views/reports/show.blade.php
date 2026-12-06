@@ -1,5 +1,7 @@
 <x-layout :title="$report->title">
-    <a href="{{ route('reports.index') }}" class="text-sm text-blue-700 hover:underline">← All reports</a>
+    <a href="{{ route('reports.index') }}" class="text-sm text-blue-700 hover:underline">
+        ← {{ $showReporter ? 'All reports' : 'Your reports' }}
+    </a>
 
     <article class="mt-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:p-6">
         <div class="flex items-start justify-between gap-3">
@@ -17,15 +19,13 @@
                 <dt class="text-sm font-medium text-slate-500">Description</dt>
                 <dd class="mt-0.5 whitespace-pre-line">{{ $report->description }}</dd>
             </div>
-            <div>
-                <dt class="text-sm font-medium text-slate-500">Reported by</dt>
-                <dd class="mt-0.5">
-                    {{ $report->reporter_name }}<br>
-                    <a href="mailto:{{ $report->reporter_email }}" class="break-all text-blue-700 hover:underline">
-                        {{ $report->reporter_email }}
-                    </a>
-                </dd>
-            </div>
+            {{-- Only the facility team sees who reported it (finding S1). --}}
+            @if ($showReporter)
+                <div>
+                    <dt class="text-sm font-medium text-slate-500">Reported by</dt>
+                    <dd class="mt-0.5 break-all">{{ $report->user->email }}</dd>
+                </div>
+            @endif
         </dl>
 
         <section class="mt-6 rounded-lg bg-slate-50 p-4 ring-1 ring-slate-200">

@@ -1,0 +1,201 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Exceptions\InvalidFirebaseToken;
+use App\Services\FirebaseTokenVerifier;
+use Firebase\JWT\JWT;
+use Illuminate\Support\Facades\Http;
+use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
+use Tests\TestCase;
+
+/**
+ * The token check (finding S1, research.md topic 9). The tests sign their own
+ * tokens with a self-made key and certificate, and Google's certificate URL is
+ * faked, so they need neither network nor a Firebase project.
+ */
+class FirebaseTokenVerifierTest extends TestCase
+{
+    private const PROJECT_ID = 'demo-project';
+
+    private const KEY_ID = 'test-key';
+
+    /**
+     * Created once for all tests, because generating RSA keys is slow.
+     *
+     * @var array{private: string, certificate: string}|null
+     */
+    private static ?array $keyPair = null;
+
+    /**
+     * The HTTP status the faked certificate URL answers with. A test sets it
+     * before verifying (a second Http::fake() would not replace the first).
+     */
+    private int $googleStatus = 200;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        config(['services.firebase.project_id' => self::PROJECT_ID]);
+
+        Http::fake([
+            FirebaseTokenVerifier::CERTIFICATES_URL => fn () => $this->googleStatus === 200
+                ? Http::response(
+                    [self::KEY_ID => self::keyPair()['certificate']],
+                    200,
+                    ['Cache-Control' => 'public, max-age=3600, must-revalidate'],
+                )
+                : Http::response('', $this->googleStatus),
+        ]);
+    }
+
+    public function test_a_valid_token_returns_the_user_id_and_email(): void
+    {
+        $identity = $this->verifier()->verify($this->token());
+
+        $this->assertSame('firebase-user-1', $identity->uid);
+        $this->assertSame('reporter@example.com', $identity->email);
+    }
+
+    /**
+     * One case per check in Firebase's list that the token must pass.
+     *
+     * @return array<string, array{0: array<string, mixed>}>
+     */
+    public static function wrongClaims(): array
+    {
+        return [
+            'another project (aud)' => [['aud' => 'other-project']],
+            'wrong issuer (iss)' => [['iss' => 'https://securetoken.google.com/other-project']],
+            'expired (exp)' => [['exp' => time() - 3600]],
+            'issued in the future (iat)' => [['iat' => time() + 3600]],
+            'signed in in the future (auth_time)' => [['auth_time' => time() + 3600]],
+            'no sign-in time (auth_time)' => [['auth_time' => null]],
+            'no user ID (sub)' => [['sub' => '']],
+            'no email' => [['email' => null]],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $changes
+     */
+    #[DataProvider('wrongClaims')]
+    public function test_a_token_with_a_wrong_claim_is_rejected(array $changes): void
+    {
+        $this->expectException(InvalidFirebaseToken::class);
+
+        $this->verifier()->verify($this->token($changes));
+    }
+
+    public function test_a_token_with_an_unknown_key_id_is_rejected(): void
+    {
+        $this->expectException(InvalidFirebaseToken::class);
+
+        $this->verifier()->verify($this->token(keyId: 'unknown-key'));
+    }
+
+    public function test_a_token_signed_with_another_key_is_rejected(): void
+    {
+        $otherKey = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+        openssl_pkey_export($otherKey, $otherPrivatePem);
+
+        $this->expectException(InvalidFirebaseToken::class);
+
+        $this->verifier()->verify($this->token(privateKey: $otherPrivatePem));
+    }
+
+    public function test_a_token_with_another_algorithm_is_rejected(): void
+    {
+        // A known attack: sign with HS256, using the public certificate as the
+        // secret. The check must insist on RS256.
+        $forged = JWT::encode($this->claims(), self::keyPair()['certificate'], 'HS256', self::KEY_ID);
+
+        $this->expectException(InvalidFirebaseToken::class);
+
+        $this->verifier()->verify($forged);
+    }
+
+    public function test_the_certificates_are_downloaded_once_and_cached(): void
+    {
+        $this->verifier()->verify($this->token());
+        $this->verifier()->verify($this->token());
+
+        Http::assertSentCount(1);
+    }
+
+    public function test_it_fails_when_the_certificates_cannot_be_loaded(): void
+    {
+        $this->googleStatus = 503;
+
+        $this->expectException(RuntimeException::class);
+
+        $this->verifier()->verify($this->token());
+    }
+
+    public function test_it_fails_when_the_project_id_is_missing(): void
+    {
+        config(['services.firebase.project_id' => null]);
+
+        $this->expectException(RuntimeException::class);
+
+        $this->verifier()->verify($this->token());
+    }
+
+    private function verifier(): FirebaseTokenVerifier
+    {
+        return app(FirebaseTokenVerifier::class);
+    }
+
+    /**
+     * The claims of a valid Firebase ID token, with optional changes.
+     *
+     * @param  array<string, mixed>  $changes
+     * @return array<string, mixed>
+     */
+    private function claims(array $changes = []): array
+    {
+        $now = time();
+
+        return array_merge([
+            'iss' => 'https://securetoken.google.com/'.self::PROJECT_ID,
+            'aud' => self::PROJECT_ID,
+            'sub' => 'firebase-user-1',
+            'iat' => $now - 10,
+            'exp' => $now + 3600,
+            'auth_time' => $now - 10,
+            'email' => 'reporter@example.com',
+        ], $changes);
+    }
+
+    /**
+     * @param  array<string, mixed>  $changes
+     */
+    private function token(array $changes = [], string $keyId = self::KEY_ID, ?string $privateKey = null): string
+    {
+        return JWT::encode($this->claims($changes), $privateKey ?? self::keyPair()['private'], 'RS256', $keyId);
+    }
+
+    /**
+     * A private key plus a self-signed X.509 certificate for it, the format in
+     * which Google publishes Firebase's keys.
+     *
+     * @return array{private: string, certificate: string}
+     */
+    private static function keyPair(): array
+    {
+        if (self::$keyPair === null) {
+            $privateKey = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+            $request = openssl_csr_new(['commonName' => 'test'], $privateKey);
+            $certificate = openssl_csr_sign($request, null, $privateKey, 1);
+
+            openssl_pkey_export($privateKey, $privatePem);
+            openssl_x509_export($certificate, $certificatePem);
+
+            self::$keyPair = ['private' => $privatePem, 'certificate' => $certificatePem];
+        }
+
+        return self::$keyPair;
+    }
+}
