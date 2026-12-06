@@ -70,7 +70,7 @@
                     <p class="text-sm font-medium">
                         Suggested priority: <x-priority-badge :priority="\App\Enums\Priority::tryFrom($suggestion['priority'])" />
                     </p>
-                    <p class="mt-1 text-sm text-slate-700">{{ $suggestion['reason'] }}</p>
+                    <p class="mt-1 text-sm text-slate-700 wrap-anywhere">{{ $suggestion['reason'] }}</p>
                 </div>
             @endif
 

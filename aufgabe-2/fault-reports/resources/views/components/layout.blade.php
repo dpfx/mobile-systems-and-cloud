@@ -45,7 +45,8 @@
 
     <main class="mx-auto max-w-2xl px-4 py-6">
         @if (session('status'))
-            <p class="mb-4 rounded-lg border border-green-200 bg-green-50 p-3 text-green-800">
+            {{-- wrap-anywhere: messages can contain an email address (review R13 of step 5b). --}}
+            <p class="mb-4 rounded-lg border border-green-200 bg-green-50 p-3 text-green-800 wrap-anywhere">
                 {{ session('status') }}
             </p>
         @endif
