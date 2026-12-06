@@ -13,12 +13,19 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        // On Cloud Run, requests arrive through Google's front end, which ends
-        // HTTPS and passes the original scheme and client address in
-        // X-Forwarded-* headers. Trust these headers only from the address the
-        // request came from, not from anyone ('*' would trust every address),
-        // so clients can't fake their IP for the per-IP limits (finding AI-C7).
-        $middleware->trustProxies(at: 'REMOTE_ADDR');
+        // On Cloud Run, requests reach the container through Google's front end,
+        // which ends HTTPS and passes the original scheme and client address in
+        // X-Forwarded-Proto and X-Forwarded-For (finding AI-C7).
+        // - at: 'REMOTE_ADDR' trusts only the direct peer, the front end ('*'
+        //   would trust every address, so a client could fake its IP and get
+        //   around the per-IP limits).
+        // - headers: only these two. A client-sent X-Forwarded-Host or -Prefix
+        //   is ignored, so it can't change the app's links (review R3).
+        // Which client IP Laravel sees on Cloud Run is checked in step 6.
+        $middleware->trustProxies(
+            at: 'REMOTE_ADDR',
+            headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO,
+        );
 
         $middleware->append(SecurityHeaders::class);
     })
