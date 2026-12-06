@@ -36,5 +36,8 @@
                 </li>
             @endforeach
         </ul>
+
+        {{-- Laravel's page links (finding A5). --}}
+        <div class="mt-4">{{ $reports->links() }}</div>
     @endif
 </x-layout>

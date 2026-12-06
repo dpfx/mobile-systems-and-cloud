@@ -1,0 +1,38 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Setting;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\TestWith;
+use Tests\TestCase;
+
+/**
+ * The notices on the report form (finding K3): what to do in an emergency,
+ * and that the AI's suggestion can be wrong.
+ */
+class ReportFormNoticesTest extends TestCase
+{
+    use RefreshDatabase;
+
+    #[TestWith([true])]
+    #[TestWith([false])]
+    public function test_the_form_shows_the_emergency_notice(bool $aiEnabled): void
+    {
+        Setting::setAiEnabled($aiEnabled);
+
+        $this->actingAs(User::factory()->create())->get('/reports/create')
+            ->assertSee('call <strong>112</strong> first', false)
+            ->assertSee('This form is not an emergency channel.');
+    }
+
+    public function test_while_the_ai_is_on_the_form_says_its_suggestion_can_be_wrong(): void
+    {
+        Setting::setAiEnabled(true);
+
+        // Not escaped: the apostrophe is part of the template, not of data.
+        $this->actingAs(User::factory()->create())->get('/reports/create')
+            ->assertSee("The AI's suggestion can be wrong; check it before you keep it.", false);
+    }
+}

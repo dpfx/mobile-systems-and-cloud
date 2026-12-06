@@ -12,21 +12,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * user_id is not fillable: a report is always created through the signed-in
- * user's relation ($user->faultReports()->create(...)), never from form input.
+ * user's relation ($user->faultReports()->make(...)), never from form input.
  * priority and status are not fillable either: only the facility team's update
- * action sets them (finding Q2).
+ * action sets them (finding Q2). Nor are the AI fields: store() sets them from
+ * the suggestion kept in the session, never from form input (AI-S7).
  */
 #[Fillable([
     'title',
     'location',
     'description',
     'reported_priority',
-    'ai_priority',
-    'ai_reason',
-    'ai_model',
-    'ai_prompt_version',
-    'ai_input_tokens',
-    'ai_output_tokens',
 ])]
 class FaultReport extends Model
 {
@@ -43,6 +38,11 @@ class FaultReport extends Model
     public const MAX_LOCATION_LENGTH = 100;
 
     public const MAX_DESCRIPTION_LENGTH = 1000;
+
+    /**
+     * Reports per page in the list (finding A5); Laravel's paginate() uses it.
+     */
+    protected $perPage = 25;
 
     /**
      * New reports are open, as the database default says too.

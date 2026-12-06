@@ -1,6 +1,12 @@
 <x-layout title="Report a fault">
     <h1 class="text-2xl font-semibold">Report a fault</h1>
 
+    {{-- Finding K3: an acute danger must not wait for the facility team. --}}
+    <p class="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900">
+        <strong>Emergency?</strong> If people are in danger (fire, smoke, a smell of gas, flooding or an injury),
+        call <strong>112</strong> first. This form is not an emergency channel.
+    </p>
+
     <form method="POST" action="{{ route('reports.store') }}"
           class="mt-4 space-y-5 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:p-6">
         @csrf
@@ -38,6 +44,7 @@
                 <p class="text-sm text-slate-600">
                     @if ($aiEnabled)
                         Let the AI suggest a priority, then keep it or choose another one.
+                        The AI's suggestion can be wrong; check it before you keep it.
                     @else
                         AI suggestions are switched off right now, so please choose a priority yourself.
                     @endif

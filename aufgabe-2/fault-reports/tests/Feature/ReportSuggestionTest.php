@@ -153,6 +153,22 @@ class ReportSuggestionTest extends TestCase
             ->assertDontSee('Water is damaging the ceiling.');
     }
 
+    public function test_the_ai_fields_cannot_be_set_by_mass_assignment(): void
+    {
+        // AI-S7: only store() sets them, from the suggestion in the session.
+        $aiFields = [
+            'ai_priority' => 'high', 'ai_reason' => 'Forged.', 'ai_model' => 'forged-model',
+            'ai_prompt_version' => '9', 'ai_input_tokens' => 1, 'ai_output_tokens' => 1,
+        ];
+
+        $report = (new FaultReport)->fill([...self::REPORT, ...$aiFields]);
+
+        $this->assertSame('Water dripping', $report->title);
+        foreach (array_keys($aiFields) as $field) {
+            $this->assertNull($report->getAttribute($field), $field);
+        }
+    }
+
     public function test_an_unknown_priority_in_the_session_is_not_saved(): void
     {
         // The database would refuse it (finding Q3).

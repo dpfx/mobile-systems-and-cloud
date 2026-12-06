@@ -88,8 +88,8 @@ class FaultReportSeeder extends Seeder
 
         foreach ($reports as $index => $report) {
             // The reports alternate between the two reporters. forceCreate() also
-            // lets us set user_id, created_at, priority and status, which are not
-            // in $fillable.
+            // lets us set user_id, created_at, priority, status and the AI fields,
+            // which are not in $fillable.
             FaultReport::forceCreate([...$report, 'user_id' => $reporters[$index % 2]->id]);
         }
     }

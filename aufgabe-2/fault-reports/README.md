@@ -197,5 +197,8 @@ to link the old account to the new one yet.
   Firebase updates.
 - Priorities and statuses can only take the known values: the database refuses others (check constraints),
   and the app reads them as enums.
-- Not included yet: emails about decisions (the status page shows them), editing or deleting reports, filters,
-  pagination.
+- The list shows 25 reports per page, newest first (`$perPage` in `app/Models/FaultReport.php`), with Laravel's
+  own page links.
+- The report form starts with an emergency notice (call 112 first; the form is not an emergency channel), and
+  while the AI is on, it says that the AI's suggestion can be wrong.
+- Not included yet: emails about decisions (the status page shows them), editing or deleting reports, filters.

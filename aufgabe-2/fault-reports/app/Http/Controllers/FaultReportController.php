@@ -32,9 +32,12 @@ class FaultReportController extends Controller
     {
         $user = $request->user();
 
+        // One page at a time (finding A5; page size in FaultReport::$perPage).
+        // The ID decides between reports with the same time; without a fixed
+        // order, such a report could appear on two pages or on none.
         $reports = $user->isFacility()
-            ? FaultReport::with('user')->latest()->get()
-            : $user->faultReports()->latest()->get();
+            ? FaultReport::with('user')->latest()->orderByDesc('id')->paginate()
+            : $user->faultReports()->latest()->orderByDesc('id')->paginate();
 
         return view('reports.index', [
             'reports' => $reports,
@@ -151,7 +154,10 @@ class FaultReportController extends Controller
 
         // Created through the signed-in account, which sets user_id. Name and
         // email are no longer typed into the form; the account provides them.
-        $report = $request->user()->faultReports()->create([...$validated, ...$aiFields]);
+        // The AI fields are not fillable (AI-S7): they are set here on
+        // purpose, from the session, never from what the form sends.
+        $report = $request->user()->faultReports()->make($validated);
+        $report->forceFill($aiFields)->save();
 
         return redirect()
             ->route('reports.show', $report)
