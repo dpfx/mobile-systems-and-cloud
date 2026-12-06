@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\Route;
 // pages need no controller.
 Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'create'])->name('login');
-    Route::post('/login', [LoginController::class, 'store'])->name('login.store');
+    // Rate limits: AppServiceProvider::defineRateLimits() (finding S2).
+    Route::post('/login', [LoginController::class, 'store'])->middleware('throttle:login')->name('login.store');
     Route::view('/register', 'auth.register')->name('register');
     Route::view('/forgot-password', 'auth.forgot-password')->name('password.request');
 });
@@ -25,8 +26,12 @@ Route::middleware('auth')->group(function () {
     Route::middleware('approved')->group(function () {
         Route::get('/', [FaultReportController::class, 'index'])->name('reports.index');
         Route::get('/reports/create', [FaultReportController::class, 'create'])->name('reports.create');
-        Route::post('/reports/suggest', [FaultReportController::class, 'suggest'])->name('reports.suggest');
-        Route::post('/reports', [FaultReportController::class, 'store'])->name('reports.store');
+        Route::post('/reports/suggest', [FaultReportController::class, 'suggest'])
+            ->middleware('throttle:ai-suggestions')
+            ->name('reports.suggest');
+        Route::post('/reports', [FaultReportController::class, 'store'])
+            ->middleware('throttle:reports')
+            ->name('reports.store');
         // Only numbers match, so text like /reports/abc never reaches the
         // database (where it would not be a valid ID).
         Route::get('/reports/{report}', [FaultReportController::class, 'show'])

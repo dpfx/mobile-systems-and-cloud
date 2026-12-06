@@ -18,6 +18,9 @@ class AiSuggestionFailed extends RuntimeException
     /** Needs the operator: switched off, no key, or a rejected key or request. */
     public const UNAVAILABLE = 'AI suggestions are not available right now. Please choose a priority yourself.';
 
+    /** This person's rate limit was reached, so no request was sent (decision 5b; the limiter in AppServiceProvider). */
+    public const LIMIT_REACHED = 'You have asked for many AI suggestions in a short time. Please choose a priority yourself, or try again later.';
+
     public function __construct(public readonly string $case, string $message, ?Throwable $previous = null)
     {
         parent::__construct($message, previous: $previous);

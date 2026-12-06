@@ -17,6 +17,14 @@ use Illuminate\Validation\Rule;
 class FaultReportController extends Controller
 {
     /**
+     * For textRules(): Laravel's own message for not_regex ("format is
+     * invalid") wouldn't tell the person what is wrong.
+     */
+    private const TEXT_MESSAGES = [
+        'not_regex' => 'The :attribute contains characters that are not allowed.',
+    ];
+
+    /**
      * List reports, newest first: the facility team sees all of them (with the
      * reporter), a reporter only their own (finding S1).
      */
@@ -73,11 +81,7 @@ class FaultReportController extends Controller
     public function suggest(Request $request, PrioritySuggester $suggester)
     {
         // Claude only needs the fault itself to suggest a priority.
-        $validated = $request->validate([
-            'title' => ['required', 'string', 'max:255'],
-            'location' => ['required', 'string', 'max:255'],
-            'description' => ['required', 'string', 'max:5000'],
-        ]);
+        $validated = $request->validate($this->textRules(), self::TEXT_MESSAGES);
 
         // The kill switch (php artisan ai:off, decision 5c): no call at all.
         if (! Setting::aiEnabled()) {
@@ -116,12 +120,10 @@ class FaultReportController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'title' => ['required', 'string', 'max:255'],
-            'location' => ['required', 'string', 'max:255'],
-            'description' => ['required', 'string', 'max:5000'],
+            ...$this->textRules(),
             // The reporter's view; the facility team sets the final priority.
             'reported_priority' => ['required', Rule::enum(Priority::class)],
-        ]);
+        ], self::TEXT_MESSAGES);
 
         // Take the suggestion out of the session (if there is one). It is
         // saved only if it was made for exactly this text: after an edit, or
@@ -195,6 +197,30 @@ class FaultReportController extends Controller
         ]);
 
         return redirect()->route('reports.show', $report)->with('status', 'Priority and status saved.');
+    }
+
+    /**
+     * The rules for a report's text, the same for the suggestion and for
+     * saving (decision 4a). "max" counts characters, not bytes.
+     *
+     * No control characters except tab and line breaks: Postgres would
+     * silently cut the text at a NUL byte (review R5 of step 3). The pattern
+     * finds a control character (\p{Cc}) that is not a tab, line feed or
+     * carriage return. Thanks to the /u flag it also refuses text that isn't
+     * valid UTF-8, which the database would reject with an error. Emoji and
+     * all languages stay allowed.
+     *
+     * @return array<string, list<string>>
+     */
+    private function textRules(): array
+    {
+        $noControlCharacters = 'not_regex:/(?![\t\n\r])\p{Cc}/u';
+
+        return [
+            'title' => ['required', 'string', 'max:'.FaultReport::MAX_TITLE_LENGTH, $noControlCharacters],
+            'location' => ['required', 'string', 'max:'.FaultReport::MAX_LOCATION_LENGTH, $noControlCharacters],
+            'description' => ['required', 'string', 'max:'.FaultReport::MAX_DESCRIPTION_LENGTH, $noControlCharacters],
+        ];
     }
 
     /**

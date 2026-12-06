@@ -7,7 +7,8 @@
 
         <div>
             <label for="title" class="block font-medium">What is wrong?</label>
-            <input id="title" name="title" type="text" value="{{ old('title') }}" required maxlength="255"
+            <input id="title" name="title" type="text" value="{{ old('title') }}" required
+                   maxlength="{{ \App\Models\FaultReport::MAX_TITLE_LENGTH }}"
                    placeholder="e.g. Ceiling light flickering"
                    class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base">
             @error('title') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
@@ -15,7 +16,8 @@
 
         <div>
             <label for="location" class="block font-medium">Where? (building and room)</label>
-            <input id="location" name="location" type="text" value="{{ old('location') }}" required maxlength="255"
+            <input id="location" name="location" type="text" value="{{ old('location') }}" required
+                   maxlength="{{ \App\Models\FaultReport::MAX_LOCATION_LENGTH }}"
                    placeholder="e.g. Building B, Room 1.21"
                    class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base">
             @error('location') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
@@ -23,7 +25,8 @@
 
         <div>
             <label for="description" class="block font-medium">Description</label>
-            <textarea id="description" name="description" rows="4" required maxlength="5000"
+            <textarea id="description" name="description" rows="4" required
+                      maxlength="{{ \App\Models\FaultReport::MAX_DESCRIPTION_LENGTH }}"
                       placeholder="What exactly happens, and since when?"
                       class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base">{{ old('description') }}</textarea>
             @error('description') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
@@ -77,6 +80,9 @@
                 @error('reported_priority') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
             </fieldset>
         </div>
+
+        {{-- The save limit (AppServiceProvider::defineRateLimits()). --}}
+        @error('save') <p class="text-sm text-red-700">{{ $message }}</p> @enderror
 
         <button type="submit" class="w-full rounded-lg bg-blue-600 px-4 py-3 font-medium text-white hover:bg-blue-700">
             Save report

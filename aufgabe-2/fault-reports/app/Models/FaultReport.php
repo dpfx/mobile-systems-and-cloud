@@ -34,6 +34,17 @@ class FaultReport extends Model
     use HasFactory;
 
     /**
+     * The longest texts a report may have, in characters (decision 4a):
+     * enough to describe a fault, and they keep each AI request small (finding
+     * S2). Used by the validation and by the form.
+     */
+    public const MAX_TITLE_LENGTH = 100;
+
+    public const MAX_LOCATION_LENGTH = 100;
+
+    public const MAX_DESCRIPTION_LENGTH = 1000;
+
+    /**
      * New reports are open, as the database default says too.
      */
     protected $attributes = [

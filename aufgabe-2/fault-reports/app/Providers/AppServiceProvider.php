@@ -3,13 +3,18 @@
 namespace App\Providers;
 
 use Anthropic\Client;
+use App\Exceptions\AiSuggestionFailed;
 use App\Models\FaultReport;
 use App\Models\User;
 use GuzzleHttp\Client as GuzzleClient;
+use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Foundation\Events\DiagnosingHealth;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -83,5 +88,68 @@ class AppServiceProvider extends ServiceProvider
 
             return User::findOrFail($id);
         });
+
+        $this->defineRateLimits();
+    }
+
+    /**
+     * The rate limits of decision 4b against runaway costs (finding S2). The
+     * "throttle" middleware in routes/web.php uses them by name. For each
+     * request, Laravel first checks all of its limits, then counts the request
+     * for each of them, and only then runs the controller. So a refused
+     * request isn't counted, and one that fails later (e.g. Claude doesn't
+     * answer) is (decision 5b). Each limit of one name gets its own key
+     * ("by"), as Laravel's documentation asks for. The counters are kept in
+     * the default cache (CACHE_STORE; the database in production).
+     *
+     * A refused request goes back to its page with a message, instead of
+     * Laravel's 429 page (step 4, decision 2).
+     *
+     * Requests that arrive at the same moment can all pass the check before
+     * any of them is counted, so a burst can go slightly over a limit.
+     */
+    private function defineRateLimits(): void
+    {
+        RateLimiter::for('ai-suggestions', function (Request $request) {
+            $userId = $request->user()->id;
+
+            return [
+                Limit::perMinute(config('limits.ai_suggestions_per_minute'))
+                    ->by('minute:'.$userId)
+                    ->response(fn () => $this->backToReportForm('suggestion', AiSuggestionFailed::LIMIT_REACHED)),
+                Limit::perDay(config('limits.ai_suggestions_per_day'))
+                    ->by('day:'.$userId)
+                    ->response(fn () => $this->backToReportForm('suggestion', AiSuggestionFailed::LIMIT_REACHED)),
+                // All people together. The person can't do anything about
+                // this one, so the message is "not available".
+                Limit::perDay(config('limits.ai_suggestions_per_day_total'))
+                    ->by('all')
+                    ->response(fn () => $this->backToReportForm('suggestion', AiSuggestionFailed::UNAVAILABLE)),
+            ];
+        });
+
+        RateLimiter::for('reports', function (Request $request) {
+            return Limit::perHour(config('limits.reports_per_hour'))
+                ->by($request->user()->id)
+                ->response(fn () => $this->backToReportForm('save', 'You have saved many reports in a short time. Please try again later.'));
+        });
+
+        RateLimiter::for('login', function (Request $request) {
+            return Limit::perMinute(config('limits.sign_ins_per_minute'))
+                ->by($request->ip())
+                ->response(fn () => redirect()->route('login')->withErrors([
+                    'login' => 'Too many sign-in attempts from your network. Please wait a minute and try again.',
+                ]));
+        });
+    }
+
+    /**
+     * Back to the report form with everything that was typed and a message
+     * under $field. An AI suggestion in the session stays: the form shows it
+     * only if it was made for this text (FaultReportController::create()).
+     */
+    private function backToReportForm(string $field, string $message): RedirectResponse
+    {
+        return redirect()->route('reports.create')->withInput()->withErrors([$field => $message]);
     }
 }

@@ -134,6 +134,7 @@ to link the old account to the new one yet.
 | `app/Console/Commands/` | The admin commands `user:role`, `user:status`, `ai:on` and `ai:off` |
 | `app/Http/Controllers/FaultReportController.php` | List, form, suggestion, saving, detail, and the facility team's priority and status |
 | `app/Services/PrioritySuggester.php` | The call to Claude and the check of its answer |
+| `config/limits.php`, `app/Providers/AppServiceProvider.php` | The rate limits for the suggestion, saving and sign-in |
 | `app/Exceptions/AiSuggestionFailed.php` | A failed suggestion, with a message that can be shown to people |
 | `app/Models/` | Users (Firebase ID, role, status), reports, and app settings (the AI switch) |
 | `database/migrations/` | The tables; the prototype's migrations plus the changes for sign-in, final priority and status, settings and AI details |
@@ -145,8 +146,10 @@ to link the old account to the new one yet.
 ### How "Suggest priority" works
 
 1. The button sends the form to `POST /reports/suggest`. No JavaScript is involved. While the AI is switched
-   off, the form shows a note instead of the button, and the server makes no call.
-2. The server checks title, location and description, then sends only these three fields to Claude, between
+   off, the form shows a note instead of the button, and the server makes no call. The rate limits are checked
+   first (see "Good to know").
+2. The server checks title, location and description (length and characters, see "Good to know"), then sends
+   only these three fields to Claude, between
    `<report>` tags that the text can't close. Nothing about the account (such as its email address) is sent.
 3. Claude must answer with JSON in a fixed shape (`priority`: high/medium/low, `reason`: text). The server
    checks the answer again: exactly these two fields, a known priority, and a reason of 1 to 300 characters.
@@ -171,6 +174,17 @@ to link the old account to the new one yet.
   successful call logs its token usage. The log is written to stderr as
   JSON (one line per entry), which Cloud Run passes to Cloud Logging; locally it appears in the terminal
   running `php artisan serve`.
+- Rate limits against runaway costs and floods of requests (`config/limits.php`): "Suggest priority" 5 times
+  per minute and 30 times per day per person, and 300 times per day for all people together; saving 10 reports
+  per hour per person; signing in 20 times per minute per IP address. A minute, hour or day starts with the
+  first counted request, not on the clock. A failed AI call counts too; a refused request doesn't. A refused
+  request goes back to its page with a message, so it shows up in the request log as a redirect (302), not as
+  429. Requests sent at the same moment can go slightly over a limit, because Laravel first checks all limits
+  and then counts. The counters are kept in the cache (`CACHE_STORE`; in production the database's `cache`
+  table).
+- Report texts: title and location up to 100 characters, the description up to 1,000. No control characters
+  except tab and line breaks (Postgres would cut the saved text at a NUL byte), and only valid UTF-8 (the
+  database would refuse anything else with an error). The form uses the same lengths.
 - `/up` is the health check: status 200 when the app runs and the database answers, otherwise 500.
 - Dates are shown in UTC (`timezone` in `config/app.php`).
 - The server accepts a Firebase ID token only within 5 minutes of the sign-in; the browser hands it over at
