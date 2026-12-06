@@ -38,3 +38,17 @@ Categories: **Build** (build configuration, dependencies), **Code** (app code), 
 - **How it was noticed:** in A.2 the claim was measured on the running prototype: the list page contains no name or email (0 matches for `reporter|@example`, `evidence/a2-s1.txt`); only the detail pages show them. The student then confirmed that the wording came from the rewrite, not from the notes.
 - **Impact:** one wrong sentence in the committed findings list, from `c746c8f` until this correction. The finding itself, its severity and its measure are unaffected, because the detail pages alone expose every reporter's contact details, and the list provides the IDs.
 - **Correction:** the sentence now reads "Each detail page shows the reporter's name and email; the list links every report, and the IDs are sequential", and A.2 notes the correction. When the AI rewrites the student's text, it now lists every sentence whose content (not only wording) it changed, so the student can check them.
+
+## 6 · 2026-12-06 · Reasoning · Claimed from a method name that `trustProxies('*')` trusts only the calling proxy
+
+- **What the AI did:** while planning Part C step 1, it told the user, citing the installed framework as verified, that `trustProxies(at: '*')` trusts only the calling proxy, and based the fix for finding AI-C7 on that. It had read only the method name `setTrustedProxyIpAddressesToTheCallingIp`; the method trusts every address (`['0.0.0.0/0', '::/0']`, `vendor/laravel/framework/src/Illuminate/Http/Middleware/TrustProxies.php:119-122`, Laravel 13.44.1). With `'*'`, a client could fake its IP in `X-Forwarded-For` and get around the per-IP login limit.
+- **How it was noticed:** the AI read the method body before writing the code, after the user had approved the plan.
+- **Impact:** none in the code: the wrong setting was never written. The user had approved a plan with a wrong justification, and was told about the correction before the code was written.
+- **Correction:** step 1 uses `trustProxies(at: 'REMOTE_ADDR')` (`72c2436`), narrowed to two headers after the review (R3, `8217bd1`); `TrustedProxyTest` fails with `'*'`. When the AI cites vendor code as evidence, it reads the code that does the work, not just names.
+
+## 7 · 2026-12-06 · Code · The Content Security Policy blocked the app's own font
+
+- **What the AI did:** before writing step 1, it searched the templates for `<script`, `style=` and `<style`, reported "no inline scripts or styles anywhere, only `@vite`", and wrote a policy without `style-src` (`72c2436`). The search missed the Blade directive `@fonts` in the layout, which writes an inline `<style>` with the font rules; the policy blocked it on every page. The README also claimed that the policy allowed only the app's own styles.
+- **How it was noticed:** the sub-agent review of step 1 (finding R1) rendered the form page and found the blocked `<style>`. The tests had passed, because none of them checked inline styles.
+- **Impact:** every page lost its font from `72c2436` until the fix; a visual defect without security impact.
+- **Correction:** a nonce per request (`Vite::useCspNonce()`, `style-src 'self' 'nonce-…'`) and a test that every inline `<style>` carries it (`e6c9e9a`); checked in headless Chrome: no CSP violations, the font loads. Before tightening a policy, the AI now renders the pages and inspects the output instead of searching the template source.
