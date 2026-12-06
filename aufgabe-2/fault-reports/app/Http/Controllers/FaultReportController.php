@@ -56,7 +56,7 @@ class FaultReportController extends Controller
                 $validated['description'],
             );
         } catch (RuntimeException $e) {
-            // Write the details to storage/logs/laravel.log, show a short message.
+            // Log the details (to stderr, see config/logging.php), show a short message.
             report($e);
             $request->session()->forget('suggestion');
 

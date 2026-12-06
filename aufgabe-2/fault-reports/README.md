@@ -4,8 +4,8 @@ A Laravel app for reporting faults in campus buildings, such as broken lights, h
 The reporter fills in a form and clicks **Suggest priority**. Claude (`claude-haiku-5-5`) suggests high,
 medium or low with a one-sentence reason. The reporter keeps that priority or picks another one, then saves.
 
-This is the reworked version of the prototype in `../prototype/` (Task 2, Part C). It runs on Google Cloud Run
-with a Neon Postgres database.
+This is the reworked version of the prototype in `../prototype/` (Task 2, Part C). It is built to run on Google
+Cloud Run with a Neon Postgres database; the deployment is not set up yet.
 
 ## Requirements
 
@@ -94,4 +94,4 @@ To start over with an empty database plus the sample reports: `php artisan migra
   terminal running `php artisan serve`.
 - `/up` is the health check: status 200 when the app runs and the database answers, otherwise 500.
 - Dates are shown in UTC (`timezone` in `config/app.php`).
-- Not included in this prototype: login, editing or deleting reports, pagination.
+- Not included yet: login, editing or deleting reports, pagination.
