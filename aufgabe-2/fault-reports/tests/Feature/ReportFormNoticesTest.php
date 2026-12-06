@@ -27,6 +27,15 @@ class ReportFormNoticesTest extends TestCase
             ->assertSee('This form is not an emergency channel.');
     }
 
+    public function test_while_the_ai_is_off_the_form_does_not_mention_its_suggestion(): void
+    {
+        // Review R4 of step 5a: the sentence belongs to the AI button.
+        Setting::setAiEnabled(false);
+
+        $this->actingAs(User::factory()->create())->get('/reports/create')
+            ->assertDontSee("The AI's suggestion can be wrong", false);
+    }
+
     public function test_while_the_ai_is_on_the_form_says_its_suggestion_can_be_wrong(): void
     {
         Setting::setAiEnabled(true);

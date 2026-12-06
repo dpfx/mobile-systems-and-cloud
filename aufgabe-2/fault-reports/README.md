@@ -137,7 +137,7 @@ to link the old account to the new one yet.
 | `config/limits.php`, `app/Providers/AppServiceProvider.php` | The rate limits for the suggestion, saving and sign-in |
 | `app/Exceptions/AiSuggestionFailed.php` | A failed suggestion, with a message that can be shown to people |
 | `app/Models/` | Users (Firebase ID, role, status), reports, and app settings (the AI switch) |
-| `database/migrations/` | The tables; the prototype's migrations plus the changes for sign-in, final priority and status, settings and AI details |
+| `database/migrations/` | The tables; the prototype's migrations plus the changes for sign-in, final priority and status, settings, AI details and an index for the list |
 | `database/seeders/FaultReportSeeder.php` | Invented sample data |
 | `resources/views/` | The pages: sign-in, registration, password reset, account status, registrations, list, form, detail and errors |
 | `tests/Feature/`, `tests/js/` | PHP tests (`php artisan test`) and tests of the sign-in script (`npm test`) |

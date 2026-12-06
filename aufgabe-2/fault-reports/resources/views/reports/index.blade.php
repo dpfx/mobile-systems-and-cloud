@@ -1,7 +1,9 @@
 <x-layout :title="$showReporter ? 'All reports' : 'Your reports'">
     <h1 class="text-2xl font-semibold">{{ $showReporter ? 'All reports' : 'Your reports' }}</h1>
 
-    @if ($reports->isEmpty())
+    {{-- total(), not isEmpty(): a page past the last one is empty too, but
+         there are reports (review R1 of step 5a). --}}
+    @if ($reports->total() === 0)
         <p class="mt-4 text-slate-600">No faults have been reported yet.</p>
     @else
         <ul class="mt-4 space-y-3">
