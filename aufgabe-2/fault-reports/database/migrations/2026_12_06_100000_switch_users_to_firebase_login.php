@@ -1,7 +1,5 @@
 <?php
 
-use App\Enums\UserRole;
-use App\Enums\UserStatus;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
@@ -20,11 +18,11 @@ return new class extends Migration
             $table->string('firebase_uid')->unique();
 
             // enum() adds a check constraint on Postgres, so the database itself
-            // refuses any other value.
-            $table->enum('role', array_column(UserRole::cases(), 'value'))
-                ->default(UserRole::Reporter->value);
-            $table->enum('status', array_column(UserStatus::cases(), 'value'))
-                ->default(UserStatus::Pending->value);
+            // refuses any other value. The values are written out here rather
+            // than read from the PHP enums: a migration must keep meaning what it
+            // meant when it ran, even if an enum changes later (review R11).
+            $table->enum('role', ['reporter', 'facility'])->default('reporter');
+            $table->enum('status', ['pending', 'approved', 'rejected'])->default('pending');
 
             // Not used with Firebase: no names, no passwords, no "remember me".
             $table->dropColumn(['name', 'email_verified_at', 'password', 'remember_token']);

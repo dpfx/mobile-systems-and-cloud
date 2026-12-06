@@ -4,6 +4,10 @@ A Laravel app for reporting faults in campus buildings, such as broken lights, h
 The reporter fills in a form and clicks **Suggest priority**. Claude (`claude-haiku-5-5`) suggests high,
 medium or low with a one-sentence reason. The reporter keeps that priority or picks another one, then saves.
 
+People sign in with Firebase Authentication (email and password). Anyone can register; a new account waits
+until it is approved. Reporters see only their own reports; the facility team sees all of them, with the
+reporter's email address.
+
 This is the reworked version of the prototype in `../prototype/` (Task 2, Part C). It is built to run on Google
 Cloud Run with a Neon Postgres database; the deployment is not set up yet.
 
@@ -12,6 +16,7 @@ Cloud Run with a Neon Postgres database; the deployment is not set up yet.
 - PHP 8.3 or newer with the `pdo_pgsql` extension, and Composer
 - Node.js 20.19+ or 22.12+, and npm
 - Docker with Docker Compose (for the local Postgres database)
+- A Firebase project with the Email/Password sign-in method (its project ID goes into `FIREBASE_PROJECT_ID`)
 - An Anthropic API key (only needed for "Suggest priority")
 
 ## Run it locally
@@ -28,6 +33,7 @@ APP_ENV=local
 APP_DEBUG=true
 SESSION_SECURE_COOKIE=false   # the local server has no HTTPS
 DB_PASSWORD=choose-a-local-password
+FIREBASE_PROJECT_ID=your-firebase-project-id
 ```
 
 Start Postgres, install the packages and create the tables:
@@ -59,26 +65,53 @@ Run the tests (they need the Postgres container and never call the Claude API):
 php artisan test
 ```
 
-To start over with an empty database plus the sample reports: `php artisan migrate:fresh --seed`.
+To start over with an empty database plus the sample reports: `php artisan migrate:fresh --seed`. The seeded
+accounts (`reporter1@`, `reporter2@`, `facility1@example.com`) are invented and can't sign in; they only fill the
+lists.
+
+The sign-in page needs Firebase's browser script, which is not built yet (Part C, step 2b). Until then, the
+tests cover sign-in with self-made tokens.
+
+## Admin tasks
+
+Artisan is the admin area; the app has no admin pages. A person must have signed in once before their account
+can be changed.
+
+```bash
+php artisan user:role person@example.org facility   # facility team; also approves the account
+php artisan user:role person@example.org reporter   # back to reporter
+php artisan user:status person@example.org rejected # block (or: pending, approved)
+```
+
+The facility role needs a verified email address: the person clicks the link in Firebase's verification email
+and signs in again. If an address is no longer verified, the account falls back to reporter at its next sign-in.
+
+If a person registers a new Firebase account with an email address an older account in the app still uses (e.g.
+after deleting their Firebase account), sign-in is refused with a message and a log warning. There is no command
+to link the old account to the new one yet.
 
 ## Where things are
 
 | File | What it does |
 | --- | --- |
-| `routes/web.php` | The five routes: list, form, suggest, save, detail |
-| `app/Http/Controllers/FaultReportController.php` | Handles those routes |
+| `routes/web.php` | The routes: sign-in, sign-out, account status, and the report pages (approved accounts only) |
+| `app/Http/Controllers/Auth/LoginController.php` | Sign-in with a Firebase ID token, sign-out |
+| `app/Services/FirebaseTokenVerifier.php` | Checks Firebase ID tokens (Firebase's checklist for servers without an Admin SDK) |
+| `app/Http/Middleware/EnsureUserIsApproved.php` | Sends pending and rejected accounts to the status page |
+| `app/Policies/FaultReportPolicy.php`, `app/Providers/AppServiceProvider.php` | Who may open which report |
+| `app/Console/Commands/` | The admin commands `user:role` and `user:status` |
+| `app/Http/Controllers/FaultReportController.php` | List, form, suggestion, saving, detail |
 | `app/Services/PrioritySuggester.php` | The call to Claude |
-| `app/Models/FaultReport.php` | The report model and the list of allowed priorities |
-| `database/migrations/…_create_fault_reports_table.php` | The database table |
+| `app/Models/` | Users (Firebase ID, role, status) and reports |
+| `database/migrations/` | The tables; the prototype's migrations plus the changes for sign-in |
 | `database/seeders/FaultReportSeeder.php` | Invented sample data |
-| `resources/views/reports/` | The list, form and detail pages |
-| `resources/views/components/` | The page layout and the coloured priority badge |
+| `resources/views/` | The pages: sign-in, account status, list, form and detail |
 
 ### How "Suggest priority" works
 
 1. The button sends the form to `POST /reports/suggest`. No JavaScript is involved.
-2. The server checks title, location and description, then sends only these three fields to Claude. The
-   reporter's name and email are not sent.
+2. The server checks title, location and description, then sends only these three fields to Claude. Nothing
+   about the account (such as its email address) is sent.
 3. Claude must answer with JSON in a fixed shape (`priority`: high/medium/low, `reason`: text).
 4. The server keeps the answer in the session and redirects back to the form. The suggested priority is
    pre-selected there.
@@ -94,4 +127,5 @@ To start over with an empty database plus the sample reports: `php artisan migra
   terminal running `php artisan serve`.
 - `/up` is the health check: status 200 when the app runs and the database answers, otherwise 500.
 - Dates are shown in UTC (`timezone` in `config/app.php`).
-- Not included yet: login, editing or deleting reports, pagination.
+- Not included yet: the facility team's approval list and final priority, editing or deleting reports,
+  pagination.
