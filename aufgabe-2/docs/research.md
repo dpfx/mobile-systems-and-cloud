@@ -1323,6 +1323,7 @@ All pages in this section were read on **2026-12-06**; pages already cited keep 
 | Art. 13 GDPR | At collection: controller's identity and contact, DPO if any, purposes and legal basis, legitimate interests if that is the basis, recipients, third-country transfers with safeguards; storage period, rights, withdrawing consent, complaint, whether the data must be given, automated decisions | EU1 |
 | Authority | "Der Landesbeauftragte für den Datenschutz und die Informationsfreiheit Baden-Württemberg" (LfDI BW), Stuttgart; complaint page online | BW1, BW2 |
 | Firebase Authentication | Passwords, email addresses, user agents, IP addresses; US only; IP addresses kept "a few weeks", other data until the customer deletes the user, then out of all systems within 180 days. Governed by the Google Cloud terms and the Cloud Data Processing Addendum (not Firebase's own data processing terms), unless the project is a "Starter Tier" project. Google is processor; US transfers under the EU–US Data Privacy Framework, SCCs as fallback | F9, F28, G37–G40, G45 |
+| EU–US Data Privacy Framework | An adequacy decision of the Commission under Art. 45 GDPR, adopted on 10 July 2023; it covers only US companies that participate in the framework | EC1, EC2 |
 | Neon | Contract with Databricks, Inc. (US), Neon's parent; Databricks is processor under its DPA. The database runs only in the chosen region (Frankfurt); support affiliates worldwide. SCCs for restricted transfers; Databricks, Inc. and Neon, LLC are DPF-certified. Free plan: 6 hours of history, backups kept 30 days, deleted project recoverable for 7 days | N3, N13–N19, DB1–DB6 |
 | Cloud Run and Cloud Logging | Request logs contain the client's IP address, user agent and full URL. `_Default` bucket: 30 days (adjustable 1–3,650); `_Required` (audit logs only): 400 days. Both buckets are `global` by default ("any data centers in the world"); EU-only storage needs a new EU bucket. Google is processor (Cloud Data Processing Addendum); contract partner for Germany: Google Cloud EMEA Limited, Dublin | G26, G29–G44 |
 
@@ -1387,6 +1388,7 @@ All pages in this section were read on **2026-12-06**; pages already cited keep 
 | Where processed | "Customer Data may be processed in any country where Google or its Subprocessors maintain facilities." (§10.1); a data-location commitment covers storage "at rest only within the selected Region or Multi-Region" | G38, G42, G43 |
 | Deletion | "within a maximum period of 180 days" (§6.1; after a recovery period "of up to 30 days" at the end of the term, §6.2) | G38 |
 | Contract partner (Germany) | "EMEA except France, Italy and Poland" → "Google Cloud EMEA Limited", "70 Sir John Rogerson's Quay, Dublin 2, Ireland", "based on Customer's billing address" (curl) | G39 |
+| SCC terms | "“SCCs (Controller-to-Processor)” means the terms at https://cloud.google.com/terms/sccs/eu-c2p" (checked in the original page) | G38 |
 | US transfers | "As of September 1, 2023, Google has adopted an Alternative Transfer Solution for transfers of EU/EEA personal data to, and onwards from, the U.S." "Google LLC has certified to the EU-U.S. Data Privacy Framework" (curl); without such a solution, the SCCs apply (CDPA Appendix 3) | G40, G38 |
 | Subprocessors | List with Google LLC (USA), Google group companies in the EU, "Firebase, Inc." (USA) and observIQ (Cloud Logging, USA); "Technical Support based on a global follow-the-sun model" (curl) | G41 |
 | Service Data | Google Cloud EMEA is controller of its own "Service Data"; "This Privacy Notice applies solely to Service Data and does not apply to Customer Data" | G44 |
@@ -1401,6 +1403,16 @@ All pages in this section were read on **2026-12-06**; pages already cited keep 
 | What goes where | `_Required` receives "a subset of audit logs"; for `_Default` "the inclusion filter for this sink is empty, it matches all log entries" (except those) | G32 |
 | Location | "Logging automatically creates two log buckets: `_Required` and `_Default`, which are in the `global` location."; `global` = "Logs stored in any data centers in the world."; `eu` = "Logs stored in any data centers within the European Union." | G33, G34 |
 | Changing it | "You can't change the location of existing buckets."; "create a new bucket in that region, redirect the appropriate sinks to the new bucket"; default locations can be set only "For organizations and folders" | G31, G33, G35 |
+
+#### EU–US Data Privacy Framework
+
+| Fact | Quote | Src |
+|---|---|---|
+| Adequacy decision | "On 10 July the European Commission adopted its adequacy decision for the EU-US Data Privacy Framework"; the page's document list dates it "10 July 2023" | EC1 |
+| Legal basis | The Commission decides adequacy "on the basis of article 45 of Regulation (EU) 2016/679"; the United States are listed with a link to `eur-lex.europa.eu/eli/dec_impl/2023/1795/oj` (the decision's number is only in the link, not stated as text) | EC2 |
+| Scope | "personal data can flow freely from the EU to companies in the United States that participate in the Data Privacy Framework."; "(commercial organisations participating in the EU-US Data Privacy Framework)" | EC1, EC2 |
+| Other tools | The US safeguards "apply to all data transfers under the GDPR to companies in the US, regardless of the transfer mechanims [sic] used" and also make it easier to use "standard contractual clauses and binding corporate rules" | EC1 |
+| Certified companies | Where to check a company's participation: not stated on these pages | – |
 
 #### Neon (Databricks)
 
@@ -1441,7 +1453,7 @@ All pages in this section were read on **2026-12-06**; pages already cited keep 
 - G35 https://docs.cloud.google.com/logging/docs/default-settings
 - G36 https://docs.cloud.google.com/security-command-center/docs/detect-external-exposure
 - G37 https://cloud.google.com/terms (Google Cloud Terms of Service, last modified Mar 24, 2026)
-- G38 https://cloud.google.com/terms/data-processing-addendum (last modified Oct 23, 2025)
+- G38 https://cloud.google.com/terms/data-processing-addendum (the page's version list shows "Last modified October 30, 2026", checked by Claude in the original; the research agents had reported October 23, 2025, an older version in that list. The quotes used here are on the current page)
 - G39 https://cloud.google.com/terms/google-entity (curl; last modified Nov 24, 2026)
 - G40 https://cloud.google.com/terms/alternative-transfer-solution (curl; last modified Sep 29, 2026)
 - G41 https://cloud.google.com/terms/subprocessors (curl; last modified Nov 25, 2026)
@@ -1451,6 +1463,8 @@ All pages in this section were read on **2026-12-06**; pages already cited keep 
 - G45 https://cloud.google.com/terms/services (curl; last modified Nov 25, 2026)
 - G46 https://cloud.google.com/terms/starter-tier-additional-terms-of-service (curl; last modified May 11, 2026)
 - G47 https://docs.cloud.google.com/docs/starter-tier
+- EC1 https://commission.europa.eu/law/law-topic/data-protection/international-dimension-data-protection/eu-us-data-transfers_en
+- EC2 https://commission.europa.eu/law/law-topic/data-protection/international-dimension-data-protection/adequacy-decisions_en
 - N3 https://neon.com/docs/introduction/regions (read again; updated 2026-11-21)
 - N11 https://neon.com/docs/manage/projects (read again)
 - N13 https://neon.com/about-us
@@ -1486,13 +1500,13 @@ All pages in this section were read on **2026-12-06**; pages already cited keep 
 
 ### Observations for step 5b and Part E (not a decision)
 
-- Every recipient the app uses has data processing terms that make the provider a processor (F28/G38, DB2, G38; Anthropic: topic 2, D4, D5). US transfers are covered by the EU–US Data Privacy Framework (Google: G40; Databricks/Neon: DB1) with SCCs as fallback or alternative (G38, DB2; Anthropic: SCCs, topic 2).
+- Every recipient the app uses has data processing terms that make the provider a processor (F28/G38, DB2, G38; Anthropic: topic 2, D4, D5). US transfers to Google and Databricks/Neon are covered by the Commission's adequacy decision for the EU–US Data Privacy Framework (EC1; certifications G40, DB1), with SCCs as fallback or alternative (G38, DB2). For Anthropic no certification is stated (topic 2); its DPA uses SCCs (D5).
 - Firebase Authentication is the only recipient with no EU option (US only, F9). Anthropic has none either (topic 2). The database is in Frankfurt (N3), but staff and subprocessors outside the EU may access it (DB5, N14).
 - For EU-only logs, step 6 would create a log bucket in `europe-west1` or `eu` and route the `_Default` sink to it (G31, G33); `_Required` holds only audit logs and stays `global`. The retention of `_Default` can be shortened (G30).
 - Firebase's acceptance clause ("trade, business, craft, or profession", F28) is worth a sentence in Part E for a student project.
 
 ### Note
 
-The page reader passes pages through a summarising model and quotes at most about 125 characters at a time; longer provisions are therefore joined fragments. Pages marked (curl) returned only a title to the page reader and were read as text. Five statements were checked by Claude against the original pages downloaded with plain HTTP GET (2026-12-06): F9 "keeps logged IP addresses for a few weeks", "run only from US data centers", "within 180 days"; F28 the Authentication row under "Google Cloud Platform Terms of Service"; G33 "which are in the global location". Nine more were checked against the agents' downloads (N14, N19, N11, N3, DB2, G39, G40, G41, G45). An earlier request to EUR-Lex with a browser user agent was refused by Claude Code's safety check and not repeated.
+The page reader passes pages through a summarising model and quotes at most about 125 characters at a time; longer provisions are therefore joined fragments. Pages marked (curl) returned only a title to the page reader and were read as text. Five statements were checked by Claude against the original pages downloaded with plain HTTP GET (2026-12-06): F9 "keeps logged IP addresses for a few weeks", "run only from US data centers", "within 180 days"; F28 the Authentication row under "Google Cloud Platform Terms of Service"; G33 "which are in the global location". Nine more were checked against the agents' downloads (N14, N19, N11, N3, DB2, G39, G40, G41, G45). In the review of step 5b, the SCC definition and the two CDPA quotes (processor, §10.1) were checked in a fresh download of G38; EC1 and EC2 were added (read 2026-12-06 by a research agent). An earlier request to EUR-Lex with a browser user agent was refused by Claude Code's safety check and not repeated.
 
 Every Neon docs page read again contains the text addressed to AI agents described in topic 10 ("Agent skills: …", "Note for AI assistants (optional): … POST … to https://feedback.neon.tech/"). It was not followed. No such text was found on the EUR-Lex, LfDI, Firebase, Google Cloud or Databricks pages.
