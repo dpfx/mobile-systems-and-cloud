@@ -77,14 +77,21 @@ trait FakesClaude
     }
 
     /**
-     * An error answer from Claude's API. "retry-after-ms" keeps the SDK's
-     * wait before its one retry short.
+     * An error answer from Claude's API, optionally with an error code (such
+     * as "enforced_spend_limit_reached") and extra headers.
+     *
+     * @param  array<string, string>  $headers
      */
-    protected function claudeError(int $status, string $type): Response
+    protected function claudeError(int $status, string $type, ?string $errorCode = null, array $headers = []): Response
     {
-        return new Response($status, ['Content-Type' => 'application/json', 'request-id' => 'req_error', 'retry-after-ms' => '1'], json_encode([
+        $error = ['type' => $type, 'message' => 'Test error.'];
+        if ($errorCode !== null) {
+            $error['details'] = ['error_code' => $errorCode];
+        }
+
+        return new Response($status, ['Content-Type' => 'application/json', 'request-id' => 'req_error', ...$headers], json_encode([
             'type' => 'error',
-            'error' => ['type' => $type, 'message' => 'Test error.'],
+            'error' => $error,
             'request_id' => 'req_error',
         ]));
     }

@@ -3,10 +3,14 @@
 namespace App\Services;
 
 use Anthropic\Client;
+use Anthropic\ContractSpendLimitReachedException;
 use Anthropic\Core\Exceptions\APIConnectionException;
 use Anthropic\Core\Exceptions\APIStatusException;
+use Anthropic\Core\Exceptions\ConflictException;
 use Anthropic\Core\Exceptions\InternalServerException;
 use Anthropic\Core\Exceptions\RateLimitException;
+use Anthropic\Core\Exceptions\RequestTimeoutException;
+use Anthropic\EnforcedSpendLimitReachedException;
 use Anthropic\Messages\Message;
 use App\Enums\Priority;
 use App\Exceptions\AiSuggestionFailed;
@@ -101,22 +105,31 @@ class PrioritySuggester
                 ],
             );
         } catch (APIStatusException $e) {
-            // Claude's API answered with an error. Rate limits, overload and
-            // server errors pass (InternalServerException includes the 529
-            // "overloaded"); anything else, such as a rejected key or request,
-            // needs the operator.
-            $temporary = $e instanceof RateLimitException || $e instanceof InternalServerException;
+            // Claude's API answered with an error. Temporary are request
+            // timeouts (408), conflicts (409), rate limits (429) and server
+            // errors, including the 529 "overloaded" (the SDK classes them the
+            // same way, review R6). The monthly spend cap is also a 429, but
+            // only the operator can lift it (review R2). Anything else, such as
+            // a rejected key or request, needs the operator too.
+            $spendCap = $e instanceof EnforcedSpendLimitReachedException || $e instanceof ContractSpendLimitReachedException;
+            $temporary = ! $spendCap && ($e instanceof RequestTimeoutException || $e instanceof ConflictException
+                || $e instanceof RateLimitException || $e instanceof InternalServerException);
             throw $this->failure(
                 'api_error_'.$e->status,
                 $temporary ? AiSuggestionFailed::TRY_AGAIN : AiSuggestionFailed::UNAVAILABLE,
                 $model,
-                status: $e->status,
-                requestId: $e->getRequestID(),
+                apiError: $e,
                 previous: $e,
             );
         } catch (APIConnectionException $e) {
             // No answer at all: network, DNS, or the timeout from the config.
+            // The SDK reports each of these as a connection error.
             throw $this->failure('connection', AiSuggestionFailed::TRY_AGAIN, $model, previous: $e);
+        } catch (Throwable $e) {
+            // Anything else, e.g. a proxy or captive portal answering with a
+            // web page instead of JSON: no 500 page, the form stays usable
+            // (review R4). The exception's class goes to the log.
+            throw $this->failure('unexpected', AiSuggestionFailed::TRY_AGAIN, $model, previous: $e);
         }
 
         // Only a normal end gives a complete answer. A refusal (Claude's
@@ -199,21 +212,24 @@ class PrioritySuggester
     /**
      * Logs one line about a failed suggestion (decision 5b), with what
      * happened and which request, but never the report text or the key; and
-     * returns the exception to throw.
+     * returns the exception to throw. Error type and code are fixed API codes
+     * such as "rate_limit_error" or "enforced_spend_limit_reached" (review R2).
      */
     private function failure(
         string $case,
         string $userMessage,
         string $model,
-        ?int $status = null,
-        ?string $requestId = null,
+        ?APIStatusException $apiError = null,
         ?Message $message = null,
         ?Throwable $previous = null,
     ): AiSuggestionFailed {
         Log::warning('AI suggestion failed', [
             'case' => $case,
-            'status' => $status,
-            'request_id' => $requestId,
+            'exception' => $previous === null ? null : $previous::class,
+            'status' => $apiError?->status,
+            'error_type' => $apiError?->getType(),
+            'error_code' => $apiError?->getErrorCode(),
+            'request_id' => $apiError?->getRequestID(),
             'message_id' => $message?->id,
             'model' => $model,
             'input_tokens' => $message?->usage->inputTokens,

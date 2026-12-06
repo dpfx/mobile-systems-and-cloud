@@ -20,7 +20,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        // One Claude client, with the limits from config/services.php. The
+        // One Claude client, with the settings from config/services.php. The
         // timeouts are set on the HTTP client (Guzzle), because the SDK doesn't
         // enforce them itself (finding A2). The key is passed even when empty:
         // with no key at all, the SDK would look for other credentials on the
@@ -30,6 +30,7 @@ class AppServiceProvider extends ServiceProvider
 
             return new Client(
                 apiKey: (string) $config['key'],
+                baseUrl: $config['base_url'],
                 requestOptions: [
                     'transporter' => new GuzzleClient([
                         'timeout' => $config['timeout'],

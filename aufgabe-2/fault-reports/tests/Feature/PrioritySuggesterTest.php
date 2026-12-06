@@ -5,8 +5,9 @@ namespace Tests\Feature;
 use Anthropic\Client;
 use App\Exceptions\AiSuggestionFailed;
 use App\Services\PrioritySuggester;
-use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\NetworkTimeoutException;
 use GuzzleHttp\Psr7\Request;
+use GuzzleHttp\Psr7\Response;
 use Illuminate\Support\Facades\Log;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\FakesClaude;
@@ -144,43 +145,83 @@ class PrioritySuggesterTest extends TestCase
     }
 
     /**
-     * @return array<string, array{int, string, string, int}>
+     * @return array<string, array{int, string, string}>
      */
     public static function apiErrors(): array
     {
-        // Status, error type, expected message, expected number of requests
-        // (temporary errors are retried once, as configured).
+        // Status, error type, expected message for people.
         return [
-            'rejected key' => [401, 'authentication_error', AiSuggestionFailed::UNAVAILABLE, 1],
-            'no permission' => [403, 'permission_error', AiSuggestionFailed::UNAVAILABLE, 1],
-            'bad request' => [400, 'invalid_request_error', AiSuggestionFailed::UNAVAILABLE, 1],
-            'rate limit' => [429, 'rate_limit_error', AiSuggestionFailed::TRY_AGAIN, 2],
-            'server error' => [500, 'api_error', AiSuggestionFailed::TRY_AGAIN, 2],
-            'overloaded' => [529, 'overloaded_error', AiSuggestionFailed::TRY_AGAIN, 2],
+            'rejected key' => [401, 'authentication_error', AiSuggestionFailed::UNAVAILABLE],
+            'no permission' => [403, 'permission_error', AiSuggestionFailed::UNAVAILABLE],
+            'bad request' => [400, 'invalid_request_error', AiSuggestionFailed::UNAVAILABLE],
+            'request timeout' => [408, 'timeout_error', AiSuggestionFailed::TRY_AGAIN],
+            'conflict' => [409, 'conflict_error', AiSuggestionFailed::TRY_AGAIN],
+            'rate limit' => [429, 'rate_limit_error', AiSuggestionFailed::TRY_AGAIN],
+            'server error' => [500, 'api_error', AiSuggestionFailed::TRY_AGAIN],
+            'overloaded' => [529, 'overloaded_error', AiSuggestionFailed::TRY_AGAIN],
         ];
     }
 
     #[DataProvider('apiErrors')]
-    public function test_api_errors_give_a_message_for_people_and_the_details_to_the_log(int $status, string $type, string $userMessage, int $requests): void
+    public function test_api_errors_give_a_message_for_people_and_the_details_to_the_log(int $status, string $type, string $userMessage): void
     {
         Log::spy();
-        $this->fakeClaude([$this->claudeError($status, $type), $this->claudeError($status, $type)]);
+        $this->fakeClaude([$this->claudeError($status, $type)]);
 
         $this->assertFailure('api_error_'.$status, $userMessage);
-        $this->assertCount($requests, $this->claudeRequests);
+        // One attempt only: no automatic retry (review R1).
+        $this->assertCount(1, $this->claudeRequests);
         Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context) => $message === 'AI suggestion failed'
-            && $context['status'] === $status && $context['request_id'] === 'req_error');
+            && $context['status'] === $status && $context['error_type'] === $type && $context['request_id'] === 'req_error');
     }
 
-    public function test_no_answer_at_all_is_retried_once_then_reported(): void
+    public function test_the_monthly_spend_cap_needs_the_operator(): void
     {
-        // Finding A2: e.g. the configured timeout. Guzzle reports it as a
-        // connection error, which the SDK retries once.
-        $timeout = new ConnectException('Operation timed out', new Request('POST', 'https://api.anthropic.com/v1/messages'));
-        $this->fakeClaude([$timeout, $timeout]);
+        // Review R2: a 429 too, but trying again can't help.
+        Log::spy();
+        $this->fakeClaude([$this->claudeError(429, 'rate_limit_error', 'enforced_spend_limit_reached')]);
+
+        $this->assertFailure('api_error_429', AiSuggestionFailed::UNAVAILABLE);
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context) => $message === 'AI suggestion failed'
+            && $context['error_code'] === 'enforced_spend_limit_reached');
+    }
+
+    public function test_a_retry_after_header_does_not_make_people_wait(): void
+    {
+        // Review R1: the SDK would wait as long as "retry-after" asks before
+        // a retry; with no automatic retry it doesn't wait at all.
+        $this->fakeClaude([
+            $this->claudeError(429, 'rate_limit_error', headers: ['retry-after' => '5']),
+            $this->claudeSuggestion(),
+        ]);
+
+        $started = microtime(true);
+        $this->assertFailure('api_error_429', AiSuggestionFailed::TRY_AGAIN);
+
+        $this->assertLessThan(2, microtime(true) - $started);
+        $this->assertCount(1, $this->claudeRequests);
+    }
+
+    public function test_no_answer_at_all_is_reported_without_a_retry(): void
+    {
+        // Finding A2: e.g. the configured timeout. In Guzzle 8 that is a
+        // NetworkTimeoutException; the SDK reports it as a connection error.
+        $timeout = new NetworkTimeoutException('Operation timed out', new Request('POST', 'https://api.anthropic.com/v1/messages'));
+        $this->fakeClaude([$timeout, $this->claudeSuggestion()]);
 
         $this->assertFailure('connection', AiSuggestionFailed::TRY_AGAIN);
-        $this->assertCount(2, $this->claudeRequests);
+        $this->assertCount(1, $this->claudeRequests);
+    }
+
+    public function test_an_answer_that_is_not_json_at_all_gives_the_message_not_an_error_page(): void
+    {
+        // Review R4: e.g. a proxy or captive portal answering with a web page.
+        Log::spy();
+        $this->fakeClaude([new Response(200, ['Content-Type' => 'text/html'], '<html>Please sign in to the Wi-Fi.</html>')]);
+
+        $this->assertFailure('unexpected', AiSuggestionFailed::TRY_AGAIN);
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context) => $message === 'AI suggestion failed'
+            && $context['case'] === 'unexpected' && $context['exception'] === \TypeError::class);
     }
 
     public function test_without_a_key_no_request_is_sent(): void
@@ -210,11 +251,24 @@ class PrioritySuggesterTest extends TestCase
     public function test_the_client_uses_the_timeouts_and_retries_from_the_config(): void
     {
         // Finding A2: the SDK enforces no timeout itself, the HTTP client does.
+        // No automatic retry (review R1).
         $options = app(Client::class)->mergedOptions(null);
 
-        $this->assertSame(1, $options->maxRetries);
+        $this->assertSame(0, $options->maxRetries);
         $this->assertSame(10, $options->transporter->getConfig('timeout'));
         $this->assertSame(3, $options->transporter->getConfig('connect_timeout'));
+    }
+
+    public function test_the_client_always_talks_to_anthropic(): void
+    {
+        // Review R12: an ANTHROPIC_BASE_URL in the environment is ignored.
+        // (getBaseUrl() is marked internal in the SDK; only this test reads it.)
+        putenv('ANTHROPIC_BASE_URL=https://example.org');
+        try {
+            $this->assertSame('https://api.anthropic.com', (string) app(Client::class)->getBaseUrl());
+        } finally {
+            putenv('ANTHROPIC_BASE_URL');
+        }
     }
 
     /**

@@ -19,12 +19,18 @@ return [
     'anthropic' => [
         'key' => env('ANTHROPIC_API_KEY'),
         'model' => env('ANTHROPIC_MODEL', 'claude-haiku-5-5'),
+        // Set here, so an ANTHROPIC_BASE_URL in the environment can't send
+        // reports and the key to another server (review R12).
+        'base_url' => 'https://api.anthropic.com',
         // In seconds. The SDK doesn't enforce a timeout itself; the HTTP client
-        // does (finding A2). With one retry, a call takes at most about twice
-        // the timeout plus a short wait.
+        // does (finding A2).
         'timeout' => 10,
         'connect_timeout' => 3,
-        'max_retries' => 1,
+        // No automatic retry: before a retry the SDK waits as long as the
+        // server's "retry-after" asks, without any limit, while a person is
+        // waiting (review R1). So one attempt of at most 10 seconds; after a
+        // failure the person sees "try again".
+        'max_retries' => 0,
     ],
 
     // Firebase Authentication. None of these values is secret: the project ID

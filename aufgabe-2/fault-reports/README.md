@@ -162,10 +162,13 @@ to link the old account to the new one yet.
 - Every click on "Suggest priority" is one paid API request. If `ANTHROPIC_API_KEY` is empty, the app shows
   a message and sends nothing.
 - The model is set with `ANTHROPIC_MODEL` (default `claude-haiku-5-5`). A call waits at most 10 seconds (3 to
-  connect) and is retried once; the limits are in `config/services.php`.
-- If Claude fails, the person sees a short message ("try again" or "not available") and can choose a priority
-  themselves. The details go to the log, one line per failure (case, HTTP status, request ID, tokens), never
-  the report text or the key; every successful call logs its token usage. The log is written to stderr as
+  connect) and is not retried automatically, because the SDK would wait as long as the server's `retry-after`
+  asks; the limits are in `config/services.php`. The app always talks to `https://api.anthropic.com`, whatever
+  `ANTHROPIC_BASE_URL` says.
+- If Claude fails, the person sees a short message ("try again" or "not available", e.g. when the monthly spend
+  limit is reached) and can choose a priority themselves. The details go to the log, one line per failure
+  (case, HTTP status, error type and code, request ID, tokens), never the report text or the key; every
+  successful call logs its token usage. The log is written to stderr as
   JSON (one line per entry), which Cloud Run passes to Cloud Logging; locally it appears in the terminal
   running `php artisan serve`.
 - `/up` is the health check: status 200 when the app runs and the database answers, otherwise 500.
