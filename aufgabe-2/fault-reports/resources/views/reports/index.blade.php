@@ -11,7 +11,18 @@
                        class="block rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200 hover:ring-blue-400">
                         <div class="flex items-start justify-between gap-3">
                             <h2 class="font-medium">{{ $report->title }}</h2>
-                            <x-priority-badge :priority="$report->priority" />
+                            <div class="flex shrink-0 flex-col items-end gap-1">
+                                {{-- The facility team's priority, or the reporter's
+                                     while none is set (finding Q2). --}}
+                                @if ($report->priority)
+                                    <x-priority-badge :priority="$report->priority" />
+                                @else
+                                    <span class="flex items-center gap-1 text-xs text-slate-500">
+                                        Reported <x-priority-badge :priority="$report->reported_priority" />
+                                    </span>
+                                @endif
+                                <x-status-badge :status="$report->status" />
+                            </div>
                         </div>
                         <p class="mt-1 text-sm text-slate-600">{{ $report->location }}</p>
                         <p class="mt-1 text-xs text-slate-500">

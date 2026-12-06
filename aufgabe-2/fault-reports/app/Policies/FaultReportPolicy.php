@@ -7,7 +7,8 @@ use App\Models\User;
 use Illuminate\Auth\Access\Response;
 
 /**
- * Who may see a report (finding S1). Laravel finds this policy by its name.
+ * Who may see a report (finding S1) and who may triage it (finding Q2).
+ * Laravel finds this policy by its name.
  */
 class FaultReportPolicy
 {
@@ -24,5 +25,14 @@ class FaultReportPolicy
         }
 
         return Response::denyAsNotFound();
+    }
+
+    /**
+     * Only the facility team sets the final priority and the status (finding
+     * Q2). A reporter sees their own report but can't change these (403).
+     */
+    public function update(User $user, FaultReport $report): bool
+    {
+        return $user->isFacility();
     }
 }

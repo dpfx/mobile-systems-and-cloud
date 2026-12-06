@@ -2,6 +2,7 @@
 
 namespace Database\Factories;
 
+use App\Enums\Priority;
 use App\Models\FaultReport;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -23,7 +24,7 @@ class FaultReportFactory extends Factory
             'title' => fake()->sentence(4),
             'location' => 'Building '.fake()->randomLetter().', Room '.fake()->numberBetween(1, 3).'.'.fake()->numberBetween(10, 40),
             'description' => fake()->paragraph(),
-            'priority' => fake()->randomElement(FaultReport::PRIORITIES),
+            'reported_priority' => fake()->randomElement(Priority::cases()),
         ];
     }
 }

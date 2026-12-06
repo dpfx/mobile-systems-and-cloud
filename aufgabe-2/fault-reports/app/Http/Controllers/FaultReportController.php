@@ -2,10 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Priority;
+use App\Enums\ReportStatus;
 use App\Models\FaultReport;
 use App\Services\PrioritySuggester;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use RuntimeException;
 
@@ -77,7 +81,7 @@ class FaultReportController extends Controller
         $request->session()->put('suggestion', $suggestion);
 
         // Leave out an earlier priority choice, so the new suggestion is preselected.
-        return redirect()->route('reports.create')->withInput($request->except('priority'));
+        return redirect()->route('reports.create')->withInput($request->except('reported_priority'));
     }
 
     /**
@@ -89,18 +93,22 @@ class FaultReportController extends Controller
             'title' => ['required', 'string', 'max:255'],
             'location' => ['required', 'string', 'max:255'],
             'description' => ['required', 'string', 'max:5000'],
-            'priority' => ['required', Rule::in(FaultReport::PRIORITIES)],
+            // The reporter's view; the facility team sets the final priority.
+            'reported_priority' => ['required', Rule::enum(Priority::class)],
         ]);
 
-        // Take the suggestion out of the session (if there is one) and save it too.
+        // Take the suggestion out of the session (if there is one) and save it
+        // too, but only with a known priority: the database refuses others
+        // (finding Q3). The full check of the AI's answer comes in step 3.
         $suggestion = $request->session()->pull('suggestion');
+        $aiPriority = Priority::tryFrom($suggestion['priority'] ?? '');
 
         // Created through the signed-in account, which sets user_id. Name and
         // email are no longer typed into the form; the account provides them.
         $report = $request->user()->faultReports()->create([
             ...$validated,
-            'ai_priority' => $suggestion['priority'] ?? null,
-            'ai_reason' => $suggestion['reason'] ?? null,
+            'ai_priority' => $aiPriority,
+            'ai_reason' => $aiPriority ? $suggestion['reason'] : null,
         ]);
 
         return redirect()
@@ -120,5 +128,34 @@ class FaultReportController extends Controller
             'report' => $report,
             'showReporter' => $request->user()->isFacility(),
         ]);
+    }
+
+    /**
+     * The facility team sets the final priority and the status (finding Q2).
+     * Someone else's report is 404 already (route binding); a reporter's own
+     * report is 403 (policy).
+     */
+    public function update(Request $request, FaultReport $report): RedirectResponse
+    {
+        Gate::authorize('update', $report);
+
+        $validated = $request->validate([
+            'priority' => ['required', Rule::enum(Priority::class)],
+            'status' => ['required', Rule::enum(ReportStatus::class)],
+        ]);
+
+        $report->priority = Priority::from($validated['priority']);
+        $report->status = ReportStatus::from($validated['status']);
+        $report->save();
+
+        // Who changed which report, as IDs only: no report text in the log.
+        Log::info('Report triaged', [
+            'report_id' => $report->id,
+            'priority' => $report->priority->value,
+            'status' => $report->status->value,
+            'by_user_id' => $request->user()->id,
+        ]);
+
+        return redirect()->route('reports.show', $report)->with('status', 'Priority and status saved.');
     }
 }

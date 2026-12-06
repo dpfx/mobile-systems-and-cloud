@@ -44,7 +44,7 @@ class ReportAccessTest extends TestCase
     public function test_pending_accounts_cannot_save_reports(): void
     {
         $this->actingAs(User::factory()->pending()->create())
-            ->post('/reports', ['title' => 'Lamp', 'location' => 'A 1.01', 'description' => 'Broken.', 'priority' => 'low'])
+            ->post('/reports', ['title' => 'Lamp', 'location' => 'A 1.01', 'description' => 'Broken.', 'reported_priority' => 'low'])
             ->assertRedirect(route('account.status'));
 
         $this->assertDatabaseCount('fault_reports', 0);
@@ -134,7 +134,7 @@ class ReportAccessTest extends TestCase
             'title' => 'Door stuck',
             'location' => 'Building A, entrance',
             'description' => 'The front door does not open.',
-            'priority' => 'medium',
+            'reported_priority' => 'medium',
             'user_id' => $someoneElse->id,
         ])->assertRedirect();
 

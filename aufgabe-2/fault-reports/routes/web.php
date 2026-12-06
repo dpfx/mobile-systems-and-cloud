@@ -3,6 +3,7 @@
 use App\Http\Controllers\AccountStatusController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\FaultReportController;
+use App\Http\Controllers\RegistrationController;
 use Illuminate\Support\Facades\Route;
 
 // Sign-in, registration and password reset for people who aren't signed in
@@ -31,5 +32,18 @@ Route::middleware('auth')->group(function () {
         Route::get('/reports/{report}', [FaultReportController::class, 'show'])
             ->whereNumber('report')
             ->name('reports.show');
+        // Final priority and status: facility team only (FaultReportPolicy).
+        Route::patch('/reports/{report}', [FaultReportController::class, 'update'])
+            ->whereNumber('report')
+            ->name('reports.update');
+
+        // The facility team's approval list (UserPolicy).
+        Route::get('/registrations', [RegistrationController::class, 'index'])->name('registrations.index');
+        Route::post('/registrations/{account}/approve', [RegistrationController::class, 'approve'])
+            ->whereNumber('account')
+            ->name('registrations.approve');
+        Route::post('/registrations/{account}/reject', [RegistrationController::class, 'reject'])
+            ->whereNumber('account')
+            ->name('registrations.reject');
     });
 });

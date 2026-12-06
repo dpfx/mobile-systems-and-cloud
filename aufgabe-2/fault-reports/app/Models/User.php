@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -63,5 +64,15 @@ class User extends Authenticatable
     public function isApproved(): bool
     {
         return $this->status === UserStatus::Approved;
+    }
+
+    /**
+     * Accounts waiting for the facility team's approval: User::pending().
+     *
+     * @param  Builder<User>  $query
+     */
+    public function scopePending(Builder $query): void
+    {
+        $query->where('status', UserStatus::Pending);
     }
 }

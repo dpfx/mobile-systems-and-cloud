@@ -6,7 +6,7 @@ use Anthropic\Client;
 use Anthropic\Core\Exceptions\APIConnectionException;
 use Anthropic\Core\Exceptions\APIException;
 use Anthropic\Core\Exceptions\AuthenticationException;
-use App\Models\FaultReport;
+use App\Enums\Priority;
 use RuntimeException;
 
 /**
@@ -72,7 +72,7 @@ class PrioritySuggester
                         'schema' => [
                             'type' => 'object',
                             'properties' => [
-                                'priority' => ['type' => 'string', 'enum' => FaultReport::PRIORITIES],
+                                'priority' => ['type' => 'string', 'enum' => Priority::values()],
                                 'reason' => ['type' => 'string'],
                             ],
                             'required' => ['priority', 'reason'],

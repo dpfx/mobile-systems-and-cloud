@@ -31,8 +31,11 @@
 
         <div class="space-y-4 border-t border-slate-200 pt-5">
             <div>
-                <p class="font-medium">Priority</p>
-                <p class="text-sm text-slate-600">Let the AI suggest a priority, then keep it or choose another one.</p>
+                <p class="font-medium">Your priority</p>
+                <p class="text-sm text-slate-600">
+                    Let the AI suggest a priority, then keep it or choose another one. The facility team sets the
+                    final priority.
+                </p>
             </div>
 
             {{-- This button sends the same form to a different URL. "formnovalidate" stops
@@ -46,25 +49,25 @@
             @if ($suggestion)
                 <div class="rounded-lg bg-blue-50 p-3 ring-1 ring-blue-200">
                     <p class="text-sm font-medium">
-                        Suggested priority: <x-priority-badge :priority="$suggestion['priority']" />
+                        Suggested priority: <x-priority-badge :priority="\App\Enums\Priority::tryFrom($suggestion['priority'])" />
                     </p>
                     <p class="mt-1 text-sm text-slate-700">{{ $suggestion['reason'] }}</p>
                 </div>
             @endif
 
             <fieldset>
-                <legend class="sr-only">Priority</legend>
+                <legend class="sr-only">Your priority</legend>
                 <div class="grid grid-cols-3 gap-2">
-                    @foreach (\App\Models\FaultReport::PRIORITIES as $priority)
+                    @foreach (\App\Enums\Priority::cases() as $priority)
                         <label class="flex cursor-pointer items-center justify-center gap-2 rounded-lg border border-slate-300 px-3 py-3
                                       has-checked:border-blue-600 has-checked:bg-blue-50 has-checked:ring-1 has-checked:ring-blue-600">
-                            <input type="radio" name="priority" value="{{ $priority }}" required
-                                   @checked(old('priority', $suggestion['priority'] ?? null) === $priority)>
-                            {{ ucfirst($priority) }}
+                            <input type="radio" name="reported_priority" value="{{ $priority->value }}" required
+                                   @checked(old('reported_priority', $suggestion['priority'] ?? null) === $priority->value)>
+                            {{ $priority->label() }}
                         </label>
                     @endforeach
                 </div>
-                @error('priority') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
+                @error('reported_priority') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
             </fieldset>
         </div>
 

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\Priority;
+use App\Enums\ReportStatus;
 use Database\Factories\FaultReportFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -11,12 +13,14 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * user_id is not fillable: a report is always created through the signed-in
  * user's relation ($user->faultReports()->create(...)), never from form input.
+ * priority and status are not fillable either: only the facility team's update
+ * action sets them (finding Q2).
  */
 #[Fillable([
     'title',
     'location',
     'description',
-    'priority',
+    'reported_priority',
     'ai_priority',
     'ai_reason',
 ])]
@@ -26,9 +30,26 @@ class FaultReport extends Model
     use HasFactory;
 
     /**
-     * The allowed priority values, used for validation and in the form.
+     * New reports are open, as the database default says too.
      */
-    public const PRIORITIES = ['high', 'medium', 'low'];
+    protected $attributes = [
+        'status' => ReportStatus::Open->value,
+    ];
+
+    /**
+     * The priorities and the status are read as enums (finding Q3).
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'reported_priority' => Priority::class,
+            'ai_priority' => Priority::class,
+            'priority' => Priority::class,
+            'status' => ReportStatus::class,
+        ];
+    }
 
     /**
      * The account that reported the fault.

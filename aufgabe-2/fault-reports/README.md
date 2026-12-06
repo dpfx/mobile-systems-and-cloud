@@ -3,6 +3,8 @@
 A Laravel app for reporting faults in campus buildings, such as broken lights, heating, Wi-Fi or doors.
 The reporter fills in a form and clicks **Suggest priority**. Claude (`claude-haiku-5-5`) suggests high,
 medium or low with a one-sentence reason. The reporter keeps that priority or picks another one, then saves.
+The facility team then sets the final priority and the status (open, in progress, resolved); the reporter's
+choice stays visible as the reported priority.
 
 People sign in with Firebase Authentication (email and password). Anyone can register; the email address must
 be confirmed through the link in Firebase's email, and a new account waits until it is approved. Reporters see
@@ -90,13 +92,14 @@ too. Every account needs a real mailbox: Firebase sends the confirmation link it
 
 ## Admin tasks
 
-Artisan is the admin area; the app has no admin pages. A person must have signed in once before their account
-can be changed.
+The facility team approves or rejects new registrations in the app, under **Registrations** in the header.
+Everything else is done with artisan; the app has no other admin pages. A person must have signed in once before
+their account can be changed.
 
 ```bash
 php artisan user:role person@example.org facility   # facility team; also approves the account
 php artisan user:role person@example.org reporter   # back to reporter
-php artisan user:status person@example.org rejected # block (or: pending, approved)
+php artisan user:status person@example.org rejected # block, or undo a decision (pending, approved)
 ```
 
 Every account must confirm its email address before it can sign in; `user:role … facility` also refuses an
@@ -116,14 +119,16 @@ to link the old account to the new one yet.
 | `app/Http/Controllers/Auth/LoginController.php` | Sign-in with a Firebase ID token, sign-out |
 | `app/Services/FirebaseTokenVerifier.php` | Checks Firebase ID tokens (Firebase's checklist for servers without an Admin SDK) |
 | `app/Http/Middleware/EnsureUserIsApproved.php` | Sends pending and rejected accounts to the status page |
-| `app/Policies/FaultReportPolicy.php`, `app/Providers/AppServiceProvider.php` | Who may open which report |
+| `app/Policies/FaultReportPolicy.php`, `app/Providers/AppServiceProvider.php` | Who may open which report, and who may set its final priority and status |
+| `app/Http/Controllers/RegistrationController.php`, `app/Policies/UserPolicy.php` | The facility team's list of registrations waiting for approval |
+| `app/Enums/` | The allowed values for roles, account status, priorities and report status |
 | `app/Console/Commands/` | The admin commands `user:role` and `user:status` |
-| `app/Http/Controllers/FaultReportController.php` | List, form, suggestion, saving, detail |
+| `app/Http/Controllers/FaultReportController.php` | List, form, suggestion, saving, detail, and the facility team's priority and status |
 | `app/Services/PrioritySuggester.php` | The call to Claude |
 | `app/Models/` | Users (Firebase ID, role, status) and reports |
 | `database/migrations/` | The tables; the prototype's migrations plus the changes for sign-in |
 | `database/seeders/FaultReportSeeder.php` | Invented sample data |
-| `resources/views/` | The pages: sign-in, registration, password reset, account status, list, form, detail and errors |
+| `resources/views/` | The pages: sign-in, registration, password reset, account status, registrations, list, form, detail and errors |
 | `tests/Feature/`, `tests/js/` | PHP tests (`php artisan test`) and tests of the sign-in script (`npm test`) |
 
 ### How "Suggest priority" works
@@ -153,5 +158,7 @@ to link the old account to the new one yet.
   code, and both advisory titles describe gRPC servers. Firebase 13.4.0, the latest release in December 2026,
   pins grpc-js to 1.9.x, and `npm audit fix --force` would downgrade Firebase to 9.14.0. Check again when
   Firebase updates.
-- Not included yet: the facility team's approval list and final priority, editing or deleting reports,
+- Priorities and statuses can only take the known values: the database refuses others (check constraints),
+  and the app reads them as enums.
+- Not included yet: emails about decisions (the status page shows them), editing or deleting reports, filters,
   pagination.

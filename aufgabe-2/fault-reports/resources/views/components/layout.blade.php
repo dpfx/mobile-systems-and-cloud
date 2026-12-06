@@ -17,10 +17,18 @@
             </a>
             @auth
                 @if (auth()->user()->isApproved())
-                    <a href="{{ route('reports.create') }}"
-                       class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700">
-                        Report a fault
-                    </a>
+                    <div class="flex items-center gap-4">
+                        {{-- The facility team's approval list, with the number waiting (UserPolicy). --}}
+                        @can('viewAny', \App\Models\User::class)
+                            <a href="{{ route('registrations.index') }}" class="text-sm font-medium text-blue-700 hover:underline">
+                                Registrations ({{ \App\Models\User::pending()->count() }})
+                            </a>
+                        @endcan
+                        <a href="{{ route('reports.create') }}"
+                           class="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700">
+                            Report a fault
+                        </a>
+                    </div>
                 @endif
             @endauth
         </div>
