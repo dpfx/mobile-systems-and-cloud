@@ -201,8 +201,15 @@ class PrioritySuggester
         }
 
         $priority = Priority::tryFrom($answer['priority']);
-        $reason = trim($answer['reason']);
-        if ($priority === null || $reason === '' || mb_strlen($reason) > self::MAX_REASON_LENGTH) {
+
+        // Spaces of any kind are removed at both ends (trim() knows only the
+        // ASCII ones). A readable sentence has no control characters or
+        // invisible formatting characters left: a NUL byte, for example, would
+        // even cut the text when it is saved (review R5).
+        $reason = (string) preg_replace('/^[\p{Z}\s]+|[\p{Z}\s]+$/u', '', $answer['reason']);
+        $unreadable = preg_match('/[\p{Cc}\p{Cf}]/u', $reason) === 1;
+
+        if ($priority === null || $reason === '' || $unreadable || mb_strlen($reason) > self::MAX_REASON_LENGTH) {
             return null;
         }
 

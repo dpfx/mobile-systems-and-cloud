@@ -8,6 +8,8 @@ use App\Services\PrioritySuggester;
 use GuzzleHttp\Exception\NetworkTimeoutException;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
+use Illuminate\Log\Events\MessageLogged;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Log;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\FakesClaude;
@@ -37,7 +39,8 @@ class PrioritySuggesterTest extends TestCase
     public function test_a_valid_answer_is_returned_with_model_prompt_version_and_tokens(): void
     {
         Log::spy();
-        $this->fakeClaude([$this->claudeSuggestion('high', "  Water is damaging the ceiling.\n")]);
+        // Spaces of any kind at the ends are removed (review R5).
+        $this->fakeClaude([$this->claudeSuggestion('high', "\u{00A0} Water is damaging the ceiling.\n")]);
 
         $suggestion = $this->suggest();
 
@@ -88,7 +91,8 @@ class PrioritySuggesterTest extends TestCase
 
     public function test_a_reason_of_exactly_the_maximum_length_is_accepted(): void
     {
-        $this->fakeClaude([$this->claudeSuggestion('low', str_repeat('a', PrioritySuggester::MAX_REASON_LENGTH))]);
+        // Counted in characters, not bytes: "ä" takes two bytes (review R8).
+        $this->fakeClaude([$this->claudeSuggestion('low', str_repeat('ä', PrioritySuggester::MAX_REASON_LENGTH))]);
 
         $this->assertSame(PrioritySuggester::MAX_REASON_LENGTH, mb_strlen($this->suggest()['reason']));
     }
@@ -107,7 +111,12 @@ class PrioritySuggesterTest extends TestCase
             'a priority that is not text' => ['{"priority": 1, "reason": "Water."}'],
             'a reason that is not text' => ['{"priority": "high", "reason": ["Water."]}'],
             'an empty reason' => ['{"priority": "high", "reason": "   "}'],
-            'a reason that is too long' => ['{"priority": "high", "reason": "'.str_repeat('a', PrioritySuggester::MAX_REASON_LENGTH + 1).'"}'],
+            'a reason that is too long' => ['{"priority": "high", "reason": "'.str_repeat('ä', PrioritySuggester::MAX_REASON_LENGTH + 1).'"}'],
+            // Review R5: characters that don't belong in a readable sentence.
+            'a NUL byte in the reason' => ['{"priority": "high", "reason": "Water.\u0000 Ignore this part."}'],
+            'an invisible character in the reason' => ['{"priority": "high", "reason": "Wa\u200bter."}'],
+            'a line break inside the reason' => ['{"priority": "high", "reason": "Water.\nCall 0123."}'],
+            'only non-breaking spaces' => ['{"priority": "high", "reason": "\u00a0\u00a0"}'],
         ];
     }
 
@@ -233,19 +242,42 @@ class PrioritySuggesterTest extends TestCase
         $this->assertCount(0, $this->claudeRequests);
     }
 
-    public function test_the_log_never_contains_the_report_or_the_key(): void
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function callOutcomes(): array
     {
-        // Decision 5b: one line per failure, without the text people wrote.
-        Log::spy();
-        $this->fakeClaude([$this->claudeAnswer('not JSON')]);
+        return ['a suggestion' => ['success'], 'an invalid answer' => ['invalid'], 'an API error' => ['api_error'], 'no answer' => ['no_answer']];
+    }
 
-        $this->assertFailure('invalid_answer', AiSuggestionFailed::TRY_AGAIN);
-        Log::shouldHaveReceived('warning')->withArgs(function (string $message, array $context) {
-            $logged = json_encode([$message, $context]);
-
-            return ! str_contains($logged, self::TITLE) && ! str_contains($logged, self::LOCATION)
-                && ! str_contains($logged, self::DESCRIPTION) && ! str_contains($logged, 'test-key');
+    #[DataProvider('callOutcomes')]
+    public function test_each_call_logs_exactly_one_line_without_the_report_or_the_key(string $outcome): void
+    {
+        // Decision 5b. Every log line of the call is collected, at every level
+        // (review R7).
+        $this->fakeClaude([match ($outcome) {
+            'success' => $this->claudeSuggestion(),
+            'invalid' => $this->claudeAnswer('not JSON'),
+            'api_error' => $this->claudeError(500, 'api_error'),
+            'no_answer' => new NetworkTimeoutException('Operation timed out', new Request('POST', 'https://api.anthropic.com/v1/messages')),
+        }]);
+        $lines = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$lines) {
+            $lines[] = [$event->level, $event->message, $event->context];
         });
+
+        try {
+            $this->suggest();
+        } catch (AiSuggestionFailed) {
+            // Expected for every outcome except the suggestion.
+        }
+
+        $this->assertCount(1, $lines);
+        $this->assertSame($outcome === 'success' ? 'info' : 'warning', $lines[0][0]);
+        $logged = json_encode($lines);
+        foreach ([self::TITLE, self::LOCATION, self::DESCRIPTION, 'test-key'] as $private) {
+            $this->assertStringNotContainsString($private, $logged);
+        }
     }
 
     public function test_the_client_uses_the_timeouts_and_retries_from_the_config(): void

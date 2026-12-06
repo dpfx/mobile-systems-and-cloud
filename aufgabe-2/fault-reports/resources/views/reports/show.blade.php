@@ -52,7 +52,7 @@
                     </p>
                 @endif
             @else
-                <p class="mt-2 text-sm text-slate-600">No suggestion was requested for this report.</p>
+                <p class="mt-2 text-sm text-slate-600">No AI suggestion was saved with this report.</p>
             @endif
         </section>
 

@@ -46,8 +46,22 @@ class FaultReportController extends Controller
             $request->session()->forget('suggestion');
         }
 
+        // And forget it if the text was changed since (e.g. a failed save with
+        // an edited description): the form shows only what saving would keep
+        // (review R9).
+        $suggestion = $request->session()->get('suggestion');
+        $oldText = [
+            'title' => (string) $request->old('title'),
+            'location' => (string) $request->old('location'),
+            'description' => (string) $request->old('description'),
+        ];
+        if ($suggestion !== null && ($suggestion['text_hash'] ?? null) !== $this->textHash($oldText)) {
+            $request->session()->forget('suggestion');
+            $suggestion = null;
+        }
+
         return view('reports.create', [
-            'suggestion' => $request->session()->get('suggestion'),
+            'suggestion' => $suggestion,
             // Without the AI, the form shows a note instead of the button.
             'aiEnabled' => Setting::aiEnabled(),
         ]);

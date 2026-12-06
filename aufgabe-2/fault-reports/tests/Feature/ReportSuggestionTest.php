@@ -9,6 +9,7 @@ use App\Models\Setting;
 use App\Models\User;
 use App\Services\PrioritySuggester;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\FakesClaude;
 use Tests\TestCase;
 
@@ -75,22 +76,66 @@ class ReportSuggestionTest extends TestCase
         $this->assertSame(85, $report->ai_output_tokens);
     }
 
-    public function test_a_suggestion_for_a_different_text_is_not_saved(): void
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function reportFields(): array
     {
-        // Finding K2: e.g. the description was changed after the suggestion.
+        return ['title' => ['title'], 'location' => ['location'], 'description' => ['description']];
+    }
+
+    #[DataProvider('reportFields')]
+    public function test_a_suggestion_for_a_different_text_is_not_saved(string $changedField): void
+    {
+        // Finding K2: any of the three fields was changed after the
+        // suggestion (review R8).
         Setting::setAiEnabled(true);
         $this->fakeClaude([$this->claudeSuggestion('high')]);
         $reporter = User::factory()->create();
 
         $this->actingAs($reporter)->post('/reports/suggest', self::REPORT);
         $this->actingAs($reporter)->post('/reports', [
-            ...self::REPORT, 'description' => 'Only a small stain on the ceiling.', 'reported_priority' => 'low',
+            ...self::REPORT, $changedField => 'Changed afterwards', 'reported_priority' => 'low',
         ]);
 
         $report = FaultReport::firstOrFail();
         $this->assertNull($report->ai_priority);
         $this->assertNull($report->ai_reason);
         $this->assertNull($report->ai_model);
+    }
+
+    public function test_a_suggestion_survives_a_failed_save_with_the_same_text(): void
+    {
+        // Review R8: saving without a priority fails; the suggestion stays
+        // and is saved with the next try.
+        Setting::setAiEnabled(true);
+        $this->fakeClaude([$this->claudeSuggestion('high', 'Water is damaging the ceiling.')]);
+        $reporter = User::factory()->create();
+
+        $this->actingAs($reporter)->post('/reports/suggest', self::REPORT);
+        $this->actingAs($reporter)->from('/reports/create')->post('/reports', self::REPORT)
+            ->assertSessionHasErrors('reported_priority');
+        $this->actingAs($reporter)->get('/reports/create')->assertSee('Water is damaging the ceiling.');
+        $this->actingAs($reporter)->post('/reports', [...self::REPORT, 'reported_priority' => 'low']);
+
+        $this->assertSame(Priority::High, FaultReport::firstOrFail()->ai_priority);
+    }
+
+    public function test_after_a_failed_save_with_changed_text_the_old_suggestion_is_not_shown(): void
+    {
+        // Review R9: the form shows only what saving would keep.
+        Setting::setAiEnabled(true);
+        $this->fakeClaude([$this->claudeSuggestion('high', 'Water is damaging the ceiling.')]);
+        $reporter = User::factory()->create();
+
+        $this->actingAs($reporter)->post('/reports/suggest', self::REPORT);
+        $this->actingAs($reporter)->from('/reports/create')
+            ->post('/reports', [...self::REPORT, 'description' => 'Only a small stain.'])
+            ->assertSessionHasErrors('reported_priority');
+
+        $this->actingAs($reporter)->get('/reports/create')
+            ->assertSee('Only a small stain.')
+            ->assertDontSee('Water is damaging the ceiling.');
     }
 
     public function test_an_unknown_priority_in_the_session_is_not_saved(): void
@@ -129,5 +174,15 @@ class ReportSuggestionTest extends TestCase
             ->assertSee('claude-haiku-5-5, prompt version 2');
         $this->actingAs($reporter)->get(route('reports.show', $report))
             ->assertDontSee('claude-haiku-5-5');
+    }
+
+    public function test_a_report_without_a_suggestion_says_so_correctly(): void
+    {
+        // Review R9: "requested" was wrong when a suggestion was dropped.
+        $reporter = User::factory()->create();
+        $report = FaultReport::factory()->for($reporter)->create();
+
+        $this->actingAs($reporter)->get(route('reports.show', $report))
+            ->assertSee('No AI suggestion was saved with this report.');
     }
 }
