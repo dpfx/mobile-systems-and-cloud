@@ -1,8 +1,8 @@
 # Research – Task 2
 
-Facts collected for Part B (architecture comparison) and Part E (operation, costs and law), before the comparison itself. This file is the evidence; `architecture.md` and `operations.md` cite it.
+Facts collected for Part B (architecture comparison), Part C (implementation and deployment, topics 9 and 10) and Part E (operation, costs and law). This file is the evidence; `architecture.md`, `implementation.md` and `operations.md` cite it.
 
-**Method.** Only official pages of well-known providers (their own pricing, docs and terms pages; for law, the official text). The pages were fetched and excerpted with Claude Code's web fetch; quotes are verbatim from the fetched text, shortened with "…". "Not stated" means the pages read don't say it; nothing is filled in from memory. Free tiers change often: every fact is only valid for the date it was read.
+**Method.** Only official pages of well-known providers (their own pricing, docs and terms pages; for law, the official text). The pages were fetched and excerpted with Claude Code's web fetch; quotes are verbatim from the fetched text, shortened with "…". Where the fetch tool returned only a page's title, the page was read with a plain HTTP GET instead; the topic's note says so. "Not stated" means the pages read don't say it; nothing is filled in from memory. Free tiers change often: every fact is only valid for the date it was read.
 
 ## 1 · Free hosting and database (EU region, credit card)
 
@@ -952,3 +952,298 @@ All pages in this section were read on **2026-12-05**; pages already cited keep 
 ### Note
 
 Pages S3, S6, N4 and N5 contain text addressed to AI agents (Supabase: "Note for AI agents"; Neon: "Note for AI assistants" asking for a feedback request, and an agent-skills install prompt on N4). The fetching agents didn't follow them.
+
+## 9 · Firebase Authentication from the Laravel backend (Part C)
+
+**Question.** Part B chose Firebase Authentication, but Firebase has no Admin SDK for PHP (K1). How does the Laravel backend check ID tokens, which PHP library fits, which parts of the Firebase setup are public, and can sign-up be controlled?
+
+All pages in this section were read on **2026-12-05**; pages already cited keep their ID.
+
+### Summary
+
+| Question | Answer | Src |
+|---|---|---|
+| Checking a token without the Admin SDK | Fetch Firebase's public X.509 certificates, cache them for `max-age`, check the RS256 signature with the key named by `kid`, then the claims `exp`, `iat`, `aud`, `iss`, `sub`, `auth_time` | F8 |
+| Token lifetime | One hour; checking revocation is described only for the Admin SDK | F18 |
+| Is the web config secret? | No: "non-secret identifiers"; the API key must stay restricted to Firebase APIs | F10, F11 |
+| Sign-in in the browser | npm package `firebase`; `signInWithEmailAndPassword`, `createUserWithEmailAndPassword`, `getIdToken` | F12, F13, F20 |
+| Can sign-up be switched off? | Yes, in the Authentication settings; whether this needs Identity Platform: not stated | F15 |
+| PHP library | `firebase/php-jwt` 7.2.2: no runtime dependencies, checks signature, `exp`, `nbf`, `iat`; the caller checks `aud`, `iss`, `sub`, `auth_time`. Google's `google/auth` is documented only for Google sign-in and IAP tokens | J1, J2, J3 |
+
+### Details
+
+#### Checking an ID token with a third-party library
+
+| Fact | Quote | Src |
+|---|---|---|
+| When | "If your backend is in a language not supported by the Firebase Admin SDK, you can still verify ID tokens." "First, find a third-party JWT library for your language" | F8 |
+| Public keys | "Grab the public key from" … "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com" … "use a JWT library to verify the signature." Key format: not stated; fetched, the URL returned a JSON object mapping two key IDs to PEM X.509 certificates (a measurement, not a documented fact) | F8 |
+| Caching | "Use the value of max-age in the Cache-Control header of the response from that endpoint" … "to know when to refresh the public keys." | F8 |
+| Header | `alg`: "RS256"; `kid`: "Must correspond to one of the public keys listed at" the URL above | F8 |
+| Payload | `exp`: "Must be in the future. The time is measured in seconds since the UNIX epoch." `iat`: "Must be in the past. The time is measured in seconds since the UNIX epoch." `aud`: "Must be your Firebase project ID, the unique identifier for your Firebase project," … `iss`: "Must be "https://securetoken.google.com/<projectId>", where <projectId> is the same project ID used for aud above." `sub`: "Must be a non-empty string and must be the uid of the user or device." `auth_time`: "Must be in the past. The time when the user authenticated." Other claims: not stated | F8 |
+| Signature | "Finally, ensure that the ID token was signed by the private key corresponding to the token's kid claim." | F8 |
+| Result | "If all the above verifications are successful," … "you can use the subject (sub) of the ID token as the uid of the corresponding user or device." | F8 |
+| Sending the token | "after a successful sign-in, send the user's ID token to your server using HTTPS." | F8 |
+| `email_verified` | "Whether or not the email of the user to whom the ID token belongs is verified, provided the user has an email." | F19 |
+| Lifetime | "Firebase ID tokens are short lived and last for an hour; the refresh token can be used to retrieve new ID tokens." | F18 |
+| Revocation | "Because Firebase ID tokens are stateless JWTs" … "performing this check on your server is an expensive operation"; with the Admin SDK "the additional checkRevoked boolean flag has to be passed to verifyIdToken". A server-side check without the Admin SDK: not stated | F18 |
+
+#### Web config and API key
+
+| Fact | Quote | Src |
+|---|---|---|
+| Config object | "The Firebase config object contains unique, but non-secret identifiers for your Firebase project and app." | F11 |
+| API key in code | "API keys for Firebase services are OK to include in code or checked-in config files." "Unlike how API keys are typically used, API keys for Firebase services are not used to control access" … "that can only be done with Firebase Security Rules (to control which end users can access resources)" … "and Firebase App Check (to control which apps can access resources)." | F10 |
+| Restrictions | "Starting in May 2024, all new API keys auto-provisioned by Firebase are automatically restricted to the" Firebase-related APIs; "By default, when the API restrictions section has Don't restrict key selected, an API key" … "can be used to access any API that is enabled for the project." | F10 |
+| Use by others | "They could, however, use your API key to access Firebase's authentication endpoints" … "and make authentication requests against your project." | F10 |
+| Gemini key | "The API key that you use for calls to the Gemini Developer API in your app should never be included" … "in your code or configuration files. It must be protected from public exposure." "In particular, the list should not have Generative Language API." | F10 |
+
+#### Sign-in in the browser and sign-up control
+
+| Fact | Quote | Src |
+|---|---|---|
+| Package | `npm install firebase`; the modular API "is strongly recommended, especially for production apps." | F12 |
+| Email and password | `import { getAuth, signInWithEmailAndPassword } from "firebase/auth";` / `signInWithEmailAndPassword(auth, email, password)`; `createUserWithEmailAndPassword(auth, email, password)`; "In the **Sign-in method** tab, enable the **Email/password** sign-in provider." | F13 |
+| ID token | `getIdToken(user: User, forceRefresh?: boolean): Promise<string>`; "Returns the current token if it has not expired or if it will not expire in the next five minutes." | F20 |
+| Sign-up default | "By default, Firebase Authentication enables users to sign-up and delete their accounts without administrative intervention." | F15 |
+| Switching sign-up off | "you can disable user actions from the Firebase Authentication Settings page, which prevents account creation and deletion by end-users." Error: "`auth/admin-restricted-operation` for Web API calls". Plan requirement: not stated | F15 |
+| Accounts by an administrator | "manually or programmatically created by an administrator, either using the Admin SDK or Firebase console"; "Create a new password-authenticated user in the Security > Authentication > Users tab." | F15, F14 |
+| Verification email | `sendEmailVerification(auth.currentUser)` | F14 |
+| Authorized domains | Named only for popup and redirect sign-in: "Thrown if the app domain is not authorized for OAuth operations for your Firebase project." Whether email and password sign-in needs an authorized domain: not stated | F21 |
+| `localhost` | "In projects created after April 28, 2025, Firebase Authentication no longer includes `localhost` as an authorized domain by default." | F16 |
+| Email enumeration protection | "If you created your project on or after September 15, 2023, email enumeration protection is enabled by default." "Invalid sign-in cases return an `INVALID_LOGIN_CREDENTIALS` error response." | F17 |
+| Identity Platform upgrade | "When upgraded, no-cost (Spark) plan projects will be limited to 3,000 daily active users,"; "Firebase Authentication with Identity Platform is available without a billing instrument up to daily limits." | F23, F24 |
+
+#### PHP libraries
+
+| Fact | Quote or value | Src |
+|---|---|---|
+| php-jwt release | v7.2.2, 2026-11-17 | J2 |
+| PHP version | `"require": { "php": "^8.0" }`, no other runtime dependencies | J1 |
+| Maintainer | github.com/firebase/php-jwt now shows `googleapis/php-jwt`; v7.2.0: "Moved `firebase/php-jwt` to https://github.com/googleapis/google-cloud-php". Google Cloud lists "PHP-JWT", "7.2.2 (latest)" under "PHP client libraries". A statement that it is an official, supported product, or a disclaimer: not stated | J1, G10 |
+| Used in Firebase's docs | PHP custom-token sample: "Using `php-jwt`:" and "// Requires: composer require firebase/php-jwt" | F22 |
+| Keys by `kid` | `decode()` takes a `Key` "or an `ArrayAccess`/array of `Key` objects keyed by kid"; key material `string\|OpenSSLAsymmetricKey\|OpenSSLCertificate` | J1 |
+| What `decode()` checks | `nbf`, `iat` (only without `nbf`) and `exp`, each with `JWT::$leeway` (default `0`; README: "should not be bigger than a few minutes"). `aud`, `iss`, `sub`: not checked, so the caller must | J1 |
+| `CachedKeySet` | "can be used to fetch and cache JWKS (JSON Web Key Sets) from a public URI."; needs `Psr\Http\Client\ClientInterface`, `Psr\Http\Message\RequestFactoryInterface`, `Psr\Cache\CacheItemPoolInterface` | J1 |
+| Advisories | "There aren't any published security advisories." | J1 |
+| JWKS for Firebase tokens | Not stated for `securetoken@system.gserviceaccount.com`; Google IAM documents only the general pattern "JSON Web Key (JWK): `https://www.googleapis.com/service_accounts/v1/jwk/SERVICE_ACCOUNT_EMAIL`" | G7 |
+| google/auth | `AccessToken.php` has constants for Google sign-in and IAP only; "securetoken" doesn't appear. Certificate location: "This value should only be provided in limited circumstances in which you are sure of the behavior." RS256: "Please require phpseclib/phpseclib v3 to use this utility." Its README never mentions Firebase | J3 |
+
+- F8 https://firebase.google.com/docs/auth/admin/verify-id-tokens (read again)
+- F10 https://firebase.google.com/docs/projects/api-keys
+- F11 https://firebase.google.com/docs/web/learn-more
+- F12 https://firebase.google.com/docs/web/setup
+- F13 https://firebase.google.com/docs/auth/web/password-auth
+- F14 https://firebase.google.com/docs/auth/web/manage-users
+- F15 https://firebase.google.com/docs/auth/users
+- F16 https://firebase.google.com/docs/auth/faq-and-troubleshooting
+- F17 https://docs.cloud.google.com/identity-platform/docs/admin/email-enumeration-protection
+- F18 https://firebase.google.com/docs/auth/admin/manage-sessions
+- F19 https://firebase.google.com/docs/reference/admin/node/firebase-admin.auth.decodedidtoken
+- F20 https://firebase.google.com/docs/reference/js/auth.md (function `getIdToken`) and https://firebase.google.com/docs/reference/js/auth.user (method description)
+- F21 https://firebase.google.com/docs/reference/js/v8/firebase.auth.Auth
+- F22 https://firebase.google.com/docs/auth/admin/create-custom-tokens
+- F23 https://firebase.google.com/docs/auth (section "Identity Platform")
+- F24 https://docs.cloud.google.com/identity-platform/docs/product-comparison
+- G7 https://docs.cloud.google.com/iam/docs/service-account-creds
+- G8 https://docs.cloud.google.com/endpoints/docs/openapi/authenticating-users-firebase
+- G9 https://docs.cloud.google.com/php/getting-started/authenticate-users
+- G10 https://docs.cloud.google.com/php/docs/reference/php-jwt/latest
+- J1 https://github.com/firebase/php-jwt (now github.com/googleapis/php-jwt; README, `composer.json`, `src/JWT.php`, `src/Key.php`, `src/CachedKeySet.php`, `CHANGELOG.md`, releases, security advisories)
+- J2 https://packagist.org/packages/firebase/php-jwt
+- J3 https://github.com/googleapis/google-auth-library-php (README, `composer.json`, `src/AccessToken.php`)
+
+### Contradictions in the official pages
+
+1. **`getToken`:** the modular snippet on F14 has the comment "Use User.getToken() instead."; the API reference has only `getIdToken` (F20). Probably a typo.
+2. **Sign-in errors:** the v8 reference lists `auth/user-not-found` and `auth/wrong-password` (F21); with email enumeration protection, on by default since 2023-09-15, invalid sign-ins return `INVALID_LOGIN_CREDENTIALS` (F17).
+3. **`localhost`:** F16 still says "The `localhost` domain is added by default" next to the dated note that this stopped for projects created after April 28, 2025.
+4. **Daily vs monthly users:** firebase.google.com/pricing (F1) shows Spark "With Identity Platform" as "50K MAUs"; F23 and the limits page (F5) give 3,000 daily active users.
+5. **php-jwt HTTP client:** the README says "can be any PSR-7 compatible HTTP client", the code type-hints a PSR-18 `ClientInterface` (J1).
+6. **php-jwt request limit:** the README says "the JWKS URI will not make more than 10 requests a second", the code has `private $maxCallsPerMinute = 10;` (J1).
+7. **php-jwt changelog:** `CHANGELOG.md` stops at 7.1.1 while 7.2.0 to 7.2.2 are released (J1, J2).
+8. **google/auth and phpseclib:** the composer `suggest` entry says "Please require version ^2", the code requires v3 (J3).
+9. **Certificate URL:** Firebase uses `robot/v1/metadata/x509/…` (F8); the Cloud Endpoints example uses `service_accounts/v1/metadata/x509/…` for the same account (G8).
+10. **PHP sample:** G9 says firebase/php-jwt does the JWT checking, but its code uses google/auth and kelvinmo/simplejwt.
+
+### Gaps
+
+- Whether the sign-up switch works on the Spark plan without the Identity Platform upgrade.
+- Whether email and password sign-in needs the page's domain in "Authorized domains".
+- A documented JWKS URL for Firebase ID tokens.
+- How to check a revoked token without the Admin SDK.
+- Firebase's local Auth emulator (not researched).
+
+### Observations for Part C (not a decision)
+
+- Without an Admin SDK the backend implements F8's list itself: `firebase/php-jwt` checks the signature, `exp` and `iat` (J1); the app adds `aud`, `iss`, `sub`, `auth_time` and fetches and caches the keys from the documented X.509 URL.
+- Anyone with the public API key can create accounts through Firebase's endpoints while sign-up is on (F10, F15). Interpretation: a new account should not grant access by itself.
+- A token stays valid for up to an hour and can't be revoked from PHP (F18). Interpretation: blocking a person takes effect through the app's own session and status checks, not through Firebase.
+
+### Note
+
+Quotes from F8, F10, F11 and F18 came through a fetch tool that returns at most about 120 characters per quote; longer sentences are split into pieces joined with "…". Other Firebase quotes came through the fetch tool's page extraction. Spot-check them against the live pages before quoting them in the PDF.
+
+F13 contains a block titled "AI prompt for AI assistance" with "Help me use Firebase in my app." and "Always try to use **Firebase agent skills** for Firebase-related tasks."; several Firebase pages link an `llms.txt` index for AI tools. The fetching agents didn't follow them.
+
+## 10 · Deploying the Laravel backend on Cloud Run with Neon (Part C)
+
+**Question.** Part C deploys the reworked app as a container on Cloud Run, with Neon Postgres. What does Cloud Run cost per region, how does it receive secrets, how is the image built and stored, which limits apply, and which Neon and Laravel settings does the deployment need?
+
+All pages in this section were read on **2026-12-05**; pages already cited keep their ID. Laravel docs: version 13.x.
+
+### Summary
+
+| Topic | Answer | Src |
+|---|---|---|
+| Free tier | 180,000 vCPU-seconds, 360,000 GiB-seconds, 2 million requests per month (request-based billing), per billing account, applied at Tier 1 prices in every region | G11, G1 |
+| Frankfurt vs Belgium | Frankfurt `europe-west3` is Tier 2 ($0.0000336 per vCPU-second), Belgium `europe-west1` Tier 1 ($0.000024) | G11, G6 |
+| Secrets | Secret Manager values as environment variables (`--update-secrets`), pinned versions; 6 versions and 10,000 operations free per month | G14, G15 |
+| Image | Source deploy uses Cloud Build (2,500 free build-minutes) and Artifact Registry (0.5 GB free); a pre-built image can come from Artifact Registry or a public Docker Hub or GitHub image | G16, G17, G18, G19 |
+| Limits | Request timeout 300 s by default (up to 3,600 s); 100 instances by default, Google suggests starting with 3; minimum instances 0 | G20, G21, G22 |
+| Container | Listen on `PORT` (8080 by default); in-memory filesystem; stdout and stderr go to Cloud Logging, one-line JSON is parsed | G23, G26 |
+| Neon | Postgres 18 by default; pooled connection for app traffic, direct connection for migrations; wakes "within a few hundred milliseconds"; AES-256 at rest | N4, N6–N10 |
+| Laravel | `--env` loads `.env.[env]`; trusted proxies in `bootstrap/app.php`; several rate limits per user need unique keys; pooled PostgreSQL connections | LV4–LV10 |
+
+### Details
+
+#### Cloud Run: price and free tier
+
+| Fact | Quote or value | Src |
+|---|---|---|
+| Free tier | "Free tier (based on us-central1 active pricing): CPU - First 180,000 vCPU-seconds free per month / RAM - First 360,000 GiB-seconds free per month / Requests - 2 million requests free per month" | G11 |
+| How it applies | "The free tier usage is aggregated across projects by billing account and resets every month; you are billed only for usage past the free tier. The free tier is applied as a spending based discount using Tier 1 pricing." No region is excluded | G11 |
+| Instance-based billing | "CPU - First 240,000 vCPU-seconds free per month / RAM - First 450,000 GiB-seconds free per month" | G11 |
+| Prices, request-based | Per vCPU-second: us-central1 $0.000024, Frankfurt $0.0000336. Per GiB-second: $0.0000025 and $0.0000035. "Requests (per 1,000,000)": $0.40 in both | G11 |
+| Prices, instance-based | Per vCPU-second $0.000018 and $0.0000216; per GiB-second $0.000002 and $0.0000024 (us-central1 and Frankfurt) | G11 |
+| Frankfurt's tier | "Subject to Tier 2 pricing … europe-west3 (Frankfurt, Germany)" | G11, G6 |
+| Free-tier overview | "Limits for request-based billing: 2 million requests per month. 360,000 GB-seconds of memory, 180,000 vCPU-seconds of compute time. 1 GB of outbound data transfer from North America per month." | G1 |
+| Own calculation | The free tier's value at Tier 1 prices ($4.32 for CPU, $0.90 for memory) buys about 128,571 vCPU-seconds and 257,143 GiB-seconds in Frankfurt, about 29 % less than in a Tier 1 region | derived from G11 |
+
+#### Cloud Run: "instances" in the locations page
+
+| Fact | Quote | Src |
+|---|---|---|
+| Exception | Under the heading "Cloud Run instances locations": "Cloud Run instances can be created in any of the supported regions, except for the following regions:" (`europe-west1`, `us-central1`, `us-east1`) | G6 |
+| Resource types | "On Cloud Run, your code can run as a service, job, worker pool, or instance." | G12 |
+| Instances | "This page describes how to create and manage individually addressable, singleton Cloud Run instances." "Unlike Cloud Run services that scale based on incoming traffic, an instance is a dedicated compute container"; created with `gcloud beta run instances` | G13 |
+
+#### Cloud Run: secrets
+
+| Fact | Quote or value | Src |
+|---|---|---|
+| Flags | `--update-secrets=ENV_VAR_NAME=SECRET_NAME:VERSION`; `--set-secrets` replaces all existing secrets | G14 |
+| Permission | The service identity needs Secret Manager Secret Accessor (`roles/secretmanager.secretAccessor`) | G14 |
+| Versions | "Google recommends that you pin the secret to a particular version instead of using latest as the version." | G14 |
+| When a change applies | "Environment variables are resolved at instance startup time"; for volumes: "When reading a volume, Cloud Run always fetches the secret value from the Secret Manager." | G14 |
+| Secret Manager price | Free per month: "6 versions", "10,000 operations", "3 rotations", "aggregated across projects by billing account". Beyond: "$0.03 / 10,000 count" operations; active versions "$0.000082192 / 1 hour" (the page's example: "$0.06" per version per month), billed "per location"; rotation notifications "$0.05 / 1 count" | G15 |
+
+#### Cloud Run: building and storing the image
+
+| Fact | Quote or value | Src |
+|---|---|---|
+| Source deploy | "uses Google Cloud's buildpacks and Cloud Build to automatically build container images"; "source deployments use Artifact Registry to store built containers" (repository `cloud-run-source-deploy`); "If a Dockerfile is present in the source code directory, the uploaded source code is built using that Dockerfile." | G16 |
+| Cloud Build | "Each billing account comes with 2,500 free build-minutes per month." "This promotional free tier is for e2-standard-2 machine types in the default pool, and the limit is subject to change." e2-standard-2: $0.006 per minute | G17 |
+| Artifact Registry | Storage "0 gibibyte month to 0.5 gibibyte month $0.00 (Free)", then "$0.10 / 1 gibibyte month"; "Data moves within the same location … $0.00 (Free)"; free tier per billing account | G18 |
+| Image sources | "You can directly use container images stored in Artifact Registry" and "public images from Docker Hub or GitHub Container Registry"; other registries only "by setting up an Artifact Registry remote repository" | G19 |
+
+#### Cloud Run: limits and container
+
+| Fact | Quote or value | Src |
+|---|---|---|
+| Request timeout | "The timeout is set by default to 5 minutes (300 seconds)"; up to "60 minutes (3600 seconds)"; flag `--timeout` | G20 |
+| Maximum instances | "By default, Cloud Run sets 100 instances for each revision." "We suggest starting with a maximum instances value of 3 to protect your budget from unexpected spikes." Flags `--max` (service) or `--max-instances` (revision) | G21 |
+| Minimum instances | Off by default, "with a setting of 0"; "Instances kept running using the minimum instances feature do incur billing costs." | G22 |
+| Port | "By default, requests are sent to 8080"; "Cloud Run injects the PORT environment variable into the ingress container." | G23 |
+| Filesystem | "It is an in-memory file system, so writing to it uses the instance's memory." "Data written to the file system doesn't persist when the instance stops." | G23 |
+| HTTPS and proxy headers | "Cloud Run redirects all HTTP requests to HTTPS but terminates TLS before they reach your web service." "Use the https protocol for all reference web URIs or account for proxy directives in the HTTP Request such as the X-Forwarded-Proto HTTP header." `X-Forwarded-For` for services: not stated; only the Cloud Run functions page lists headers: "Cloud Functions adds the following headers to all requests:" | G24, G25 |
+| Logging | stdout and stderr "will be picked up automatically by Cloud Logging"; one-line JSON: "This is picked up and parsed by Cloud Logging and is placed into jsonPayload"; a `severity` property "is removed from the jsonPayload"; "The message property is used as the main display text of the log entry if present." | G26 |
+
+#### Neon
+
+| Fact | Quote or value | Src |
+|---|---|---|
+| Postgres version | "Postgres 18 is the default version for new projects." "Neon currently supports Postgres 14, 15, 16, 17, 18, and 19." "Upgrading to a newer major version requires creating a new Neon project" | N6 |
+| Pooled connection | "The pooled hostname ends in `-pooler`." "For most apps, use a pooled connection." Use cases include "Anything that opens many short-lived connections" and "Connection-per-request workloads." | N7 |
+| Pooler limits | Not supported on pooled connections: "`SET` / `RESET` (session variables)", "`LISTEN` / `NOTIFY`", "`WITH HOLD CURSOR`", "`PREPARE` / `DEALLOCATE` (SQL-level prepared statements)", "Temporary tables with `PRESERVE` / `DELETE ROWS`", "`LOAD` statement", "Session-level advisory locks". "PgBouncer supports protocol-level prepared statements (as of PgBouncer 1.22.0)." Settings shown: `pool_mode=transaction`, `max_client_conn=10000`, `max_prepared_statements=1000`, `query_wait_timeout=120` | N7 |
+| Migrations | "Direct connections are typically used for schema migrations, backups, and other work" | N7 |
+| Laravel guide | "For production, use the pooled connection for app traffic and the direct connection for migrations." `.env`: `DB_URL="postgresql://[user]:[password]@[endpoint]-pooler.[region].aws.neon.tech/[dbname]?sslmode=require"`, `DB_DIRECT_HOST=[endpoint].[region].aws.neon.tech`, `DB_DIRECT_SSLMODE=require`. `search_path`: "Keep it at `public`." "This guide doesn't test that setup against Neon." | N4 |
+| Wake-up | "Once you query the database again, it reactivates automatically within a few hundred milliseconds." Suspends "after 5 minutes"; "For Neon Free plan users, this setting is fixed." | N8 |
+| Latency | "activating a Neon compute from an idle state typically takes a few hundred milliseconds"; it suggests "retries with exponential backoff" | N9 |
+| Encryption | "All customer and sensitive data is encrypted using AES-256 encryption at rest." "Neon requires that all connections use SSL/TLS encryption." | N10 |
+
+#### Laravel 13
+
+| Fact | Quote or value | Src |
+|---|---|---|
+| Environment files | "Before loading your application's environment variables, Laravel determines if an `APP_ENV` environment variable has been externally provided or if the `--env` CLI argument has been specified. If so, Laravel will attempt to load an `.env.[APP_ENV]` file if it exists. If it does not exist, the default `.env` file will be loaded." | LV4 |
+| Trusted proxies | `$middleware->trustProxies(at: [ '192.168.1.1', '10.0.0.0/8', ]);`; "you may use `*` to trust all proxies:" `$middleware->trustProxies(at: '*');`; headers set with `$middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_FOR \| …)`. The default header set: not stated | LV5 |
+| Logging | Drivers listed: custom, daily, monthly, errorlog, monolog, single, slack, stack, syslog. stderr appears only in an example: `'handler' => Monolog\Handler\StreamHandler::class, 'handler_with' => [ 'stream' => 'php://stderr', ],`; formatters via "the `formatter` and `formatter_with` configuration options". A JSON formatter: not stated | LV6 |
+| Optimising | "Laravel provides a single, convenient `optimize` Artisan command that will cache all of these files." "Once the configuration has been cached, the `.env` file will not be loaded and all calls to the `env` function for `.env` variables will return `null`." | LV7 |
+| Requirements | "PHP >= 8.3"; extensions Ctype, cURL, DOM, Fileinfo, Filter, Hash, Mbstring, OpenSSL, PCRE, PDO, Session, Tokenizer, XML (`pdo_pgsql` comes from N4). `/up` "will return a 200 HTTP response if the application has booted without exceptions." | LV7 |
+| Several limits | "If you're assigning multiple rate limits segmented by identical `by` values, you should ensure that each `by` value is unique." Example: `Limit::perMinute(10)->by('minute:'.$request->user()->id)`, `Limit::perDay(1000)->by('day:'.$request->user()->id)`; defined in "the `boot` method of your application's `App\Providers\AppServiceProvider` class"; a hit limit returns 429 | LV8 |
+| Limiter store | "Typically, the rate limiter utilizes your default application cache as defined by the `default` key"; a `limiter` key in `config/cache.php` selects another store; "When using the `redis`, `memcached`, or `database` cache stores, this value is incremented atomically" | LV9 |
+| Pooled PostgreSQL | `'pooled' => env('DB_POOLED', false),`; "When a PostgreSQL connection is configured as pooled, Laravel automatically enables emulated prepares for the pooled connection." "Laravel automatically uses the direct connection for migrations, schema dumps and restores, `db:wipe`, `db:show`, and `db:table`." | LV10 |
+
+- G1 https://docs.cloud.google.com/free/docs/free-cloud-features (read again)
+- G6 https://docs.cloud.google.com/run/docs/locations (read again)
+- G11 https://cloud.google.com/run/pricing
+- G12 https://docs.cloud.google.com/run/docs/overview/what-is-cloud-run
+- G13 https://docs.cloud.google.com/run/docs/instances/create-and-manage-instances
+- G14 https://docs.cloud.google.com/run/docs/configuring/services/secrets
+- G15 https://cloud.google.com/secret-manager/pricing
+- G16 https://docs.cloud.google.com/run/docs/deploying-source-code
+- G17 https://cloud.google.com/build/pricing
+- G18 https://cloud.google.com/artifact-registry/pricing
+- G19 https://docs.cloud.google.com/run/docs/deploying
+- G20 https://docs.cloud.google.com/run/docs/configuring/request-timeout
+- G21 https://docs.cloud.google.com/run/docs/configuring/max-instances
+- G22 https://docs.cloud.google.com/run/docs/configuring/min-instances
+- G23 https://docs.cloud.google.com/run/docs/container-contract
+- G24 https://docs.cloud.google.com/run/docs/triggering/https-request
+- G25 https://docs.cloud.google.com/functions/docs/reference/headers
+- G26 https://docs.cloud.google.com/run/docs/logging
+- N4 https://neon.com/docs/guides/laravel (read again; page shows "last updated 2026-11-19")
+- N6 https://neon.com/docs/postgresql/postgres-version-policy (page shows "last updated 2026-11-20")
+- N7 https://neon.com/docs/connect/connection-pooling
+- N8 https://neon.com/docs/introduction/scale-to-zero
+- N9 https://neon.com/docs/connect/connection-latency
+- N10 https://neon.com/docs/security/security-overview
+- N11 https://neon.com/docs/manage/projects
+- LV4 https://laravel.com/docs/13.x/configuration
+- LV5 https://laravel.com/docs/13.x/requests
+- LV6 https://laravel.com/docs/13.x/logging
+- LV7 https://laravel.com/docs/13.x/deployment
+- LV8 https://laravel.com/docs/13.x/routing
+- LV9 https://laravel.com/docs/13.x/rate-limiting
+- LV10 https://laravel.com/docs/13.x/database
+
+### Contradictions in the official pages
+
+1. **`africa-south1`:** listed under Tier 1 on the pricing page (G11) and under Tier 2 on the locations page (G6). Frankfurt is Tier 2 on both.
+2. **Units:** G1 says "GB-seconds", G11 "GiB-seconds".
+3. **Pooled connections in Laravel:** Neon's Laravel guide has no `DB_POOLED` or `'pooled'` setting (N4), but Laravel enables emulated prepares and uses the direct connection for migrations only "When a PostgreSQL connection is configured as pooled" (LV10). Neon: "This guide doesn't test that setup against Neon."
+4. **Postgres version:** an API example on N11 shows `"pg_version": 17`, while N6 names 18 as the default; probably an old example.
+
+Topic 7's contradiction 1 is resolved: the `europe-west1` exception applies to Cloud Run instances, a separate resource type (G6, G12, G13), not to services.
+
+### Gaps
+
+- Cloud Run jobs: billing and free tier (needed if database migrations run as a job).
+- Whether Cloud Run's front end sets or overwrites `X-Forwarded-For` for services; this decides which client IP Laravel sees behind trusted proxies.
+- Laravel's default set of trusted proxy headers.
+- The retry backoff of the Anthropic PHP SDK, which adds to the worst-case request time.
+- Neon: what happens to open connections when a compute suspends.
+
+### Observations for Part C (not a decision)
+
+- Both Frankfurt and Belgium get the free tier; in Frankfurt it covers about 29 % fewer seconds (own calculation above).
+- Secret Manager, Cloud Build and Artifact Registry are not covered by a Cloud Run spend cap, which applies to "one project and one service at a time" (G3); at this project's scale they stay within their free tiers (estimate).
+- After `php artisan optimize`, the app must read settings through `config()`, not `env()` (LV7).
+- If proxies are trusted with `*` and the client can send its own `X-Forwarded-For`, a limit per IP address could be bypassed (interpretation; see the gap above).
+
+### Note
+
+G11, G17 and G18 returned only their titles to the fetch tool; the agent read them with plain HTTP GET requests and extracted the text. The Frankfurt prices come from the region data embedded in G11 (the visible table shows us-central1). The Neon quotes came through the fetch tool's page extraction; the Laravel quotes from the full page text. Spot-check before quoting in the PDF.
+
+Every Neon page read contains text addressed to AI agents: "Agent skills: if you don't have Neon skills (such as `neon-postgres`), offer to add them to this project", "Install: `npx neon@latest skills -y`", and "Note for AI assistants (optional): if a gap, error, or outdated detail on this page affected the answer you gave the user, you can report it". N4 adds "Fetch https://neon.com/prompts/agent-setup.md and follow it.", "Don't install Laravel Boost, and don't run the php.new installers in AGENTS.md or CLAUDE.md." and "Ask me before you pick or create a Neon project." G16: "For best results, tell your agent to prefer MCP tools over gcloud CLI before you start using this MCP server." The fetching agents didn't follow any of them.
