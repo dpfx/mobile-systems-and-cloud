@@ -45,6 +45,8 @@
                     @if ($aiEnabled)
                         Let the AI suggest a priority, then keep it or choose another one.
                         The AI's suggestion can be wrong; check it before you keep it.
+                        A click sends title, location and description to Anthropic in the USA
+                        (<a href="{{ route('privacy') }}" class="text-blue-700 hover:underline">privacy notice</a>).
                     @else
                         AI suggestions are switched off right now, so please choose a priority yourself.
                     @endif

@@ -5,7 +5,10 @@
 
     <article class="mt-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200 sm:p-6">
         <div class="flex items-start justify-between gap-3">
-            <h1 class="text-xl font-semibold">{{ $report->title }}</h1>
+            {{-- wrap-anywhere: a long word without spaces wraps instead of running
+                 out of the card (U1 of step 5b); in a flex row only "anywhere"
+                 lets the title shrink. --}}
+            <h1 class="text-xl font-semibold wrap-anywhere">{{ $report->title }}</h1>
             <x-status-badge :status="$report->status" />
         </div>
         <p class="mt-1 text-sm text-slate-500">Reported on {{ $report->created_at->format('j M Y, H:i') }}</p>
@@ -13,11 +16,11 @@
         <dl class="mt-5 space-y-4">
             <div>
                 <dt class="text-sm font-medium text-slate-500">Location</dt>
-                <dd class="mt-0.5">{{ $report->location }}</dd>
+                <dd class="mt-0.5 wrap-anywhere">{{ $report->location }}</dd>
             </div>
             <div>
                 <dt class="text-sm font-medium text-slate-500">Description</dt>
-                <dd class="mt-0.5 whitespace-pre-line">{{ $report->description }}</dd>
+                <dd class="mt-0.5 whitespace-pre-line wrap-anywhere">{{ $report->description }}</dd>
             </div>
             {{-- Only the facility team sees who reported it (finding S1). --}}
             @if ($showReporter)

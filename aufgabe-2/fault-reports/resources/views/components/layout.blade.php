@@ -52,5 +52,10 @@
 
         {{ $slot }}
     </main>
+
+    {{-- On every page, also before signing in (finding D2). --}}
+    <footer class="mx-auto max-w-2xl px-4 pb-8 text-sm">
+        <a href="{{ route('privacy') }}" class="text-blue-700 hover:underline">Privacy</a>
+    </footer>
 </body>
 </html>

@@ -12,7 +12,8 @@
                     <a href="{{ route('reports.show', $report) }}"
                        class="block rounded-xl bg-white p-4 shadow-sm ring-1 ring-slate-200 hover:ring-blue-400">
                         <div class="flex items-start justify-between gap-3">
-                            <h2 class="font-medium">{{ $report->title }}</h2>
+                            {{-- Long words wrap (U1 of step 5b, see show.blade.php). --}}
+                            <h2 class="font-medium wrap-anywhere">{{ $report->title }}</h2>
                             <div class="flex shrink-0 flex-col items-end gap-1">
                                 {{-- The facility team's priority, or the reporter's
                                      while none is set (finding Q2). --}}
@@ -26,7 +27,7 @@
                                 <x-status-badge :status="$report->status" />
                             </div>
                         </div>
-                        <p class="mt-1 text-sm text-slate-600">{{ $report->location }}</p>
+                        <p class="mt-1 text-sm text-slate-600 wrap-anywhere">{{ $report->location }}</p>
                         <p class="mt-1 text-xs text-slate-500">
                             {{ $report->created_at->format('j M Y, H:i') }}
                             {{-- Only the facility team sees who reported it. --}}

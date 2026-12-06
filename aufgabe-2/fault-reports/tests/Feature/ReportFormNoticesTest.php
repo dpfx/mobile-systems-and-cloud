@@ -33,7 +33,8 @@ class ReportFormNoticesTest extends TestCase
         Setting::setAiEnabled(false);
 
         $this->actingAs(User::factory()->create())->get('/reports/create')
-            ->assertDontSee("The AI's suggestion can be wrong", false);
+            ->assertDontSee("The AI's suggestion can be wrong", false)
+            ->assertDontSee('to Anthropic in the USA');
     }
 
     public function test_while_the_ai_is_on_the_form_says_its_suggestion_can_be_wrong(): void
@@ -42,6 +43,8 @@ class ReportFormNoticesTest extends TestCase
 
         // Not escaped: the apostrophe is part of the template, not of data.
         $this->actingAs(User::factory()->create())->get('/reports/create')
-            ->assertSee("The AI's suggestion can be wrong; check it before you keep it.", false);
+            ->assertSee("The AI's suggestion can be wrong; check it before you keep it.", false)
+            // Finding D2: what a click sends, and where to (step 5b).
+            ->assertSee('A click sends title, location and description to Anthropic in the USA');
     }
 }
