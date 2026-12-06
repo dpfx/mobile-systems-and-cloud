@@ -28,6 +28,10 @@
         <env name="DB_CONNECTION" value="pgsql"/>
         <env name="DB_DATABASE" value="fault_reports_test"/>
         <env name="DB_URL" value=""/>
+        <!-- Never the Neon direct host, even if a local .env sets one (review R7). -->
+        <env name="DB_DIRECT_HOST" value=""/>
+        <!-- Tests that need logs check them with Log::spy(); nothing goes to the terminal. -->
+        <env name="LOG_CHANNEL" value="null"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
