@@ -28,7 +28,13 @@ class UserFactory extends Factory
             'email' => fake()->unique()->safeEmail(),
             'role' => UserRole::Reporter,
             'status' => UserStatus::Approved,
+            'email_verified' => true,
         ];
+    }
+
+    public function unverified(): static
+    {
+        return $this->state(['email_verified' => false]);
     }
 
     public function facility(): static

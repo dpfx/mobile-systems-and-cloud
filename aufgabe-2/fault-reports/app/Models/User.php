@@ -12,10 +12,12 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 
 /**
  * An account. Firebase Authentication checks the password; this row only holds
- * the Firebase user ID, the email, the role and the approval status.
+ * the Firebase user ID, the email (and whether Firebase verified it), the role
+ * and the approval status.
  *
- * role and status are not fillable, so no request can set them; only the
- * artisan commands and the approval workflow change them.
+ * role, status and email_verified are not fillable, so no request can set
+ * them; only the sign-in (email_verified), the artisan commands and the
+ * approval workflow change them.
  */
 #[Fillable(['firebase_uid', 'email'])]
 class User extends Authenticatable
@@ -29,6 +31,7 @@ class User extends Authenticatable
     protected $attributes = [
         'role' => UserRole::Reporter->value,
         'status' => UserStatus::Pending->value,
+        'email_verified' => false,
     ];
 
     /**
@@ -39,6 +42,7 @@ class User extends Authenticatable
         return [
             'role' => UserRole::class,
             'status' => UserStatus::class,
+            'email_verified' => 'boolean',
         ];
     }
 

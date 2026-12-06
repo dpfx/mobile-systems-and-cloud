@@ -26,6 +26,17 @@ class UserCommandsTest extends TestCase
         $this->assertSame(UserStatus::Approved, $user->status);
     }
 
+    public function test_user_role_refuses_facility_for_an_unverified_email(): void
+    {
+        $user = User::factory()->unverified()->create(['email' => 'staff@example.com']);
+
+        $this->artisan('user:role', ['email' => 'staff@example.com', 'role' => 'facility'])
+            ->expectsOutputToContain('not verified')
+            ->assertFailed();
+
+        $this->assertSame(UserRole::Reporter, $user->fresh()->role);
+    }
+
     public function test_user_role_refuses_unknown_roles_and_accounts(): void
     {
         $user = User::factory()->create(['email' => 'staff@example.com']);

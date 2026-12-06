@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Services\FirebaseIdentity;
 use App\Services\FirebaseTokenVerifier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -27,12 +28,13 @@ class LoginTest extends TestCase
 
     public function test_a_new_account_is_created_as_a_pending_reporter_and_signed_in(): void
     {
-        $this->acceptToken('valid-token', new FirebaseIdentity('uid-new', 'new@example.com'));
+        $this->acceptToken('valid-token', new FirebaseIdentity('uid-new', 'new@example.com', emailVerified: false));
 
         $this->post('/login', ['id_token' => 'valid-token'])->assertRedirect(route('reports.index'));
 
         $user = User::where('firebase_uid', 'uid-new')->firstOrFail();
         $this->assertSame('new@example.com', $user->email);
+        $this->assertFalse($user->email_verified);
         $this->assertSame(UserRole::Reporter, $user->role);
         $this->assertSame(UserStatus::Pending, $user->status);
         $this->assertAuthenticatedAs($user);
@@ -41,18 +43,41 @@ class LoginTest extends TestCase
     public function test_an_existing_account_signs_in_and_its_email_is_refreshed(): void
     {
         $user = User::factory()->create(['firebase_uid' => 'uid-1', 'email' => 'old@example.com']);
-        $this->acceptToken('valid-token', new FirebaseIdentity('uid-1', 'changed@example.com'));
+        $this->acceptToken('valid-token', new FirebaseIdentity('uid-1', 'changed@example.com', emailVerified: true));
 
         $this->post('/login', ['id_token' => 'valid-token'])->assertRedirect(route('reports.index'));
 
         $this->assertAuthenticatedAs($user);
         $this->assertSame('changed@example.com', $user->fresh()->email);
+        $this->assertTrue($user->fresh()->email_verified);
         $this->assertSame(UserStatus::Approved, $user->fresh()->status);
+    }
+
+    public function test_a_facility_account_without_a_verified_email_falls_back_to_reporter(): void
+    {
+        Log::spy();
+        $user = User::factory()->facility()->create(['firebase_uid' => 'uid-staff']);
+        $this->acceptToken('valid-token', new FirebaseIdentity('uid-staff', 'staff@example.com', emailVerified: false));
+
+        $this->post('/login', ['id_token' => 'valid-token']);
+
+        $this->assertSame(UserRole::Reporter, $user->fresh()->role);
+        Log::shouldHaveReceived('warning')->withArgs(fn ($message) => str_contains($message, 'Facility role removed'));
+    }
+
+    public function test_a_facility_account_with_a_verified_email_keeps_its_role(): void
+    {
+        $user = User::factory()->facility()->create(['firebase_uid' => 'uid-staff']);
+        $this->acceptToken('valid-token', new FirebaseIdentity('uid-staff', 'staff@example.com', emailVerified: true));
+
+        $this->post('/login', ['id_token' => 'valid-token']);
+
+        $this->assertSame(UserRole::Facility, $user->fresh()->role);
     }
 
     public function test_the_session_id_changes_at_sign_in(): void
     {
-        $this->acceptToken('valid-token', new FirebaseIdentity('uid-new', 'new@example.com'));
+        $this->acceptToken('valid-token', new FirebaseIdentity('uid-new', 'new@example.com', emailVerified: false));
         $this->get('/login');
         $before = session()->getId();
 

@@ -57,6 +57,17 @@ class FirebaseTokenVerifierTest extends TestCase
 
         $this->assertSame('firebase-user-1', $identity->uid);
         $this->assertSame('reporter@example.com', $identity->email);
+        $this->assertTrue($identity->emailVerified);
+    }
+
+    public function test_an_unverified_or_odd_email_verified_claim_counts_as_not_verified(): void
+    {
+        // Not a reason to reject the token: reporters may sign in unverified.
+        foreach ([false, null, 'true', 1] as $value) {
+            $identity = $this->verifier()->verify($this->token(['email_verified' => $value]));
+
+            $this->assertFalse($identity->emailVerified, 'email_verified = '.var_export($value, true));
+        }
     }
 
     /**
@@ -166,6 +177,7 @@ class FirebaseTokenVerifierTest extends TestCase
             'exp' => $now + 3600,
             'auth_time' => $now - 10,
             'email' => 'reporter@example.com',
+            'email_verified' => true,
         ], $changes);
     }
 

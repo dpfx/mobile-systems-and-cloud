@@ -81,7 +81,11 @@ class FirebaseTokenVerifier
             throw new InvalidFirebaseToken('Token has no email address.');
         }
 
-        return new FirebaseIdentity($claims->sub, $claims->email);
+        // Verified only if the claim is exactly true (source F19); a missing
+        // or odd value counts as not verified.
+        $emailVerified = ($claims->email_verified ?? false) === true;
+
+        return new FirebaseIdentity($claims->sub, $claims->email, $emailVerified);
     }
 
     /**

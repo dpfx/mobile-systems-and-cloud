@@ -9,7 +9,8 @@ use Illuminate\Console\Command;
 
 /**
  * Admin task (artisan is the admin area): makes an account a facility-team
- * member or a reporter again. Facility-team members are approved as well.
+ * member or a reporter again. Facility-team members are approved as well, and
+ * their email address must be verified.
  */
 class SetUserRole extends Command
 {
@@ -31,6 +32,15 @@ class SetUserRole extends Command
         $user = User::where('email', $this->argument('email'))->first();
         if ($user === null) {
             $this->error('No account with this email. The person must sign in once first.');
+
+            return self::FAILURE;
+        }
+
+        // Only someone who proved control of the address may see every report
+        // (review finding R1): otherwise anyone could register a staff
+        // member's address first and be promoted by mistake.
+        if ($role === UserRole::Facility && ! $user->email_verified) {
+            $this->error('The email address is not verified. The person must click the link in Firebase\'s email and sign in again.');
 
             return self::FAILURE;
         }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Enums\UserRole;
 use App\Exceptions\InvalidFirebaseToken;
 use App\Http\Controllers\Controller;
 use App\Models\User;
@@ -51,9 +52,20 @@ class LoginController extends Controller
         }
 
         // Find the account by its Firebase ID, or create it as a pending
-        // reporter (the model's defaults). The email is refreshed each time.
+        // reporter (the model's defaults). Email and verification are
+        // refreshed each time.
         $user = User::firstOrNew(['firebase_uid' => $identity->uid]);
         $user->email = $identity->email;
+        $user->email_verified = $identity->emailVerified;
+
+        // The facility role needs a verified email (review finding R1). If an
+        // address is no longer verified, e.g. after a change of address, the
+        // account falls back to reporter until the operator grants it again.
+        if ($user->isFacility() && ! $user->email_verified) {
+            $user->role = UserRole::Reporter;
+            Log::warning('Facility role removed: email address not verified', ['user_id' => $user->id]);
+        }
+
         $user->save();
 
         Auth::login($user);
