@@ -137,7 +137,8 @@ the first deployment; they aren't part of this repository.
 ### One-time setup
 
 It needs the gcloud CLI, signed in (`gcloud auth login`), a Google Cloud project with billing, and a Neon project. Run
-the blocks in this order, in this folder:
+the blocks in this order, in this folder, in one bash terminal: the later blocks use `PROJECT` and `REGION` from the
+first lines.
 
 ```bash
 gcloud config set project PROJECT_ID
@@ -165,14 +166,16 @@ gcloud iam service-accounts create fault-reports-run --display-name="Fault Repor
 gcloud iam service-accounts create fault-reports-migrate --display-name="Fault Reports migrations"
 
 # 5. The secrets, stored only in the region. The values never appear on screen: APP_KEY is generated, the others
-#    are pasted at a hidden prompt (DB_URL: Neon's pooled connection string, from "Connect")
+#    are pasted at a hidden prompt (DB_URL: Neon's pooled connection string, from "Connect"; `read -s` is bash).
+#    An empty value is not sent. If a secret was created but its value wasn't stored, add it with
+#    `printf '%s' "$VALUE" | gcloud secrets versions add NAME --data-file=-` instead of running create again.
 php artisan key:generate --show | tr -d '\n' \
   | gcloud secrets create APP_KEY --data-file=- --replication-policy=user-managed --locations=$REGION
 read -rs -p "Neon pooled connection string: " VALUE; echo
-printf '%s' "$VALUE" \
+[ -n "$VALUE" ] && printf '%s' "$VALUE" \
   | gcloud secrets create DB_URL --data-file=- --replication-policy=user-managed --locations=$REGION
 read -rs -p "Anthropic API key: " VALUE; echo
-printf '%s' "$VALUE" \
+[ -n "$VALUE" ] && printf '%s' "$VALUE" \
   | gcloud secrets create ANTHROPIC_API_KEY --data-file=- --replication-policy=user-managed --locations=$REGION
 unset VALUE
 
@@ -200,16 +203,31 @@ deploy/deploy.sh
 The script refuses to run with uncommitted changes, tags the image with the commit, runs the migrations, and deploys
 the service only if they succeeded. A new version gets traffic only once `/up` answers. The service runs at most 2
 instances with 10 requests each and none while idle; a request may take at most 60 seconds. At the end the script
-prints the image digest and the URL.
+prints the new revision, the image digest it runs and the URL.
+
+The migrations run before the new version of the app gets traffic, and each one is committed on its own (on Postgres,
+Laravel runs every migration in its own transaction). So a migration must still work with the version of the app that
+is running at that moment: add a column before the code uses it, and drop it only in a later deploy. If the job fails,
+the migrations before the failing one stay applied and the service isn't deployed; fix the cause and deploy again. If
+the job succeeds but the service deploy fails, the previous version keeps running on the new schema. To send all
+traffic back to an earlier version of the app (the code only; the database stays as it is):
+
+```bash
+gcloud run revisions list --service=fault-reports --region=europe-west1
+gcloud run services update-traffic fault-reports --region=europe-west1 --to-revisions=REVISION-NAME=100
+```
 
 To change a secret, add a version (`printf '%s' "$VALUE" | gcloud secrets versions add NAME --data-file=-`, with the
-value from a hidden prompt as above), raise its version number in `deploy/deploy.sh`, commit and deploy.
+value from a hidden prompt as above), raise its version number in `deploy/deploy.sh`, commit and deploy. Then disable
+the old version (`gcloud secrets versions disable OLD-VERSION --secret=NAME`), so it can't be read any more, and destroy
+it once the new one works (`gcloud secrets versions destroy OLD-VERSION --secret=NAME`): disabled versions still count
+toward Secret Manager's 6 free versions, destroyed ones don't.
 
 ### Admin tasks in production
 
 The artisan commands from "Admin tasks" run on your machine against the production database with `--env=production`,
-which makes Laravel read `.env.production` instead of `.env`. Create that file (Git and the image leave it out) with at
-least:
+which makes Laravel read `.env.production` instead of `.env`. Create that file (Git and the image leave it out; it
+holds the database password, so make it readable only by you: `chmod 600 .env.production`) with at least:
 
 ```
 APP_ENV=production
@@ -218,7 +236,9 @@ DB_URL="postgresql://…-pooler….eu-central-1.aws.neon.tech/neondb?sslmode=req
 DB_DIRECT_HOST=ep-….eu-central-1.aws.neon.tech
 ```
 
-For example: `php artisan user:role person@example.org facility --env=production`.
+For example: `php artisan user:role person@example.org facility --env=production`. If `.env.production` is missing,
+Laravel quietly reads `.env` instead, and the command would change your local database. So check first that the host
+is Neon's: `php artisan db:show --env=production`.
 
 ## Admin tasks
 

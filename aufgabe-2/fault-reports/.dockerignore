@@ -35,3 +35,5 @@ public/storage
 public/fonts-manifest.dev.json
 storage/**
 !storage/**/.gitignore
+# Log files that Git ignores could sit in the allowed folders too (review R14).
+**/*.log
