@@ -19,7 +19,9 @@ RUN npm run build
 FROM php:8.3-apache-trixie
 
 # The PostgreSQL driver for PDO, which needs the libpq headers [DK1, PH5].
-# unzip lets Composer unpack the packages.
+# unzip: Composer unpacks the downloaded packages with it, because the image
+# has no PHP zip extension (composer diagnose: "zip: extension not loaded,
+# unzip present").
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libpq-dev unzip \
     && rm -rf /var/lib/apt/lists/* \
@@ -33,7 +35,9 @@ COPY docker/php/production.ini "$PHP_INI_DIR/conf.d/production.ini"
 # Apache:
 # - serve only public/, the folder with index.php [LV7]; the two sed lines for
 #   the document root are the snippet from the image's documentation [DK1]
-# - mod_rewrite for public/.htaccess, which sends every request to index.php
+# - mod_rewrite for public/.htaccess, which hands every path that isn't a file
+#   or folder in public/ to index.php; files such as the built CSS are served
+#   by Apache directly
 # - listen on the port that Cloud Run passes in PORT (8080 by default); the
 #   sed line is the one from Google's PHP quickstart [G5, G23]
 # - no access log: Cloud Run already logs every request [G26]

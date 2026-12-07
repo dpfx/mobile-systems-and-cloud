@@ -8,8 +8,9 @@ set -e
 # (docs/research.md, topic 12: LV4).
 php artisan optimize
 
-# optimize runs as root; Apache's workers (www-data) must still be able to
-# write to these folders, e.g. compiled views.
+# optimize runs as root, so the files it creates (cached configuration,
+# compiled views) belong to root. Apache's workers run as www-data and must be
+# able to change them, e.g. when Blade compiles a view again.
 chown -R www-data:www-data storage bootstrap/cache
 
 # Apache in the foreground, the image's own command. exec replaces this shell,

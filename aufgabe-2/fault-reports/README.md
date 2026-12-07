@@ -110,12 +110,15 @@ To try it against the local Postgres container (Docker on Linux, where host netw
 
 ```bash
 docker build -t fault-reports .
-docker run --rm --network host --env-file ~/fault-reports-container.env -e PORT=8000 fault-reports
+docker run --rm --network host --env-file ~/fault-reports-container.env -e PORT=8002 fault-reports
 ```
 
-Then open <http://127.0.0.1:8000>. The env file holds the settings as plain `KEY=value` lines without quotes: at least
-`APP_ENV`, `APP_KEY`, `APP_URL`, the `DB_*` values and the Firebase web config. Keep it outside the repository, like
-`.env`. Settings that are missing fall back to the defaults in `config/`.
+Then open <http://127.0.0.1:8002>; port 8002 leaves 8000 to the prototype and 8001 to `php artisan serve`. The env file
+holds the settings as plain `KEY=value` lines without quotes: at least `APP_ENV`, `APP_KEY`, `APP_URL` (with the same
+port, e.g. `http://127.0.0.1:8002`), the `DB_*` values and the Firebase web config. Keep it outside the repository: it
+holds the database password and an `APP_KEY`. Settings that are missing fall back to the defaults in `config/`. An env
+file can't hold line breaks (`\n` stays two characters), so leave `PRIVACY_CONTROLLER` out locally or write it on one
+line.
 
 Migrations run with the same image and another command; they don't need `APP_KEY`:
 
