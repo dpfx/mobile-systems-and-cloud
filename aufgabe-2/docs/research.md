@@ -1628,7 +1628,7 @@ sudo apt-get update && sudo apt-get install google-cloud-cli
 | Liveness probe | Starts "only after the startup probe is successful"; on failure "the container is shut down using a SIGKILL signal" | G78 |
 | Deploy check | "If the health check fails, the revision will be marked as unhealthy and the traffic won't be routed to it." | G79 |
 | URL | `https://[TAG---]SERVICE_NAME-PROJECT_NUMBER.REGION.run.app`, "only available for DNS segments of 63 characters or less"; `gcloud run services describe SERVICE --format 'value(status.url)'` | G24 |
-| Container contract | Listen "on 0.0.0.0"; "your instances must listen for requests within 4 minutes after being started"; "Cloud Run sends a SIGTERM signal to all the containers in an instance, indicating the start of a 10 second period before the actual shutdown occurs" | G23 |
+| Container contract | Listen "on 0.0.0.0"; "your instances must listen for requests within 4 minutes after being started"; "Cloud Run sends a SIGTERM signal to all the containers in an instance, indicating the start of a 10 second period before the actual shutdown occurs"; "Cloud Run specifically supports the Linux x86_64 ABI format." (read again 2026-12-07) | G23 |
 | X-Forwarded-For | Not stated for Cloud Run services. The Cloud Functions page: "The first IP in this list is generally the IP of the client that created the request." Whether a client-sent value is kept: not stated | G25 |
 
 #### Cloud Run jobs (migrations)
@@ -1639,7 +1639,7 @@ sudo apt-get update && sudo apt-get install google-cloud-cli
 | Retries | "The default is 3. Accepts integers from 0 to 10." With 0, "tasks will only run once and never be retried on failure." | G82, G83 |
 | Task timeout | "Defaults to 10 minutes" | G82 |
 | Execute | `gcloud run jobs execute JOB --wait --region=REGION`; `--wait`: "Wait until the execution has completed running before exiting. If not set, gcloud exits successfully when the execution has started." Needs "Cloud Run Invoker (roles/run.invoker) on the Cloud Run job"; overriding the configuration needs "Cloud Run Developer (roles/run.developer)" | G84, G85 |
-| Exit status | For a failed execution: not stated. General rule: "If the exit status is not zero, an error occurred and the output may be incomplete unless the command documentation notes otherwise." | G86 |
+| Exit status | For a failed execution: not stated. General rule: "If the exit status is not zero, an error occurred and the output may be incomplete unless the command documentation notes otherwise." **Measured on 2026-12-07:** `gcloud run jobs execute migrate --args=artisan,migrate:status,--database=does-not-exist --wait` printed "ERROR: (gcloud.run.jobs.execute) The execution failed." and exited with status 1; the execution had 1 failed and no succeeded task | G86, measurement |
 | Result | `gcloud run jobs executions describe-latest --job=JOB`; condition `Completed`: "True when the execution has succeeded. False when the execution has failed."; counts `succeededCount` and `failedCount` | G87 |
 | Billing | "Cloud Run jobs are billed at the Instance-based billing rate, for the entire lifetime of any instance started, with a minimum of 1 minute"; free per month: "First 240,000 vCPU-seconds free per month" and "First 450,000 GiB-seconds free per month"; Google's example for `europe-west1`, a 1-minute job run 730 times a month: "Your estimated monthly cost for this workload is $0.00." | G11 |
 
@@ -1832,7 +1832,7 @@ Topic 10's gap "Cloud Run jobs: billing and free tier" is closed (G11 above). To
 
 - Whether spend caps work on a Free Trial billing account (G1, G3).
 - Whether Cloud Run's outbound traffic bills under the Cloud Run service and is therefore covered by the spend cap; Cloud Run's pricing says it "is charged at Google Cloud networking pricing" (G3, G11).
-- The exit status of `gcloud run jobs execute --wait` when the execution fails (G84, G86): to be tested in step 6.
+- ~~The exit status of `gcloud run jobs execute --wait` when the execution fails~~: closed by a measurement on 2026-12-07 (exit status 1, see Cloud Run jobs).
 - Which client address Cloud Run passes in `X-Forwarded-For`, and whether a client-sent value survives (G25): to be tested on the deployed app.
 - Whether `gcloud secrets create --data-file=-` stores a trailing newline (G65); piping with `printf '%s'` avoids the question.
 - Whether the Container Scanning API is enabled in a new project (G59, G63).

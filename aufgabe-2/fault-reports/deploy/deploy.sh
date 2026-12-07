@@ -41,13 +41,20 @@ TAG=$(git rev-parse --short HEAD)
 IMAGE="$REGION-docker.pkg.dev/$PROJECT/$REPOSITORY/app:$TAG"
 
 echo "== Building and pushing $IMAGE"
-docker build -t "$IMAGE" .
+# --platform: Cloud Run runs only Linux x86_64 images [G23], also when this is
+# built on a machine with another CPU. --provenance=false: one image per push;
+# Docker would otherwise add a provenance attestation as a second entry, and
+# the registry's cleanup rule ("keep the newest 3") counts entries (review R1).
+docker build --platform=linux/amd64 --provenance=false -t "$IMAGE" .
 docker push "$IMAGE"
 
 echo "== Running the migrations (Cloud Run job $JOB)"
 # The job uses the same image and settings as the service, but its own service
 # account, which may read only DB_URL; migrations don't need APP_KEY. No
 # retries: a failed migration should be looked at, not repeated [G83].
+# --execute-now runs the job right after the update; --wait waits for the end
+# and exits with status 1 if the execution failed (measured on 2026-12-07), so
+# set -e stops the script there.
 gcloud run jobs deploy "$JOB" \
     --region="$REGION" \
     --image="$IMAGE" \
@@ -57,11 +64,12 @@ gcloud run jobs deploy "$JOB" \
     --command=php \
     --args=artisan,migrate,--force \
     --max-retries=0 \
+    --execute-now \
     --wait
 
-# Google doesn't document gcloud's exit status for a failed execution [G84,
-# G86], so the result is read from the execution itself: 1 task must have
-# succeeded [G87].
+# A second safeguard: read the result from the execution itself; its 1 task
+# must have succeeded [G87]. (Google doesn't document the exit status of --wait
+# [G84, G86]; it was measured, see above.)
 SUCCEEDED=$(gcloud run jobs executions describe-latest --job="$JOB" --region="$REGION" \
     --format='value(status.succeededCount)')
 if [ "$SUCCEEDED" != "1" ]; then
@@ -73,13 +81,16 @@ fi
 echo "== Deploying the service $SERVICE"
 # - --env-vars-file replaces all variables on every deploy, so the file is the
 #   complete configuration [G72]; the secrets come from Secret Manager [G14]
-# - at most 2 instances [G21], 10 requests at a time each (review R8 of 6a:
-#   Apache's workers need about 30-40 MB each, the instance has 512 MiB [G76])
+# - at most 2 instances [G21], 10 requests at a time each instead of 80 (review
+#   R8 of 6a): measured locally on 2026-12-07, the container used about 99 MiB
+#   with 10 parallel clients (17 Apache processes); an instance has 512 MiB [G76]
 # - a request may take at most 60 seconds [G72]
 # - anyone may open the website: Google's recommended way for a public
 #   service [G74]
 # - a new version only gets traffic once /up answers, i.e. the app runs and
-#   reaches the database [G78, G79]
+#   reaches the database [G78, G79]: every 10 seconds, each try may take 5
+#   (Neon may need a moment to wake up), and after 6 failed tries (60 seconds)
+#   the instance is stopped
 gcloud run deploy "$SERVICE" \
     --region="$REGION" \
     --image="$IMAGE" \
@@ -94,5 +105,12 @@ gcloud run deploy "$SERVICE" \
     --startup-probe=httpGet.path=/up,timeoutSeconds=5,periodSeconds=10,failureThreshold=6
 
 echo "== Done"
-echo "Image: $(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE" 2>/dev/null || echo "$IMAGE")"
-echo "URL:   $(gcloud run services describe "$SERVICE" --region="$REGION" --format='value(status.url)')"
+# The image the new revision really runs, by digest (review R7).
+REVISION=$(gcloud run services describe "$SERVICE" --region="$REGION" \
+    --format='value(status.latestReadyRevisionName)')
+echo "Revision: $REVISION"
+echo "Image:    $(gcloud run revisions describe "$REVISION" --region="$REGION" --format='value(status.imageDigest)')"
+# The fixed address (APP_URL, Firebase's authorized domain). Cloud Run also
+# gives the service a second, hash-based address [G24].
+NUMBER=$(gcloud projects describe "$PROJECT" --format='value(projectNumber)')
+echo "URL:      https://$SERVICE-$NUMBER.$REGION.run.app"
