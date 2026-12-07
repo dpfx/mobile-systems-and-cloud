@@ -238,7 +238,11 @@ DB_DIRECT_HOST=ep-….eu-central-1.aws.neon.tech
 
 For example: `php artisan user:role person@example.org facility --env=production`. If `.env.production` is missing,
 Laravel quietly reads `.env` instead, and the command would change your local database. So check first that the host
-is Neon's: `php artisan db:show --env=production`.
+is Neon's (`db:show` can't tell: it shows the `host` setting, `127.0.0.1`, not the host in `DB_URL`):
+
+```
+php artisan tinker --env=production --execute 'echo DB::connection()->getConfig("host"), PHP_EOL;'
+```
 
 ## Admin tasks
 
