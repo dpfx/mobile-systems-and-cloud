@@ -11,7 +11,7 @@ be confirmed through the link in Firebase's email, and a new account waits until
 only their own reports; the facility team sees all of them, with the reporter's email address.
 
 This is the reworked version of the prototype in `../prototype/` (Task 2, Part C). It is built to run on Google
-Cloud Run with a Neon Postgres database; the deployment is not set up yet.
+Cloud Run with a Neon Postgres database (see "Deploy to Cloud Run").
 
 ## Requirements
 
@@ -126,6 +126,100 @@ Migrations run with the same image and another command; they don't need `APP_KEY
 docker run --rm --network host --env-file ~/fault-reports-container.env fault-reports php artisan migrate --force
 ```
 
+## Deploy to Cloud Run
+
+The app runs on Google Cloud Run in `europe-west1` (Belgium); its database is on Neon (Postgres, Frankfurt). The image
+comes from Artifact Registry; `APP_KEY`, `DB_URL` and `ANTHROPIC_API_KEY` come from Secret Manager, all other settings
+from `deploy/production.env.yaml`. The database migrations run as the Cloud Run job `migrate` before each new version of
+the service. The budget alert and the spend cap are set in the Google Cloud console (Billing, Budgets & alerts) before
+the first deployment; they aren't part of this repository.
+
+### One-time setup
+
+It needs the gcloud CLI, signed in (`gcloud auth login`), a Google Cloud project with billing, and a Neon project. Run
+the blocks in this order, in this folder:
+
+```bash
+gcloud config set project PROJECT_ID
+PROJECT=$(gcloud config get-value project)
+REGION=europe-west1
+
+# 1. The APIs
+gcloud services enable run.googleapis.com artifactregistry.googleapis.com secretmanager.googleapis.com
+
+# 2. Logs stored in the EU: a log bucket in the region, kept 30 days (as the privacy notice says), and the
+#    _Default sink sends the logs there instead of to the global bucket
+gcloud logging buckets create fault-reports-logs --location=$REGION --retention-days=30
+gcloud logging sinks update _Default \
+  logging.googleapis.com/projects/$PROJECT/locations/$REGION/buckets/fault-reports-logs
+
+# 3. The image registry: no (paid) vulnerability scans; keep the newest 3 images
+gcloud artifacts repositories create fault-reports --repository-format=docker --location=$REGION \
+  --disable-vulnerability-scanning
+gcloud artifacts repositories set-cleanup-policies fault-reports --location=$REGION \
+  --policy=deploy/cleanup-policy.json --no-dry-run
+gcloud auth configure-docker $REGION-docker.pkg.dev
+
+# 4. One service account for the app, one for the migrations
+gcloud iam service-accounts create fault-reports-run --display-name="Fault Reports app"
+gcloud iam service-accounts create fault-reports-migrate --display-name="Fault Reports migrations"
+
+# 5. The secrets, stored only in the region. The values never appear on screen: APP_KEY is generated, the others
+#    are pasted at a hidden prompt (DB_URL: Neon's pooled connection string, from "Connect")
+php artisan key:generate --show | tr -d '\n' \
+  | gcloud secrets create APP_KEY --data-file=- --replication-policy=user-managed --locations=$REGION
+read -rs -p "Neon pooled connection string: " VALUE; echo
+printf '%s' "$VALUE" \
+  | gcloud secrets create DB_URL --data-file=- --replication-policy=user-managed --locations=$REGION
+read -rs -p "Anthropic API key: " VALUE; echo
+printf '%s' "$VALUE" \
+  | gcloud secrets create ANTHROPIC_API_KEY --data-file=- --replication-policy=user-managed --locations=$REGION
+unset VALUE
+
+# 6. Who may read which secret: the app all three, the migrations only DB_URL
+for SECRET in APP_KEY DB_URL ANTHROPIC_API_KEY; do
+  gcloud secrets add-iam-policy-binding $SECRET \
+    --member="serviceAccount:fault-reports-run@$PROJECT.iam.gserviceaccount.com" \
+    --role=roles/secretmanager.secretAccessor
+done
+gcloud secrets add-iam-policy-binding DB_URL \
+  --member="serviceAccount:fault-reports-migrate@$PROJECT.iam.gserviceaccount.com" \
+  --role=roles/secretmanager.secretAccessor
+```
+
+Then copy `deploy/production.env.example.yaml` to `deploy/production.env.yaml` and fill in the values: the service's
+address, Neon's direct host, Firebase's web config and the `PRIVACY_*` values. In the Firebase console, add the
+service's host (`fault-reports-PROJECT_NUMBER.europe-west1.run.app`) as an authorized domain (Authentication, Settings).
+
+### Deploy
+
+```bash
+deploy/deploy.sh
+```
+
+The script refuses to run with uncommitted changes, tags the image with the commit, runs the migrations, and deploys
+the service only if they succeeded. A new version gets traffic only once `/up` answers. The service runs at most 2
+instances with 10 requests each and none while idle; a request may take at most 60 seconds. At the end the script
+prints the image digest and the URL.
+
+To change a secret, add a version (`printf '%s' "$VALUE" | gcloud secrets versions add NAME --data-file=-`, with the
+value from a hidden prompt as above), raise its version number in `deploy/deploy.sh`, commit and deploy.
+
+### Admin tasks in production
+
+The artisan commands from "Admin tasks" run on your machine against the production database with `--env=production`,
+which makes Laravel read `.env.production` instead of `.env`. Create that file (Git and the image leave it out) with at
+least:
+
+```
+APP_ENV=production
+DB_CONNECTION=pgsql
+DB_URL="postgresql://…-pooler….eu-central-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+DB_DIRECT_HOST=ep-….eu-central-1.aws.neon.tech
+```
+
+For example: `php artisan user:role person@example.org facility --env=production`.
+
 ## Admin tasks
 
 The facility team approves or rejects new registrations in the app, under **Registrations** in the header.
@@ -156,6 +250,8 @@ to link the old account to the new one yet.
 | File | What it does |
 | --- | --- |
 | `Dockerfile`, `.dockerignore` | The container image for Cloud Run, and what stays out of it |
+| `deploy/deploy.sh` | Builds and pushes the image, runs the migrations job, deploys the service |
+| `deploy/production.env.example.yaml`, `deploy/cleanup-policy.json` | The production settings (to copy and fill in) and which images the registry keeps |
 | `docker/start.sh`, `docker/php/production.ini` | What the container runs at start; PHP settings on top of PHP's production file |
 | `routes/web.php` | The routes: sign-in, registration, password reset, sign-out, account status; for approved accounts the report pages, the facility team's priority and status, and the registrations list |
 | `resources/js/login.js` | Sign-in, registration and password reset with Firebase in the browser; sends only the ID token to the server |
