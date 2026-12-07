@@ -91,11 +91,15 @@ class PrivacyPageTest extends TestCase
     {
         // Step 6c: the logs go to a log bucket in europe-west1 (checked on the
         // deployed service), and Cloud Run's request log also records the
-        // address requested and the referring page.
+        // address requested and the referring page. The same terms for the logs
+        // in every section, also for how long they are kept (reviews R5, R6).
         $this->get('/privacy')
-            ->assertSee('logs in Belgium (EU)')
-            ->assertSee('the address requested, the page you came from')
-            ->assertDontSee('worldwide log storage');
+            ->assertSee('own log lines in Belgium (EU)')
+            ->assertSee('the address requested and the method, the page you came from (if your browser sends it)')
+            ->assertSee('the size and duration of the request')
+            ->assertSee('own log lines:</strong> 30 days', false)
+            ->assertDontSee('worldwide log storage')
+            ->assertDontSee('Hosting logs');
     }
 
     public function test_pages_link_to_it_before_and_after_signing_in(): void

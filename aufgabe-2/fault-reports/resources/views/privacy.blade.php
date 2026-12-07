@@ -1,11 +1,12 @@
 {{-- The privacy notice (finding D2), following Art. 13 GDPR point by point.
      The facts come from docs/research.md (topic 2: Anthropic; topic 11: GDPR,
      Firebase Authentication, Neon, Cloud Run and Cloud Logging, the EU-US Data
-     Privacy Framework, the supervisory authority) and from the code. Who is
-     responsible and the deletion date come from config/privacy.php, set where
-     the app is deployed. The Cloud Run region, the log bucket (both Belgium)
-     and the fields of the request log were checked on the deployed service in
-     step 6c; check them again when the deployment changes. --}}
+     Privacy Framework, the supervisory authority; topic 12: the log bucket in
+     Belgium and the checks on the deployed service in step 6c, e.g. what the
+     request log records) and from the code. Who is responsible and the
+     deletion date come from config/privacy.php, set where the app is
+     deployed. Check the regions and the request log again when the deployment
+     changes. --}}
 
 @php
     $controller = config('privacy.controller');
@@ -69,10 +70,10 @@
                 <li>
                     <strong>Security:</strong> your IP address and browser (user agent) in the session record; the
                     hosting's request logs, which record for each request the time, your IP address and browser,
-                    the address requested, the page you came from and the response status; the app's own log
-                    lines, which contain your account ID or Firebase user ID (an error message from the database
-                    can also contain parts of the record concerned); and counters of sign-in attempts, AI
-                    suggestions and saved reports.
+                    the address requested and the method, the page you came from (if your browser sends it), the
+                    response status, and the size and duration of the request; the app's own log lines, which
+                    contain your account ID or Firebase user ID (an error message from the database can also contain
+                    parts of the record concerned); and counters of sign-in attempts, AI suggestions and saved reports.
                     Firebase also uses IP addresses and browser details to prevent abuse. Purpose: keeping the app
                     secure and preventing misuse and runaway costs. Legal basis: Art. 6(1)(f) GDPR; the legitimate
                     interest is an app that can't be misused or attacked.
@@ -115,9 +116,9 @@
                 <li><strong>Cloud Run</strong> runs the app in Belgium (EU). Under Google's data processing terms,
                     Google and its subprocessors may also process data in other countries, e.g. for technical
                     support around the world; the same adequacy decision and standard contractual clauses apply.</li>
-                <li><strong>Google Cloud Logging</strong> stores the app's logs in Belgium (EU). As with Cloud Run,
-                    Google and its subprocessors may also process them in other countries; the same adequacy
-                    decision and standard contractual clauses apply.</li>
+                <li><strong>Google Cloud Logging</strong> stores the request logs and the
+                    app's own log lines in Belgium (EU). As with Cloud Run, Google and its subprocessors may also
+                    process them in other countries; the same adequacy decision and standard contractual clauses apply.</li>
                 <li><strong>Neon</strong> keeps the database in Frankfurt (EU). Support staff and subprocessors of
                     Databricks outside the EU may access it. Databricks, Inc. and Neon, LLC participate in the Data
                     Privacy Framework, so the adequacy decision applies; their data processing addendum also provides
@@ -141,7 +142,7 @@
                     and are deleted some time after that.</li>
                 <li><strong>Counters for the limits:</strong> they count for a minute, an hour or a day; the stored
                     entries stay until the database is deleted at the latest.</li>
-                <li><strong>Hosting logs:</strong> 30 days.</li>
+                <li><strong>Request logs and the app's own log lines:</strong> 30 days.</li>
                 <li><strong>Firebase:</strong> IP addresses for a few weeks; the other account data until the account
                     is deleted, then out of Google's systems within 180 days.</li>
                 <li><strong>Anthropic:</strong> deleted within 30 days; up to two years if a request is flagged by its
