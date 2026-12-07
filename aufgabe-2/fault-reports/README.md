@@ -166,8 +166,10 @@ gcloud iam service-accounts create fault-reports-run --display-name="Fault Repor
 gcloud iam service-accounts create fault-reports-migrate --display-name="Fault Reports migrations"
 
 # 5. The secrets, stored only in the region. The values never appear on screen: APP_KEY is generated, the others
-#    are pasted at a hidden prompt (DB_URL: Neon's pooled connection string, from "Connect"; `read -s` is bash).
-#    An empty value is not sent. If a secret was created but its value wasn't stored, add it with
+#    are pasted at a hidden prompt (`read -s` is bash). DB_URL: Neon's pooled connection string from "Connect",
+#    with `sslmode=require` changed to `sslmode=verify-full&sslrootcert=system`, so that the connection checks
+#    Neon's certificate and host name (needs libpq 16 or later). An empty value is not sent. If a secret was
+#    created but its value wasn't stored, add it with
 #    `printf '%s' "$VALUE" | gcloud secrets versions add NAME --data-file=-` instead of running create again.
 php artisan key:generate --show | tr -d '\n' \
   | gcloud secrets create APP_KEY --data-file=- --replication-policy=user-managed --locations=$REGION
@@ -232,9 +234,11 @@ holds the database password, so make it readable only by you: `chmod 600 .env.pr
 ```
 APP_ENV=production
 DB_CONNECTION=pgsql
-DB_URL="postgresql://…-pooler….eu-central-1.aws.neon.tech/neondb?sslmode=require&channel_binding=require"
+DB_URL="postgresql://…-pooler….eu-central-1.aws.neon.tech/neondb?sslmode=verify-full&sslrootcert=system"
 DB_DIRECT_HOST=ep-….eu-central-1.aws.neon.tech
 ```
+
+`sslrootcert=system` needs libpq 16 or later on your machine (`php -i | grep -i libpq` shows the version).
 
 For example: `php artisan user:role person@example.org facility --env=production`. If `.env.production` is missing,
 Laravel quietly reads `.env` instead, and the command would change your local database. So check first that the host

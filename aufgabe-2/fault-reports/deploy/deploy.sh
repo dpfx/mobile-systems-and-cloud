@@ -19,7 +19,7 @@ ENV_FILE=deploy/production.env.yaml
 # After adding a new version (gcloud secrets versions add), raise the number
 # here and deploy again.
 APP_KEY_VERSION=1
-DB_URL_VERSION=1
+DB_URL_VERSION=2
 ANTHROPIC_API_KEY_VERSION=1
 
 PROJECT=$(gcloud config get-value project 2>/dev/null)

@@ -96,6 +96,11 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'search_path' => 'public',
+            // Production: DB_URL ends in ?sslmode=verify-full&sslrootcert=system,
+            // and the URL's values replace this setting. libpq then checks Neon's
+            // certificate and host name against the system's CA certificates
+            // (libpq 16 or later); "require" would encrypt without checking
+            // whom it talks to (step 6c).
             'sslmode' => env('DB_SSLMODE', 'prefer'),
             // Error messages show the SQL without its values, so a failed query
             // doesn't write report text or email addresses into the log (review
@@ -104,8 +109,9 @@ return [
             // Neon: the app talks to the pooled host (DB_URL). When a direct host
             // is set, Laravel treats the connection as pooled and runs migrations
             // over the direct host instead (Laravel 13 docs, "Pooled PostgreSQL
-            // connections"). Everything else, including sslmode=require from
-            // DB_URL, is taken over from this connection. Locally it stays empty.
+            // connections"). Everything else, including sslmode and sslrootcert
+            // from DB_URL, is taken over from this connection. Locally it stays
+            // empty.
             'direct' => array_filter([
                 'host' => env('DB_DIRECT_HOST'),
             ]),

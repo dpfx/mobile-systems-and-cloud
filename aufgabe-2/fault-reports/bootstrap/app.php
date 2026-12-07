@@ -23,7 +23,9 @@ return Application::configure(basePath: dirname(__DIR__))
         //   around the per-IP limits).
         // - headers: only these two. A client-sent X-Forwarded-Host or -Prefix
         //   is ignored, so it can't change the app's links (review R3).
-        // Which client IP Laravel sees on Cloud Run is checked in step 6.
+        // Checked on Cloud Run (step 6c): the IP Laravel sees is the client
+        // address in Cloud Run's request log, and a client-sent
+        // X-Forwarded-For changes neither.
         $middleware->trustProxies(
             at: 'REMOTE_ADDR',
             headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO,

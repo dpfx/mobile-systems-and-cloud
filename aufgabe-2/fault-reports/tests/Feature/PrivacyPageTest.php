@@ -87,6 +87,17 @@ class PrivacyPageTest extends TestCase
         ]);
     }
 
+    public function test_it_says_where_the_logs_are_kept_and_what_the_request_logs_record(): void
+    {
+        // Step 6c: the logs go to a log bucket in europe-west1 (checked on the
+        // deployed service), and Cloud Run's request log also records the
+        // address requested and the referring page.
+        $this->get('/privacy')
+            ->assertSee('logs in Belgium (EU)')
+            ->assertSee('the address requested, the page you came from')
+            ->assertDontSee('worldwide log storage');
+    }
+
     public function test_pages_link_to_it_before_and_after_signing_in(): void
     {
         $this->get('/login')->assertSee(route('privacy'), false);

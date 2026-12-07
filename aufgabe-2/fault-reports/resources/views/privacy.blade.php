@@ -3,8 +3,9 @@
      Firebase Authentication, Neon, Cloud Run and Cloud Logging, the EU-US Data
      Privacy Framework, the supervisory authority) and from the code. Who is
      responsible and the deletion date come from config/privacy.php, set where
-     the app is deployed. The Cloud Run region (Belgium) is the one decided for
-     the deployment; check it again when deploying. --}}
+     the app is deployed. The Cloud Run region, the log bucket (both Belgium)
+     and the fields of the request log were checked on the deployed service in
+     step 6c; check them again when the deployment changes. --}}
 
 @php
     $controller = config('privacy.controller');
@@ -66,10 +67,12 @@
                     Art. 6(1)(b) GDPR, a feature you ask for with the click.
                 </li>
                 <li>
-                    <strong>Security:</strong> your IP address and browser (user agent) in the session record and in
-                    the hosting's request logs; the app's own log lines, which contain your account ID or Firebase
-                    user ID (an error message from the database can also contain parts of the record concerned);
-                    and counters of sign-in attempts, AI suggestions and saved reports.
+                    <strong>Security:</strong> your IP address and browser (user agent) in the session record; the
+                    hosting's request logs, which record for each request the time, your IP address and browser,
+                    the address requested, the page you came from and the response status; the app's own log
+                    lines, which contain your account ID or Firebase user ID (an error message from the database
+                    can also contain parts of the record concerned); and counters of sign-in attempts, AI
+                    suggestions and saved reports.
                     Firebase also uses IP addresses and browser details to prevent abuse. Purpose: keeping the app
                     secure and preventing misuse and runaway costs. Legal basis: Art. 6(1)(f) GDPR; the legitimate
                     interest is an app that can't be misused or attacked.
@@ -112,9 +115,9 @@
                 <li><strong>Cloud Run</strong> runs the app in Belgium (EU). Under Google's data processing terms,
                     Google and its subprocessors may also process data in other countries, e.g. for technical
                     support around the world; the same adequacy decision and standard contractual clauses apply.</li>
-                <li><strong>Google Cloud Logging</strong> stores the app's logs in Google's worldwide log storage
-                    unless it is configured otherwise; the same adequacy decision and standard contractual clauses
-                    apply.</li>
+                <li><strong>Google Cloud Logging</strong> stores the app's logs in Belgium (EU). As with Cloud Run,
+                    Google and its subprocessors may also process them in other countries; the same adequacy
+                    decision and standard contractual clauses apply.</li>
                 <li><strong>Neon</strong> keeps the database in Frankfurt (EU). Support staff and subprocessors of
                     Databricks outside the EU may access it. Databricks, Inc. and Neon, LLC participate in the Data
                     Privacy Framework, so the adequacy decision applies; their data processing addendum also provides
