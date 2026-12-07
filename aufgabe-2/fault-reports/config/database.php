@@ -96,11 +96,12 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'search_path' => 'public',
-            // Production: DB_URL ends in ?sslmode=verify-full&sslrootcert=system,
-            // and the URL's values replace this setting. libpq then checks Neon's
-            // certificate and host name against the system's CA certificates
-            // (libpq 16 or later); "require" would encrypt without checking
-            // whom it talks to (step 6c).
+            // Production: the options of DB_URL set sslmode=verify-full and
+            // sslrootcert=system, and the URL's values replace this setting.
+            // libpq then checks that Neon's certificate is signed by a CA the
+            // system trusts and matches the host name (libpq 16 or later);
+            // "require" would encrypt without checking whom it talks to
+            // (step 6c).
             'sslmode' => env('DB_SSLMODE', 'prefer'),
             // Error messages show the SQL without its values, so a failed query
             // doesn't write report text or email addresses into the log (review

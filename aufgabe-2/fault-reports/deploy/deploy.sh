@@ -17,7 +17,8 @@ ENV_FILE=deploy/production.env.yaml
 # The secret versions the app uses. Pinned rather than "latest", as Google
 # recommends, because a version is read only when an instance starts [G14].
 # After adding a new version (gcloud secrets versions add), raise the number
-# here and deploy again.
+# here and deploy again. A project set up from the README starts each secret at
+# version 1; here DB_URL is at 2 since step 6c (sslmode=verify-full).
 APP_KEY_VERSION=1
 DB_URL_VERSION=2
 ANTHROPIC_API_KEY_VERSION=1
@@ -36,6 +37,21 @@ if [ -n "$(git status --porcelain -- .)" ]; then
     echo "This folder has uncommitted changes. Commit them first." >&2
     exit 1
 fi
+
+# Each pinned secret version must exist and be enabled; otherwise the job or
+# the service would fail only after the build and push (review R3 of step 6c).
+# This reads the version's state, never its value.
+require_secret_version() {
+    local state
+    state=$(gcloud secrets versions describe "$2" --secret="$1" --format='value(state)' 2>/dev/null || true)
+    if [ "$state" != "ENABLED" ]; then
+        echo "Secret $1, version $2: ${state:-not found}. Add that version or change the number at the top." >&2
+        exit 1
+    fi
+}
+require_secret_version APP_KEY "$APP_KEY_VERSION"
+require_secret_version DB_URL "$DB_URL_VERSION"
+require_secret_version ANTHROPIC_API_KEY "$ANTHROPIC_API_KEY_VERSION"
 
 TAG=$(git rev-parse --short HEAD)
 IMAGE="$REGION-docker.pkg.dev/$PROJECT/$REPOSITORY/app:$TAG"

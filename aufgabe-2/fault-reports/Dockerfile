@@ -19,11 +19,15 @@ RUN npm run build
 FROM php:8.3-apache-trixie
 
 # The PostgreSQL driver for PDO, which needs the libpq headers [DK1, PH5].
+# ca-certificates: the certificate authorities libpq checks Neon's certificate
+# against (DB_URL has sslrootcert=system, which needs libpq 16 or later; trixie
+# has 17). The base image has them, but libpq only recommends the package, so
+# it is named here (review R4 of step 6c).
 # unzip: Composer unpacks the downloaded packages with it, because the image
 # has no PHP zip extension (composer diagnose: "zip: extension not loaded,
 # unzip present").
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends libpq-dev unzip \
+    && apt-get install -y --no-install-recommends ca-certificates libpq-dev unzip \
     && rm -rf /var/lib/apt/lists/* \
     && docker-php-ext-install pdo_pgsql
 

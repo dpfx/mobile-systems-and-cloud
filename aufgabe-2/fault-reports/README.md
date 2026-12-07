@@ -166,15 +166,16 @@ gcloud iam service-accounts create fault-reports-run --display-name="Fault Repor
 gcloud iam service-accounts create fault-reports-migrate --display-name="Fault Reports migrations"
 
 # 5. The secrets, stored only in the region. The values never appear on screen: APP_KEY is generated, the others
-#    are pasted at a hidden prompt (`read -s` is bash). DB_URL: Neon's pooled connection string from "Connect",
-#    with `sslmode=require` changed to `sslmode=verify-full&sslrootcert=system`, so that the connection checks
-#    Neon's certificate and host name (needs libpq 16 or later). An empty value is not sent. If a secret was
-#    created but its value wasn't stored, add it with
-#    `printf '%s' "$VALUE" | gcloud secrets versions add NAME --data-file=-` instead of running create again.
+#    are pasted at a hidden prompt (`read -s` is bash). An empty value is not sent. DB_URL: paste Neon's pooled
+#    connection string from "Connect" as it is. The line after the prompt replaces its options (everything after
+#    the "?": `${VALUE%%\?*}` is the part before it) with `sslmode=verify-full&sslrootcert=system`, so that the
+#    connection checks Neon's certificate and host name (needs libpq 16 or later). If a secret was created but
+#    its value wasn't stored, add it with `printf '%s' "$VALUE" | gcloud secrets versions add NAME --data-file=-`
+#    instead of running create again.
 php artisan key:generate --show | tr -d '\n' \
   | gcloud secrets create APP_KEY --data-file=- --replication-policy=user-managed --locations=$REGION
 read -rs -p "Neon pooled connection string: " VALUE; echo
-[ -n "$VALUE" ] && printf '%s' "$VALUE" \
+[ -n "$VALUE" ] && VALUE="${VALUE%%\?*}?sslmode=verify-full&sslrootcert=system" && printf '%s' "$VALUE" \
   | gcloud secrets create DB_URL --data-file=- --replication-policy=user-managed --locations=$REGION
 read -rs -p "Anthropic API key: " VALUE; echo
 [ -n "$VALUE" ] && printf '%s' "$VALUE" \
@@ -220,10 +221,12 @@ gcloud run services update-traffic fault-reports --region=europe-west1 --to-revi
 ```
 
 To change a secret, add a version (`printf '%s' "$VALUE" | gcloud secrets versions add NAME --data-file=-`, with the
-value from a hidden prompt as above), raise its version number in `deploy/deploy.sh`, commit and deploy. Then disable
-the old version (`gcloud secrets versions disable OLD-VERSION --secret=NAME`), so it can't be read any more, and destroy
-it once the new one works (`gcloud secrets versions destroy OLD-VERSION --secret=NAME`): disabled versions still count
-toward Secret Manager's 6 free versions, destroyed ones don't.
+value from a hidden prompt as above, for `DB_URL` with the same replacement of its options), raise its version number
+in `deploy/deploy.sh`, commit and deploy. An instance reads its pinned versions whenever it starts, so a rollback to an
+older revision needs the versions that revision uses. Once you won't roll back that far any more, disable the old
+version (`gcloud secrets versions disable OLD-VERSION --secret=NAME`), so it can't be read any more, and destroy it
+(`gcloud secrets versions destroy OLD-VERSION --secret=NAME`): disabled versions still count toward Secret Manager's 6
+free versions, destroyed ones don't.
 
 ### Admin tasks in production
 
