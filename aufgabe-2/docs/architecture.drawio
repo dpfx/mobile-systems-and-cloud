@@ -15,7 +15,7 @@
           <mxGeometry x="20" y="170" width="250" height="170" as="geometry" />
         </mxCell>
         <mxCell id="tb-cloudrun" value="Google Cloud: europe-west1 (Belgium)" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;fillColor=none;strokeColor=#6C8EBF;verticalAlign=top;align=left;spacingLeft=8;fontStyle=1;" vertex="1" parent="1">
-          <mxGeometry x="320" y="110" width="400" height="345" as="geometry" />
+          <mxGeometry x="320" y="110" width="400" height="375" as="geometry" />
         </mxCell>
         <mxCell id="tb-anthropic" value="Anthropic: inference global or US, storage US" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;fillColor=none;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=8;fontStyle=1;" vertex="1" parent="1">
           <mxGeometry x="760" y="110" width="330" height="130" as="geometry" />
@@ -34,8 +34,14 @@
         <mxCell id="backend" value="&lt;b&gt;Laravel backend (container)&lt;/b&gt;&lt;br&gt;• Login: checks the Firebase ID token (JWT), then a session; new accounts wait for approval by the facility team&lt;br&gt;• Policies: reporters see their own reports, the facility team sees all&lt;br&gt;• Limits: input length, rate limit per person, max_tokens&lt;br&gt;• PrioritySuggester: calls Claude with a timeout and checks the JSON answer (allowed values, lengths)" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;" vertex="1" parent="1">
           <mxGeometry x="345" y="150" width="350" height="200" as="geometry" />
         </mxCell>
-        <mxCell id="secrets" value="&lt;b&gt;Secret Manager&lt;/b&gt; (europe-west1)&lt;br&gt;Claude API key, Neon connection string, APP_KEY" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#333333;" vertex="1" parent="1">
-          <mxGeometry x="345" y="375" width="350" height="60" as="geometry" />
+        <mxCell id="secrets" value="&lt;b&gt;Secret Manager&lt;/b&gt;&lt;br&gt;(europe-west1)&lt;br&gt;Claude API key, Neon connection string, APP_KEY" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="345" y="385" width="170" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="logging" value="&lt;b&gt;Cloud Logging&lt;/b&gt;&lt;br&gt;(europe-west1)&lt;br&gt;request logs and the app's log lines, 30 days" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="525" y="385" width="170" height="85" as="geometry" />
+        </mxCell>
+        <mxCell id="flow-logs" value="6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;labelBackgroundColor=#FFFFFF;fontStyle=1;exitX=0.7571;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" edge="1" parent="1" source="backend" target="logging">
+          <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="claude" value="&lt;b&gt;Claude API&lt;/b&gt;&lt;br&gt;claude-haiku-5-5" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="1">
           <mxGeometry x="790" y="150" width="270" height="70" as="geometry" />
@@ -63,13 +69,13 @@
         <mxCell id="flow5" value="5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;labelBackgroundColor=#FFFFFF;fontStyle=1;exitX=1;exitY=0.9375;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" edge="1" parent="1" source="backend" target="neon">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
-        <mxCell id="flow6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;dashed=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="secrets" target="backend">
+        <mxCell id="flow6" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;dashed=1;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.2429;entryY=1;entryDx=0;entryDy=0;" edge="1" parent="1" source="secrets" target="backend">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
 
         <!-- Legend -->
-        <mxCell id="legend" value="&lt;b&gt;Data flows&lt;/b&gt; (the arrow points away from the side that starts the request; all connections are encrypted)&lt;br&gt;&lt;b&gt;1&lt;/b&gt; Browser to Firebase Authentication: sign-up or sign-in with email and password; returns an ID token&lt;br&gt;&lt;b&gt;2&lt;/b&gt; Browser to backend (HTTPS): the ID token once at login, then the Laravel session cookie; fault reports&lt;br&gt;&lt;b&gt;3&lt;/b&gt; Backend to Firebase: public keys to check the ID token's signature&lt;br&gt;&lt;b&gt;4&lt;/b&gt; Backend to Claude API (HTTPS, API key from Secret Manager): title, location, description, no name or email; returns JSON with priority and reason, checked by the backend&lt;br&gt;&lt;b&gt;5&lt;/b&gt; Backend to Neon (TLS, sslmode=require): reports, users and roles, sessions, rate-limit counters&lt;br&gt;&lt;b&gt;Dashed frame&lt;/b&gt; = trust boundary, labelled with the region where data is processed or stored. Dashed arrow = secrets read at start" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#999999;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;fontSize=11;" vertex="1" parent="1">
-          <mxGeometry x="320" y="480" width="770" height="125" as="geometry" />
+        <mxCell id="legend" value="&lt;b&gt;Data flows&lt;/b&gt; (the arrow points away from the side that starts the request; all connections are encrypted)&lt;br&gt;&lt;b&gt;1&lt;/b&gt; Browser to Firebase Authentication: sign-up or sign-in with email and password; returns an ID token&lt;br&gt;&lt;b&gt;2&lt;/b&gt; Browser to backend (HTTPS): the ID token once at login, then the Laravel session cookie; fault reports&lt;br&gt;&lt;b&gt;3&lt;/b&gt; Backend to Firebase: public keys to check the ID token's signature&lt;br&gt;&lt;b&gt;4&lt;/b&gt; Backend to Claude API (HTTPS, API key from Secret Manager): title, location, description, no name or email; returns JSON with priority and reason, checked by the backend&lt;br&gt;&lt;b&gt;5&lt;/b&gt; Backend to Neon (TLS, sslmode=verify-full: the backend checks Neon's certificate): reports, users and roles, sessions, rate-limit counters&lt;br&gt;&lt;b&gt;6&lt;/b&gt; Cloud Run to Cloud Logging: request logs (time, IP address, browser, URL, referrer, status) and the app's log lines (account IDs)&lt;br&gt;&lt;b&gt;Dashed frame&lt;/b&gt; = trust boundary, labelled with the region where data is processed or stored. Dashed arrow = secrets read at start" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#999999;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="320" y="510" width="770" height="140" as="geometry" />
         </mxCell>
       </root>
     </mxGraphModel>

@@ -1680,7 +1680,7 @@ sudo apt-get update && sudo apt-get install google-cloud-cli
 | Fact | Quote or value | Src |
 |---|---|---|
 | Authorized domains | "In the Firebase console, go to the Security > Authentication > Settings tab." … "In the Authorized domains section, click Add domain, and add your domain." Wildcards: not stated | F36 |
-| localhost | "In projects created after April 28, 2025, Firebase Authentication no longer includes localhost as an authorized domain by default." | F36 |
+| localhost | "In projects created after April 28, 2025, Firebase Authentication no longer includes localhost as an authorized domain by default." "Google strongly discourages the use of localhost in production projects." (read again 2026-12-07) | F36 |
 | Starter Tier | "Google automatically provisions your resources in a Google-managed Google Cloud project when you use a product or tool that supports Starter Tier." Such a project has "No Cloud Billing account or trial period". A console label for Starter Tier: not stated; projects from Google AI Studio carry "a label of AI Studio" | G47, F37 |
 | Terms | "Firebase Authentication (excluding the Starter Tier offering)" falls under the Google Cloud Platform Terms of Service; in a Starter Tier project "the Starter Tier Additional Terms of Service apply to your use of all available resources in that project" | F28 |
 | This project | Checked by the user in the Firebase console on 2026-12-06: created there by hand (not through Google AI Studio), plan "Spark", no "AI Studio" label. Interpretation: a normal project, not Starter Tier; Authentication falls under the Google Cloud terms and the Cloud Data Processing Addendum, as the privacy page says (topic 11) | user |
