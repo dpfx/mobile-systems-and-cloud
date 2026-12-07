@@ -1,27 +1,37 @@
-# Files that must not go into the image (see the Dockerfile). The patterns start
-# at this folder, the build context (docs/research.md, topic 12: DK5).
+# Only what the image needs goes into the build: everything is left out first
+# (*), then the needed paths are let back in (!). So a file that isn't listed
+# here can't end up in the image by accident, such as an .env file or the
+# deployment settings (review R3). The patterns start at this folder, the build
+# context; the last matching line decides (docs/research.md, topic 12: DK5).
+*
 
-# Secrets and local settings: .env, .env.production and the like.
-.env
-.env.*
+# The app (PHP stage).
+!app
+!bootstrap
+!config
+!database
+!public
+!resources
+!routes
+!storage
+!artisan
+!composer.json
+!composer.lock
+!docker/start.sh
+!docker/php
 
-# Installed or built in the image itself, never copied from this machine.
-node_modules
-vendor
+# What the asset build reads (Node stage).
+!package.json
+!package-lock.json
+!.npmrc
+!vite.config.js
+
+# Inside these folders, local caches and build output stay out. The storage
+# folders themselves stay, through their .gitignore files.
+bootstrap/cache/*.php
 public/build
 public/hot
-
-# Local caches and logs. The folders stay, through their .gitignore files.
-bootstrap/cache/*.php
+public/storage
+public/fonts-manifest.dev.json
 storage/**
 !storage/**/.gitignore
-
-# Not needed to run the app.
-tests
-phpunit.xml
-vitest.config.js
-.phpunit.result.cache
-.phpunit.cache
-compose.yaml
-docker/postgres
-*.log

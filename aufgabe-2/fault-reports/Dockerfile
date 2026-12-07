@@ -68,16 +68,20 @@ EXPOSE 8080
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www/html
-# The app, without what .dockerignore leaves out (.env files, tests, local
-# packages, caches and logs).
+# The app: only the paths that .dockerignore lets in (no .env files, tests,
+# local packages, caches or logs).
 COPY . .
-# Only the packages the app needs to run, with an optimised class map.
-RUN composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+# Only the packages the app needs to run, with an optimised class map. No
+# download cache in the image (review R4).
+RUN composer install --no-dev --optimize-autoloader --no-interaction --no-progress --no-cache
 # The built CSS and JavaScript from stage 1.
 COPY --from=assets /app/public/build ./public/build
-# Laravel writes to storage/ and bootstrap/cache/ [LV7]; Apache's workers run
-# as www-data.
-RUN chown -R www-data:www-data storage bootstrap/cache
+# Apache's workers run as www-data. They may write only where Laravel writes,
+# storage/ and bootstrap/cache/ [LV7]; the app folder itself belongs to root
+# and is read-only for them (the base image leaves it writable, review R5).
+RUN chown root:root /var/www/html \
+    && chmod 755 /var/www/html \
+    && chown -R www-data:www-data storage bootstrap/cache
 
 # At start: cache the configuration with the environment's variables, then run
 # Apache (docker/start.sh).
