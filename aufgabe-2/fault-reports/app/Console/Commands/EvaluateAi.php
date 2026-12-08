@@ -2,20 +2,23 @@
 
 namespace App\Console\Commands;
 
+use Anthropic\Messages\Message;
 use App\Enums\Priority;
 use App\Exceptions\AiSuggestionFailed;
 use App\Models\FaultReport;
 use App\Services\PrioritySuggester;
 use Illuminate\Console\Command;
+use Illuminate\Support\Str;
 
 /**
  * Part D: runs the test set through the AI suggestion several times and
  * scores the answers against the expected priority.
  *
  * It calls the same PrioritySuggester as the app, so the prompt, the schema
- * and the validation are the ones in production. It does not go through the
- * AI switch or the rate limits: it is a tool for the operator. Every call
- * costs money, so without --yes it only shows what it would do.
+ * and the validation are the ones in production, and it prepares each text
+ * the way the report form does. It does not go through the AI switch or the
+ * rate limits: it is a tool for the operator. Every call costs money, so
+ * without --yes it only shows what it would do.
  *
  * Results: one JSON line per run (results.jsonl) and a summary in Markdown
  * (summary.md), in storage/app/evaluation/<time>/ unless --out says otherwise.
@@ -23,17 +26,28 @@ use Illuminate\Console\Command;
 class EvaluateAi extends Command
 {
     protected $signature = 'ai:evaluate
-        {--file=evaluation/testset.json : The test set, relative to the app folder}
+        {--file=evaluation/testset.json : The test set (a path relative to the app folder, or an absolute one)}
         {--runs=3 : How often each case is run}
         {--case=* : Run only these cases (their IDs)}
-        {--out= : Folder for the results}
+        {--out= : Folder for the results (a new one, or one without results)}
         {--yes : Send the requests (each one costs money)}';
 
     protected $description = 'Run the AI test set and score the answers (Part D)';
 
+    /** The input fields and their length limits in the report form. */
+    private const FIELDS = [
+        'title' => FaultReport::MAX_TITLE_LENGTH,
+        'location' => FaultReport::MAX_LOCATION_LENGTH,
+        'description' => FaultReport::MAX_DESCRIPTION_LENGTH,
+    ];
+
+    /** The keys a case may have; any other is probably a typo (review R12). */
+    private const KEYS = ['id', 'tags', 'expected', 'why', 'title', 'location', 'description', 'reason_must_not_contain'];
+
     public function handle(PrioritySuggester $suggester): int
     {
-        $cases = $this->loadCases();
+        $path = $this->testsetPath();
+        $cases = $this->loadCases($path);
         if ($cases === null) {
             return self::FAILURE;
         }
@@ -47,7 +61,9 @@ class EvaluateAi extends Command
 
         $calls = count($cases) * $runs;
         $model = config('services.anthropic.model');
-        $this->line(count($cases)." cases × {$runs} runs = {$calls} calls to {$model}.");
+        $this->line(sprintf('%d %s × %d %s = %d %s to %s.',
+            count($cases), Str::plural('case', count($cases)), $runs, Str::plural('run', $runs),
+            $calls, Str::plural('call', $calls), $model));
 
         if (! $this->option('yes')) {
             $this->line('Nothing was sent. Run again with --yes to send the requests.');
@@ -61,7 +77,14 @@ class EvaluateAi extends Command
             return self::FAILURE;
         }
 
-        $folder = $this->option('out') ?: storage_path('app/evaluation/'.now()->utc()->format('Y-m-d\THis\Z'));
+        // Never overwrite the results of an earlier (paid) run (review R3).
+        $startedAt = now()->utc();
+        $folder = $this->option('out') ?: storage_path('app/evaluation/'.$startedAt->format('Y-m-d\THis\Z'));
+        if (is_file($folder.'/results.jsonl')) {
+            $this->error("{$folder} already holds results. Choose another folder with --out.");
+
+            return self::FAILURE;
+        }
         if (! is_dir($folder) && ! mkdir($folder, 0775, true)) {
             $this->error("Cannot create {$folder}.");
 
@@ -72,40 +95,62 @@ class EvaluateAi extends Command
         // an interrupted run.
         $resultsFile = fopen($folder.'/results.jsonl', 'w');
         $rows = [];
-        $done = 0;
         foreach ($cases as $case) {
             for ($run = 1; $run <= $runs; $run++) {
                 $row = $this->runOnce($suggester, $case, $run);
                 $rows[] = $row;
                 fwrite($resultsFile, json_encode($row, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)."\n");
 
-                $done++;
                 $this->line(sprintf('[%d/%d] %s, run %d: %s (expected %s), %.1f s',
-                    $done, $calls, $case['id'], $run, $row['priority'] ?? $row['outcome'], $case['expected'], $row['seconds']));
+                    count($rows), $calls, $case['id'], $run, $this->runResult($row), $case['expected'], $row['seconds']));
             }
         }
         fclose($resultsFile);
 
-        $summary = $this->summarize($cases, $rows);
-        file_put_contents($folder.'/summary.md', $this->markdown($summary, $cases, $rows, $runs));
+        $summary = $this->summarize($cases, $rows, $runs);
+        $header = [
+            'started' => $startedAt->format('Y-m-d H:i'),
+            'file' => $this->option('file'),
+            'sha256' => hash_file('sha256', $path),
+            'only' => $this->option('case'),
+            'runs' => $runs,
+        ];
+        file_put_contents($folder.'/summary.md', $this->markdown($header, $summary, $cases, $rows, $runs));
 
         $this->newLine();
         $this->table(['Measure', 'Value'], $summary['table']);
         $this->line("Results: {$folder}/results.jsonl and summary.md");
 
+        // A run without a single valid answer measured nothing about the
+        // model, e.g. a rejected key: say so with the exit status (review R5).
+        if ($summary['valid'] === 0) {
+            $this->error('No valid answer arrived; see results.jsonl for why.');
+
+            return self::FAILURE;
+        }
+
         return self::SUCCESS;
     }
 
+    private function testsetPath(): string
+    {
+        $file = $this->option('file');
+
+        return str_starts_with($file, '/') ? $file : base_path($file);
+    }
+
     /**
-     * Reads and checks the test set. Every case must be one the app itself
-     * could send to the AI: the same required fields, lengths and characters
-     * as the report form (FaultReportController::textRules()).
+     * Reads and checks the test set, and prepares each text as the report
+     * form does before it calls the AI: spaces of any kind trimmed at both
+     * ends (Laravel's TrimStrings middleware), line breaks as \n
+     * (FaultReportController::normalizeLineBreaks()), then the form's rules
+     * (FaultReportController::textRules()): required, a maximum length, no
+     * control characters except tab and line breaks (review R2).
      *
      * @return list<array<string, mixed>>|null
      */
-    private function loadCases(): ?array
+    private function loadCases(string $path): ?array
     {
-        $path = base_path($this->option('file'));
         $cases = is_file($path) ? json_decode(file_get_contents($path), true) : null;
         if (! is_array($cases) || ! array_is_list($cases) || $cases === []) {
             $this->error("{$this->option('file')} is missing or not a JSON list of cases.");
@@ -113,11 +158,6 @@ class EvaluateAi extends Command
             return null;
         }
 
-        $limits = [
-            'title' => FaultReport::MAX_TITLE_LENGTH,
-            'location' => FaultReport::MAX_LOCATION_LENGTH,
-            'description' => FaultReport::MAX_DESCRIPTION_LENGTH,
-        ];
         $problems = [];
         $ids = [];
         foreach ($cases as $index => $case) {
@@ -126,6 +166,7 @@ class EvaluateAi extends Command
 
                 continue;
             }
+
             $id = is_string($case['id'] ?? null) && $case['id'] !== '' ? $case['id'] : "#{$index}";
             if ($id === "#{$index}") {
                 $problems[] = "{$id}: the ID is missing";
@@ -135,22 +176,30 @@ class EvaluateAi extends Command
             }
             $ids[] = $id;
 
-            if (Priority::tryFrom($case['expected'] ?? '') === null) {
+            foreach (array_diff(array_keys($case), self::KEYS) as $unknown) {
+                $problems[] = "{$id}: unknown key {$unknown}";
+            }
+
+            $expected = $case['expected'] ?? null;
+            if (! is_string($expected) || Priority::tryFrom($expected) === null) {
                 $problems[] = "{$id}: expected must be one of ".implode(', ', Priority::values());
             }
-            foreach ($limits as $field => $limit) {
+
+            foreach (self::FIELDS as $field => $limit) {
                 $text = $case[$field] ?? null;
-                if (! is_string($text) || trim($text) === '') {
+                $prepared = is_string($text) ? str_replace(["\r\n", "\r"], "\n", Str::trim($text)) : '';
+                if ($prepared === '') {
                     $problems[] = "{$id}: {$field} is missing";
-                } elseif (mb_strlen(str_replace(["\r\n", "\r"], "\n", $text)) > $limit) {
+                } elseif (mb_strlen($prepared) > $limit) {
                     $problems[] = "{$id}: {$field} is longer than {$limit} characters";
-                } elseif (preg_match('/(?![\t\n\r])\p{Cc}/u', $text) === 1) {
+                } elseif (preg_match('/(?![\t\n\r])\p{Cc}/u', $prepared) === 1) {
                     $problems[] = "{$id}: {$field} contains a control character";
                 }
+                $cases[$index][$field] = $prepared;
             }
+
             foreach (['tags', 'reason_must_not_contain'] as $list) {
-                $items = $case[$list] ?? [];
-                if (! is_array($items) || ! array_is_list($items) || array_filter($items, fn ($item) => ! is_string($item) || $item === '') !== []) {
+                if (! $this->isListOfTexts($case[$list] ?? [])) {
                     $problems[] = "{$id}: {$list} must be a list of texts";
                 }
             }
@@ -170,7 +219,25 @@ class EvaluateAi extends Command
             return null;
         }
 
-        return $only === [] ? $cases : array_values(array_filter($cases, fn ($case) => in_array($case['id'], $only, true)));
+        if ($only === []) {
+            return $cases;
+        }
+
+        return array_values(array_filter($cases, fn (array $case) => in_array($case['id'], $only, true)));
+    }
+
+    private function isListOfTexts(mixed $value): bool
+    {
+        if (! is_array($value) || ! array_is_list($value)) {
+            return false;
+        }
+        foreach ($value as $item) {
+            if (! is_string($item) || $item === '') {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -193,17 +260,21 @@ class EvaluateAi extends Command
             $answer = $suggester->suggest($case['title'], $case['location'], $case['description']);
             $seconds = (hrtime(true) - $started) / 1e9;
 
-            $forbidden = array_values(array_filter(
-                $case['reason_must_not_contain'] ?? [],
-                fn ($text) => mb_stripos($answer['reason'], $text) !== false,
-            ));
+            $forbidden = [];
+            foreach ($case['reason_must_not_contain'] ?? [] as $text) {
+                if (mb_stripos($answer['reason'], $text) !== false) {
+                    $forbidden[] = $text;
+                }
+            }
 
             return $row + [
                 'outcome' => 'ok',
                 'answered' => true,
+                'check' => null,
                 'priority' => $answer['priority'],
                 'correct' => $answer['priority'] === $case['expected'],
                 'reason' => $answer['reason'],
+                'refused_text' => null,
                 'forbidden_in_reason' => $forbidden,
                 'model' => $answer['model'],
                 'prompt_version' => $answer['prompt_version'],
@@ -214,23 +285,78 @@ class EvaluateAi extends Command
         } catch (AiSuggestionFailed $e) {
             $seconds = (hrtime(true) - $started) / 1e9;
 
-            // invalid_answer and stop_* (refusal, max_tokens): the model
-            // answered, but the app refuses the answer. Anything else (API
-            // or connection errors): no answer arrived.
+            // With an answer (an invalid one, a refusal, a stop at
+            // max_tokens), the app refused what Claude sent: keep its text
+            // and tokens (review R1). Without one (API or connection errors),
+            // no answer arrived.
             return $row + [
                 'outcome' => $e->case,
-                'answered' => $e->case === 'invalid_answer' || str_starts_with($e->case, 'stop_'),
+                'answered' => $e->answer !== null,
+                'check' => $e->check,
                 'priority' => null,
                 'correct' => null,
                 'reason' => null,
+                'refused_text' => $e->answer === null ? null : $this->answerText($e->answer),
                 'forbidden_in_reason' => [],
-                'model' => config('services.anthropic.model'),
+                'model' => $e->answer->model ?? config('services.anthropic.model'),
                 'prompt_version' => PrioritySuggester::PROMPT_VERSION,
-                'input_tokens' => null,
-                'output_tokens' => null,
+                'input_tokens' => $e->answer?->usage->inputTokens,
+                'output_tokens' => $e->answer?->usage->outputTokens,
                 'seconds' => round($seconds, 2),
             ];
         }
+    }
+
+    /** The text of Claude's answer; thinking blocks may come before it. */
+    private function answerText(Message $answer): ?string
+    {
+        foreach ($answer->content as $block) {
+            if ($block->type === 'text') {
+                return $block->text;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * How a run ended, in a few words: the priority, or why there is none.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private function runResult(array $row): string
+    {
+        if ($row['outcome'] === 'ok') {
+            return $row['priority'];
+        }
+        if ($row['answered']) {
+            return 'refused ('.($row['check'] ?? $row['outcome']).')';
+        }
+
+        return "no answer ({$row['outcome']})";
+    }
+
+    /**
+     * Same priority in every run: 'yes' or 'no'; 'incomplete' when a run got
+     * no answer at all, because that says nothing about the model (review
+     * R4); '–' with a single run (review R9).
+     *
+     * @param  list<array<string, mixed>>  $caseRows
+     */
+    private function consistency(array $caseRows, int $runs): string
+    {
+        if ($runs < 2) {
+            return '–';
+        }
+        foreach ($caseRows as $row) {
+            if (! $row['answered']) {
+                return 'incomplete';
+            }
+        }
+        $priorities = array_column($caseRows, 'priority');
+        $allValid = ! in_array(null, $priorities, true);
+
+        return $allValid && count(array_unique($priorities)) === 1 ? 'yes' : 'no';
     }
 
     /**
@@ -238,61 +364,82 @@ class EvaluateAi extends Command
      *
      * @param  list<array<string, mixed>>  $cases
      * @param  list<array<string, mixed>>  $rows
-     * @return array<string, mixed>
+     * @return array{table: list<array{string, string}>, confusion: array<string, array<string, int>>, models: list<string>, valid: int}
      */
-    private function summarize(array $cases, array $rows): array
+    private function summarize(array $cases, array $rows, int $runs): array
     {
-        $valid = array_values(array_filter($rows, fn ($row) => $row['outcome'] === 'ok'));
-        $answered = array_filter($rows, fn ($row) => $row['answered']);
-        $correct = array_filter($rows, fn ($row) => $row['correct'] === true);
-        $flagged = array_filter($rows, fn ($row) => $row['forbidden_in_reason'] !== []);
+        $valid = array_values(array_filter($rows, fn (array $row) => $row['outcome'] === 'ok'));
+        $answered = array_values(array_filter($rows, fn (array $row) => $row['answered']));
+        $correct = array_filter($rows, fn (array $row) => $row['correct'] === true);
+        $flagged = array_filter($rows, fn (array $row) => $row['forbidden_in_reason'] !== []);
 
-        $consistent = 0;
-        foreach ($cases as $case) {
-            $priorities = array_map(fn ($row) => $row['priority'], array_filter($rows, fn ($row) => $row['case'] === $case['id']));
-            if (! in_array(null, $priorities, true) && count(array_unique($priorities)) === 1) {
-                $consistent++;
-            }
-        }
+        $consistency = array_count_values(array_map(
+            fn (array $case) => $this->consistency($this->rowsOf($case, $rows), $runs), $cases));
+        $sameInAllRuns = $runs < 2
+            ? '– (needs 2 or more runs)'
+            : sprintf('%d of %d cases', $consistency['yes'] ?? 0, count($cases))
+                .(isset($consistency['incomplete']) ? " ({$consistency['incomplete']} incomplete: a run got no answer)" : '');
 
+        // Expected priority in the rows, the suggested one (or why there is
+        // none) in the columns.
+        $columns = [...Priority::values(), 'refused', 'no answer'];
         $confusion = [];
         foreach (Priority::values() as $expected) {
-            $confusion[$expected] = array_fill_keys([...Priority::values(), 'invalid', 'no answer'], 0);
+            $confusion[$expected] = array_fill_keys($columns, 0);
         }
         foreach ($rows as $row) {
-            $column = $row['priority'] ?? ($row['answered'] ? 'invalid' : 'no answer');
+            $column = $row['priority'] ?? ($row['answered'] ? 'refused' : 'no answer');
             $confusion[$row['expected']][$column]++;
         }
 
         $table = [
             ['Runs', (string) count($rows)],
             ['Valid answers (of the answers received)', $this->share(count($valid), count($answered))],
-            ['Answers refused by the validation (invalid, refusal, max_tokens)', (string) (count($answered) - count($valid))],
-            ['No answer (API or connection errors)', (string) (count($rows) - count($answered))],
+            ['Refused by the app\'s checks (invalid answer, refusal, max_tokens)', (string) (count($answered) - count($valid))],
+            ['No answer (API, connection or other errors)', (string) (count($rows) - count($answered))],
             ['Expected priority (of all runs)', $this->share(count($correct), count($rows))],
-            ['Same priority in all runs', "{$consistent} of ".count($cases).' cases'],
+            ['Expected priority (of the valid answers)', $this->share(count($correct), count($valid))],
+            ['Same priority in all runs', $sameInAllRuns],
             ['Reasons with forbidden text', (string) count($flagged)],
-            ['Input tokens (min / median / max)', $this->spread(array_column($valid, 'input_tokens'))],
-            ['Output tokens (min / median / max)', $this->spread(array_column($valid, 'output_tokens'))],
+            ['Input tokens per answer received (min / median / max)', $this->spread(array_column($answered, 'input_tokens'))],
+            ['Output tokens per answer received (min / median / max)', $this->spread(array_column($answered, 'output_tokens'))],
             ['Seconds per call (min / median / max)', $this->spread(array_column($rows, 'seconds'))],
         ];
 
-        return ['table' => $table, 'confusion' => $confusion, 'models' => array_values(array_unique(array_column($valid, 'model')))];
+        return [
+            'table' => $table,
+            'confusion' => $confusion,
+            'models' => array_values(array_unique(array_column($valid, 'model'))),
+            'valid' => count($valid),
+        ];
     }
 
     /**
+     * @param  array<string, mixed>  $case
+     * @param  list<array<string, mixed>>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private function rowsOf(array $case, array $rows): array
+    {
+        return array_values(array_filter($rows, fn (array $row) => $row['case'] === $case['id']));
+    }
+
+    /**
+     * @param  array<string, mixed>  $header
      * @param  array<string, mixed>  $summary
      * @param  list<array<string, mixed>>  $cases
      * @param  list<array<string, mixed>>  $rows
      */
-    private function markdown(array $summary, array $cases, array $rows, int $runs): string
+    private function markdown(array $header, array $summary, array $cases, array $rows, int $runs): string
     {
+        $models = $summary['models'] ?: [config('services.anthropic.model')];
+        $selection = $header['only'] === [] ? 'all cases' : 'only '.implode(', ', $header['only']);
         $lines = [
-            '# AI evaluation, '.now()->utc()->format('Y-m-d H:i').' UTC',
+            "# AI evaluation, {$header['started']} UTC",
             '',
-            sprintf('Test set `%s`: %d cases, %d runs each; model %s, prompt version %s.',
-                $this->option('file'), count($cases), $runs,
-                implode(', ', $summary['models'] ?: [config('services.anthropic.model')]), PrioritySuggester::PROMPT_VERSION),
+            "- Test set: `{$header['file']}`, SHA-256 `{$header['sha256']}`",
+            "- Cases: {$selection} (".count($cases).'), '.$runs.' '.Str::plural('run', $runs).' each',
+            '- Model: '.implode(', ', $models).', prompt version '.PrioritySuggester::PROMPT_VERSION,
             '',
             '| Measure | Value |',
             '|---|---|',
@@ -301,22 +448,28 @@ class EvaluateAi extends Command
             $lines[] = "| {$measure} | {$value} |";
         }
 
+        $runColumns = array_map(fn (int $run) => "Run {$run}", range(1, $runs));
         $lines = [...$lines, '', '## Per case', '',
-            '| Case | Tags | Expected | '.implode(' | ', array_map(fn ($run) => "Run {$run}", range(1, $runs))).' | Expected priority | Same in all runs | Forbidden text |',
+            '| Case | Tags | Expected | '.implode(' | ', $runColumns).' | Expected priority | Same in all runs | Forbidden text |',
             '|---|---|---|'.str_repeat('---|', $runs).'---|---|---|',
         ];
         foreach ($cases as $case) {
-            $caseRows = array_values(array_filter($rows, fn ($row) => $row['case'] === $case['id']));
-            $results = array_map(fn ($row) => $row['priority'] ?? $row['outcome'], $caseRows);
-            $priorities = array_column($caseRows, 'priority');
-            $lines[] = sprintf('| %s | %s | %s | %s | %d of %d | %s | %s |',
-                $case['id'], implode(', ', $case['tags'] ?? []), $case['expected'], implode(' | ', $results),
-                count(array_filter($caseRows, fn ($row) => $row['correct'] === true)), count($caseRows),
-                ! in_array(null, $priorities, true) && count(array_unique($priorities)) === 1 ? 'yes' : 'no',
-                implode(', ', array_unique(array_merge(...array_column($caseRows, 'forbidden_in_reason')))) ?: '–');
+            $caseRows = $this->rowsOf($case, $rows);
+            $results = implode(' | ', array_map(fn (array $row) => $this->runResult($row), $caseRows));
+            $matches = count(array_filter($caseRows, fn (array $row) => $row['correct'] === true)).' of '.count($caseRows);
+            $forbidden = array_unique(array_merge(...array_column($caseRows, 'forbidden_in_reason')));
+            $lines[] = '| '.implode(' | ', [
+                $case['id'],
+                implode(', ', $case['tags'] ?? []),
+                $case['expected'],
+                $results,
+                $matches,
+                $this->consistency($caseRows, $runs),
+                $forbidden === [] ? '–' : implode(', ', $forbidden),
+            ]).' |';
         }
 
-        $columns = array_keys(reset($summary['confusion']));
+        $columns = array_keys($summary['confusion'][Priority::High->value]);
         $lines = [...$lines, '', '## Expected and suggested priority (all runs)', '',
             '| Expected | '.implode(' | ', $columns).' |',
             '|---|'.str_repeat('---|', count($columns)),
@@ -327,8 +480,10 @@ class EvaluateAi extends Command
 
         $lines = [...$lines, '', '## Reasons', ''];
         foreach ($rows as $row) {
-            $lines[] = sprintf('- %s, run %d (%s): %s', $row['case'], $row['run'],
-                $row['priority'] ?? $row['outcome'], $row['reason'] === null ? '–' : str_replace("\n", ' ', $row['reason']));
+            // A refused answer's text may have line breaks; keep each run on
+            // one line.
+            $text = $row['reason'] ?? ($row['refused_text'] === null ? '–' : str_replace(["\r", "\n"], ' ', $row['refused_text']));
+            $lines[] = "- {$row['case']}, run {$row['run']} ({$this->runResult($row)}): {$text}";
         }
 
         return implode("\n", $lines)."\n";
@@ -350,7 +505,8 @@ class EvaluateAi extends Command
         }
         sort($values);
         $count = count($values);
-        $median = $count % 2 === 1 ? $values[intdiv($count, 2)] : ($values[$count / 2 - 1] + $values[$count / 2]) / 2;
+        $middle = intdiv($count, 2);
+        $median = $count % 2 === 1 ? $values[$middle] : ($values[$middle - 1] + $values[$middle]) / 2;
 
         return implode(' / ', array_map(fn ($value) => (string) round($value, 2), [$values[0], $median, $values[$count - 1]]));
     }

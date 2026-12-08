@@ -290,9 +290,12 @@ php artisan ai:evaluate --yes                            # all cases, 3 runs eac
 php artisan ai:evaluate --case=edge-german --runs=1 --yes  # one case, one run
 ```
 
-It needs `ANTHROPIC_API_KEY` and refuses a test set with a case the app's form would refuse (too long, control
-characters). The results go to `storage/app/evaluation/<time>/` (not in Git): `results.jsonl`, one line per run,
-and `summary.md`; `--out` names another folder.
+It prepares each text as the report form does (trimmed, line breaks as `\n`) and refuses a test set with a case the
+form would refuse (empty, too long, control characters), an unknown key or a duplicate ID. It needs
+`ANTHROPIC_API_KEY`. The results go to `storage/app/evaluation/<time>/` (not in Git): `results.jsonl`, one line per
+run, with the text of any answer the app refused, and `summary.md` with the test set's SHA-256. `--file` takes a
+path relative to the app folder or an absolute one; `--out` names another results folder, but never one that
+already holds results. The exit status is 1 when no valid answer arrived (e.g. a rejected key).
 
 ## Where things are
 
