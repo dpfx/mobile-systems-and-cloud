@@ -110,9 +110,13 @@ class PrioritySuggesterTest extends TestCase
             'a missing reason' => ['{"priority": "high"}', 'fields'],
             'an extra field' => ['{"priority": "high", "reason": "Water.", "note": "Call 0123."}', 'fields'],
             'an unknown priority' => ['{"priority": "urgent", "reason": "Water."}', 'priority'],
-            // Only the capitalisation of the priority is ignored (decision D4
-            // of Part D), nothing else about it.
-            'a priority with a space' => ['{"priority": " high", "reason": "Water."}', 'priority'],
+            // Only the capitalisation of the priority's value is ignored
+            // (the student's decision, recorded in evaluation.md), nothing
+            // else: not a space, a look-alike letter (a Cyrillic "і") or the
+            // field's name.
+            'a priority with a leading space' => ['{"priority": " high", "reason": "Water."}', 'priority'],
+            'a look-alike letter in the priority' => ['{"priority": "hіgh", "reason": "Water."}', 'priority'],
+            'a capitalised field name' => ['{"Priority": "high", "reason": "Water."}', 'fields'],
             'a priority that is not text' => ['{"priority": 1, "reason": "Water."}', 'fields'],
             'a reason that is not text' => ['{"priority": "high", "reason": ["Water."]}', 'fields'],
             'an empty reason' => ['{"priority": "high", "reason": "   "}', 'reason_empty'],
@@ -123,6 +127,21 @@ class PrioritySuggesterTest extends TestCase
             'a line break inside the reason' => ['{"priority": "high", "reason": "Water.\nCall 0123."}', 'reason_unreadable'],
             'only non-breaking spaces' => ['{"priority": "high", "reason": "\u00a0\u00a0"}', 'reason_empty'],
         ];
+    }
+
+    #[DataProvider('invalidAnswers')]
+    public function test_an_invalid_answer_is_refused_not_repaired(string $text, string $check): void
+    {
+        // Decision 5a, finding AI-A2; the log names the failed check (review
+        // R1 of Part D).
+        Log::spy();
+        $this->fakeClaude([$this->claudeAnswer($text)]);
+
+        $failure = $this->assertFailure('invalid_answer', AiSuggestionFailed::TRY_AGAIN);
+        $this->assertSame($check, $failure->check);
+        Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context) => $message === 'AI suggestion failed'
+            && $context['case'] === 'invalid_answer' && $context['check'] === $check && $context['message_id'] === 'msg_test'
+            && $context['input_tokens'] === 420 && $context['output_tokens'] === 85);
     }
 
     /**
@@ -144,25 +163,11 @@ class PrioritySuggesterTest extends TestCase
     {
         // Structured output doesn't guarantee the capitalisation of enum
         // values; Anthropic recommends comparing them case-insensitively
-        // (research.md topic 13, D11; decision D4 of Part D).
+        // (research.md topic 13, D11; the student's decision, recorded in
+        // evaluation.md).
         $this->fakeClaude([$this->claudeSuggestion($sent)]);
 
         $this->assertSame($kept, $this->suggest()['priority']);
-    }
-
-    #[DataProvider('invalidAnswers')]
-    public function test_an_invalid_answer_is_refused_not_repaired(string $text, string $check): void
-    {
-        // Decision 5a, finding AI-A2; the log names the failed check (review
-        // R1 of Part D).
-        Log::spy();
-        $this->fakeClaude([$this->claudeAnswer($text)]);
-
-        $failure = $this->assertFailure('invalid_answer', AiSuggestionFailed::TRY_AGAIN);
-        $this->assertSame($check, $failure->check);
-        Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context) => $message === 'AI suggestion failed'
-            && $context['case'] === 'invalid_answer' && $context['check'] === $check && $context['message_id'] === 'msg_test'
-            && $context['input_tokens'] === 420 && $context['output_tokens'] === 85);
     }
 
     public function test_a_refused_answer_is_kept_for_diagnosis_but_never_logged_or_shown(): void
