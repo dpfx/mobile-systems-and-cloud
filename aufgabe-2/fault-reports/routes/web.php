@@ -9,6 +9,9 @@ use Illuminate\Support\Facades\Route;
 // The privacy notice, for everyone (finding D2).
 Route::view('/privacy', 'privacy')->name('privacy');
 
+// The legal notice (Impressum), for everyone (§ 18(1) MStV, Part E).
+Route::view('/legal-notice', 'legal-notice')->name('legal-notice');
+
 // Sign-in, registration and password reset for people who aren't signed in
 // yet. Registering and resetting happen in the browser with Firebase, so their
 // pages need no controller.

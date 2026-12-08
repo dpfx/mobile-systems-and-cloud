@@ -1,10 +1,12 @@
 <?php
 
 use App\Http\Middleware\EnsureUserIsApproved;
+use App\Http\Middleware\PreventRequestForgery;
 use App\Http\Middleware\SecurityHeaders;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery as BasePreventRequestForgery;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 
@@ -36,6 +38,12 @@ return Application::configure(basePath: dirname(__DIR__))
         // route runs, e.g. 413 for a too large request or 503 in maintenance
         // mode (review R6).
         $middleware->prepend(SecurityHeaders::class);
+
+        // The protection against cross-site request forgery, without the unused
+        // XSRF-TOKEN cookie (Part E, see the class).
+        $middleware->web(replace: [
+            BasePreventRequestForgery::class => PreventRequestForgery::class,
+        ]);
 
         // The name used in routes/web.php for "approved accounts only".
         $middleware->alias(['approved' => EnsureUserIsApproved::class]);

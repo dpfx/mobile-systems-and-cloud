@@ -47,7 +47,10 @@
             <h2 class="font-medium">AI suggestion</h2>
             @if ($report->ai_priority)
                 <p class="mt-2 text-sm">Suggested priority: <x-priority-badge :priority="$report->ai_priority" /></p>
-                <p class="mt-2 text-sm text-slate-700 wrap-anywhere">{{ $report->ai_reason }}</p>
+                {{-- The reason marked as AI output for machines (Art. 50(2) AI
+                     Act; Part E, decision (b)). Without the model: only the
+                     facility team sees which model made it (finding K4). --}}
+                <p data-ai-generated="true" class="mt-2 text-sm text-slate-700 wrap-anywhere">{{ $report->ai_reason }}</p>
                 {{-- For the facility team: which model and prompt made it (finding K4). --}}
                 @if ($showReporter && $report->ai_model)
                     <p class="mt-2 text-xs text-slate-500">

@@ -72,7 +72,7 @@ class PrivacyPageTest extends TestCase
         config(['session.lifetime' => 30]);
 
         $this->get('/privacy')
-            ->assertSee('two cookies, each for 30 minutes')
+            ->assertSee('one cookie, for 30 minutes')
             ->assertSee('they expire 30 minutes after your last request');
     }
 
@@ -81,10 +81,21 @@ class PrivacyPageTest extends TestCase
         $this->get('/privacy')->assertSee([
             'Firebase Authentication', 'Cloud Run', 'Cloud Logging', 'Neon', 'Anthropic',
             'Art. 6(1)(b) GDPR', 'Art. 6(1)(f) GDPR', 'Art. 22 GDPR',
-            // Review R1, R2 and R8 of step 5b.
-            'XSRF-TOKEN', 'adequacy decision on 10 July 2023', 'standard contractual clauses',
+            // Review R1 and R8 of step 5b.
+            'adequacy decision on 10 July 2023', 'standard contractual clauses',
             'Der Landesbeauftragte für den Datenschutz und die Informationsfreiheit Baden-Württemberg',
         ]);
+    }
+
+    public function test_it_names_the_one_cookie_and_firebases_browser_storage(): void
+    {
+        // Part E, decision (a): the XSRF-TOKEN cookie is gone (it was named
+        // here after review R2 of step 5b); the session cookie is set on every
+        // page; Firebase's record in the browser is named (§ 25 TDDDG: inform).
+        $this->get('/privacy')
+            ->assertSee('The app sets it on every page, also before you sign in.')
+            ->assertSee('firebase-heartbeat-database')
+            ->assertDontSee('XSRF-TOKEN');
     }
 
     public function test_it_says_where_the_logs_are_kept_and_what_the_request_logs_record(): void

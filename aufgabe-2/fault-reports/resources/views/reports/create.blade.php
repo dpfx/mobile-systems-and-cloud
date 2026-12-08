@@ -66,11 +66,14 @@
             @error('suggestion') <p class="text-sm text-red-700">{{ $message }}</p> @enderror
 
             @if ($suggestion)
+                {{-- Labelled as AI output for people (Art. 50(1) AI Act), and the
+                     reason marked for machines (Art. 50(2); Part E, decision (b)). --}}
                 <div class="rounded-lg bg-blue-50 p-3 ring-1 ring-blue-200">
-                    <p class="text-sm font-medium">
+                    <h2 class="text-xs font-semibold uppercase tracking-wide text-blue-800">AI suggestion</h2>
+                    <p class="mt-1 text-sm font-medium">
                         Suggested priority: <x-priority-badge :priority="\App\Enums\Priority::tryFrom($suggestion['priority'])" />
                     </p>
-                    <p class="mt-1 text-sm text-slate-700 wrap-anywhere">{{ $suggestion['reason'] }}</p>
+                    <p data-ai-generated="true" class="mt-1 text-sm text-slate-700 wrap-anywhere">{{ $suggestion['reason'] }}</p>
                 </div>
             @endif
 

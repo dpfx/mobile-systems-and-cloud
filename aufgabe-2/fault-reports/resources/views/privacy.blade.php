@@ -3,16 +3,17 @@
      Firebase Authentication, Neon, Cloud Run and Cloud Logging, the EU-US Data
      Privacy Framework, the supervisory authority; topic 12: the log bucket in
      Belgium and the checks on the deployed service in step 6c, e.g. what the
-     request log records) and from the code. Who is responsible and the
-     deletion date come from config/privacy.php, set where the app is
-     deployed. Check the regions and the request log again when the deployment
-     changes. --}}
+     request log records; topic 14: cookies and browser storage under § 25
+     TDDDG, measured on the live app) and from the code. Who is responsible
+     and the deletion date come from config/privacy.php, set where the app is
+     deployed. Check the regions, the request log and the browser storage
+     again when the deployment changes. --}}
 
 @php
     $controller = config('privacy.controller');
     $contact = config('privacy.contact');
     $deleteBy = config('privacy.delete_by');
-    // The session's lifetime in minutes (SESSION_LIFETIME); the cookies last as long.
+    // The session's lifetime in minutes (SESSION_LIFETIME); the cookie lasts as long.
     $sessionMinutes = config('session.lifetime');
 @endphp
 
@@ -79,10 +80,12 @@
                     interest is an app that can't be misused or attacked.
                 </li>
                 <li>
-                    <strong>Cookies:</strong> two cookies, each for {{ $sessionMinutes }} minutes. One keeps you
-                    signed in (part of your account, Art. 6(1)(b) GDPR). The other, XSRF-TOKEN, is set by the
-                    framework the app is built with (Laravel) by default, for JavaScript clients; this app doesn't
-                    use it.
+                    <strong>Cookies and browser storage:</strong> one cookie, for {{ $sessionMinutes }} minutes, which
+                    holds your session: it keeps you signed in and protects the forms against forged requests (part
+                    of your account, Art. 6(1)(b) GDPR). The app sets it on every page, also before you sign in. On
+                    the sign-in, registration and password-reset pages, the code of Firebase (Google) also keeps a
+                    small record in your browser's storage (IndexedDB, "firebase-heartbeat-database"): dates and the
+                    versions of Firebase's code, no account details. This app doesn't read it.
                 </li>
             </ul>
         </section>

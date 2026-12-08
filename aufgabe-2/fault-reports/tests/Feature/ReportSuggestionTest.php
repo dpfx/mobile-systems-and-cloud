@@ -76,6 +76,39 @@ class ReportSuggestionTest extends TestCase
         $this->assertSame(85, $report->ai_output_tokens);
     }
 
+    public function test_the_suggestion_is_labelled_and_marked_as_ai_output(): void
+    {
+        // Art. 50 AI Act (Part E, decision (b)): a label for people, a marking
+        // in the page for machines.
+        Setting::setAiEnabled(true);
+        $this->fakeClaude([$this->claudeSuggestion('high', 'Water is damaging the ceiling.')]);
+        $reporter = User::factory()->create();
+
+        $this->actingAs($reporter)->post('/reports/suggest', self::REPORT);
+
+        $this->actingAs($reporter)->get('/reports/create')
+            ->assertSeeInOrder(['>AI suggestion</h2>', 'Suggested priority'], false)
+            ->assertSee('<p data-ai-generated="true" class=', false)
+            ->assertSee('wrap-anywhere">Water is damaging the ceiling.</p>', false);
+    }
+
+    public function test_a_saved_ai_reason_is_marked_on_the_report_page(): void
+    {
+        $reporter = User::factory()->create();
+        $report = FaultReport::factory()->for($reporter)->create([
+            'ai_priority' => 'high',
+            'ai_reason' => 'Water is damaging the ceiling.',
+            'ai_model' => 'claude-haiku-5-5',
+            'ai_prompt_version' => PrioritySuggester::PROMPT_VERSION,
+        ]);
+
+        foreach ([$reporter, User::factory()->facility()->create()] as $user) {
+            $this->actingAs($user)->get(route('reports.show', $report))
+                ->assertSee('<p data-ai-generated="true" class=', false)
+                ->assertSee('wrap-anywhere">Water is damaging the ceiling.</p>', false);
+        }
+    }
+
     /**
      * @return array<string, array{string}>
      */
