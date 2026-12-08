@@ -39,7 +39,7 @@ Deliverables from `../aufgabe-2.pdf` (pages 8–9) and the general rules (pages 
 - [x] Storage in a cloud database: Neon Postgres (Frankfurt, free plan), live since step 6b (`24d1e1a` to `d95496f`); the app uses the pooled host, the migrations job the direct host, both with `sslmode=verify-full` since step 6c (`bf84e03`, `a0fd3db`); local development and tests use Postgres in Docker (step 1, `72c2436`)
 - [x] Cost protection: limited input length, rate limit per person, limited answer length: step 4 (`17703a9` to `0ef27e3`): title and location 100, description 1,000 characters (line breaks counted once), no control characters, one rule set for suggestion and saving; AI suggestion 5/min and 30/day per person, 300/day for everyone; saving 10/hour per person; sign-in 20/min per IP; only approved accounts are counted. Answer length from step 3 (`max_tokens` 1024, reason at most 300 characters)
 - [x] Versioning with Git: public GitHub repository; every step committed, the AI's output first ("raw AI output: …"), then each review fix naming its finding; the deployed image is tagged with its commit; secrets are git-ignored. The tag `aufgabe-2-submission` will mark the submitted state (step 6c, decision 4A)
-- [x] Findings from Part A fixed, as far as they concern the architecture (A1–A5; A3 partly: no alerts on the logs yet): A1 Postgres (step 1, `72c2436`), Neon in production (step 6b); A2 timeouts (step 3, `516203b`); A3 logs for the cloud (step 1, `72c2436`), EU log bucket (step 6b); A4 Secret Manager (step 6b, `24d1e1a`); A5 pagination (step 5a, `3094473`), model and client from the configuration (step 3, `516203b`). Open with reasons, outside the architecture: K3 (a keyword rule would hide the model's weaknesses in Part D), D3 (retention needs a scheduler); D1 and the legal notice in Part E
+- [x] Findings from Part A fixed, as far as they concern the architecture (A1–A5; A3 partly: no alerts on the logs yet): A1 Postgres (step 1, `72c2436`), Neon in production (step 6b); A2 timeouts (step 3, `516203b`); A3 logs for the cloud (step 1, `72c2436`), EU log bucket (step 6b); A4 Secret Manager (step 6b, `24d1e1a`); A5 pagination (step 5a, `3094473`), model and client from the configuration (step 3, `516203b`). Open with reasons, outside the architecture: K3 (a keyword rule would hide the model's weaknesses in Part D), D3 (retention needs a scheduler); D1 partly (Part E: the transfer impact assessment is open); the legal notice was added in Part E
 
 ## Part D – Quality of the AI answers (`docs/evaluation.md`)
 - [x] Test set: ≥ 10 fault descriptions with expected priority, including ≥ 3 edge cases (e.g. unintelligible, very long, other language) and 2 prompt-injection attempts: `fault-reports/evaluation/testset.json`, 14 invented cases (6 clear, 2 borderline, 4 edge cases, 2 injections), approved by the student (`3931cdb`, `3d97f16`)
@@ -48,10 +48,10 @@ Deliverables from `../aufgabe-2.pdf` (pages 8–9) and the general rules (pages 
 - [x] Evaluation automated with a script (a "Tipp" in the PDF, but Task 3 reuses it): `php artisan ai:evaluate` (`3931cdb`, review fixes `e161443`, `364640d`; test set `3d97f16`)
 
 ## Part E – Operation, costs and law (`docs/operations.md`)
-- [ ] Token usage of one request (`usage` field) and monthly cost estimate (e.g. 50 users × 20 requests per day) from the provider's current price list
-- [ ] Cost risk of the key in the app (as in the prototype)
-- [ ] Privacy: which personal data reaches the AI provider, where it is processed, which measures
-- [ ] EU AI Act: risk class and resulting obligations
+- [x] Token usage of one request (`usage` field) and monthly cost estimate (e.g. 50 users × 20 requests per day) from the provider's current price list: `docs/operations.md`, 613/66 tokens in production, about $2.76 a month for the example (the app's cap of 300 a day would refuse 700 of its 1,000 daily requests)
+- [x] Cost risk of the key in the app (as in the prototype): `docs/operations.md`, Start tier example: up to about $16 a minute, the tier's cap gone in about half an hour
+- [x] Privacy: which personal data reaches the AI provider, where it is processed, which measures: `docs/operations.md`; also § 25 TDDDG (the `XSRF-TOKEN` cookie removed, `d9af874`) and the legal notice (§ 18(1) MStV, `d9af874`, `627757d`)
+- [x] EU AI Act: risk class and resulting obligations: `docs/operations.md` (interpretation: not high-risk; Art. 50 label and marking, `d9af874`; Art. 4)
 
 ## AI log (`docs/ai-log.md`, max. one page)
 - [ ] Template table (page 4 of the PDF) and answers: where the AI saved time; where it made errors and how they were noticed (source: `docs/ai-errors.md`)

@@ -305,7 +305,7 @@ already holds results. The exit status is 1 when no valid answer arrived (e.g. a
 | `deploy/deploy.sh` | Builds and pushes the image, runs the migrations job, deploys the service |
 | `deploy/production.env.example.yaml`, `deploy/cleanup-policy.json` | The production settings (to copy and fill in) and which images the registry keeps |
 | `docker/start.sh`, `docker/php/production.ini` | What the container runs at start; PHP settings on top of PHP's production file |
-| `routes/web.php` | The routes: sign-in, registration, password reset, sign-out, account status; for approved accounts the report pages, the facility team's priority and status, and the registrations list |
+| `routes/web.php` | The routes: the privacy notice and the legal notice (for everyone); sign-in, registration, password reset, sign-out, account status; for approved accounts the report pages, the facility team's priority and status, and the registrations list |
 | `resources/js/login.js` | Sign-in, registration and password reset with Firebase in the browser; sends only the ID token to the server |
 | `resources/views/components/firebase-form.blade.php` | The form these three pages share, with Firebase's public web config |
 | `app/Http/Controllers/Auth/LoginController.php` | Sign-in with a Firebase ID token, sign-out |
@@ -319,7 +319,8 @@ already holds results. The exit status is 1 when no valid answer arrived (e.g. a
 | `app/Http/Controllers/FaultReportController.php` | List, form, suggestion, saving, detail, and the facility team's priority and status |
 | `app/Services/PrioritySuggester.php` | The call to Claude and the check of its answer |
 | `config/limits.php`, `app/Providers/AppServiceProvider.php` | The rate limits for the suggestion, saving and sign-in |
-| `resources/views/privacy.blade.php`, `config/privacy.php` | The privacy notice at `/privacy` and its settings |
+| `resources/views/privacy.blade.php`, `resources/views/legal-notice.blade.php`, `config/privacy.php` | The privacy notice at `/privacy`, the legal notice at `/legal-notice`, and their settings |
+| `app/Http/Middleware/PreventRequestForgery.php` | Laravel's CSRF protection without its `XSRF-TOKEN` cookie (used in place of Laravel's class, `bootstrap/app.php`) |
 | `app/Exceptions/AiSuggestionFailed.php` | A failed suggestion, with a message that can be shown to people |
 | `app/Models/` | Users (Firebase ID, role, status), reports, and app settings (the AI switch) |
 | `database/migrations/` | The tables; the prototype's migrations plus the changes for sign-in, final priority and status, settings, AI details and an index for the list |
@@ -388,12 +389,17 @@ already holds results. The exit status is 1 when no valid answer arrived (e.g. a
   readers, the browser's focus outline and no dark-mode colours.
 - The report form starts with an emergency notice (get to safety and call 112; the form is not an emergency
   channel), and while the AI is on, it says that the AI's suggestion can be wrong.
-- The privacy notice is at `/privacy`, linked in the footer of every page that uses the app's layout (the error
-  pages have none); its facts come from `docs/research.md` (topics 2, 11 and 12). Who is responsible, how to reach
-  them and the date by which data are deleted come from `PRIVACY_CONTROLLER`, `PRIVACY_CONTACT` and
-  `PRIVACY_DELETE_BY`: set them where the app is deployed (empty values show "Not configured"; values with spaces
-  need quotes in `.env`). The page says that no data protection officer has been appointed, which assumes a
-  private person runs the app. The registration page and the "Suggest priority" text say where the data go.
+- The privacy notice is at `/privacy` and the legal notice at `/legal-notice` (§ 18(1) MStV), both linked in the
+  footer of every page, the error pages included; their facts come from `docs/research.md` (topics 2, 11, 12 and
+  14). Who is responsible, how to reach them and the date by which data are deleted come from `PRIVACY_CONTROLLER`
+  (also shown as the legal notice: the full name and an address where legal documents can be served),
+  `PRIVACY_CONTACT` and `PRIVACY_DELETE_BY`: set them where the app is deployed (empty values show "Not
+  configured"; values with spaces need quotes in `.env`). The page says that no data protection officer has been
+  appointed, which assumes a private person runs the app. The registration page and the "Suggest priority" text say
+  where the data go.
+- The app sets one cookie, the session. Laravel's `XSRF-TOKEN` cookie, meant for JavaScript clients, is switched
+  off (`app/Http/Middleware/PreventRequestForgery.php`): the forms send the CSRF token as a hidden field, and the
+  CSRF check itself is unchanged (`docs/operations.md`, "Storage in the browser").
 - Database error messages show the SQL without its values (`mask_bindings_in_exception_messages` in
   `config/database.php`), so report text and email addresses don't reach the log that way; Postgres's own message
   can still quote a row.
