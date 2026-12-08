@@ -1984,7 +1984,7 @@ All pages in this section were read on **2026-12-08** with plain HTTP GET reques
 ### Observations for Part D (not a decision)
 
 - The app sends its own JSON schema with `messages->create()` (`PrioritySuggester.php`), not through an SDK helper, so nothing checks a length limit for it; the length of the reason can only be checked by the app's own code after the answer arrives (D11).
-- The app compares the priority exactly, so a capitalised `"High"` is refused (`PrioritySuggesterTest`, data set "a capitalised priority"); D11 recommends comparing enum values case-insensitively.
+- D11 recommends comparing enum values case-insensitively. During the Part D runs the app compared the priority exactly and would have refused a capitalised `"High"`; since `50d48bc` it accepts any capitalisation and keeps the value in lowercase (`evaluation.md`, the student's decision after the runs).
 - The cost of one call is input tokens × $0.10 plus output tokens × $0.50 per million (D12); the output tokens include the thinking (D13). The app uses no prompt caching, so no cache prices apply.
 
 ### Note

@@ -132,7 +132,7 @@ The output tokens include the thinking (D13); the app doesn't record how many of
 
 ## What the validation catches, and what it doesn't
 
-The app accepts an answer only if the response ended normally (`end_turn`), its text is JSON with exactly the fields `priority` and `reason`, both text, the priority is exactly `high`, `medium` or `low`, and the reason, trimmed, is not empty, contains no control or invisible formatting characters and has at most 300 characters (`PrioritySuggester`, Part C step 3). Nothing is repaired. Otherwise the person sees "The AI could not suggest a priority right now. Please try again, or choose a priority yourself." and the log names the failed check, never the answer's text (review R1 of Part D).
+The app accepts an answer only if the response ended normally (`end_turn`), its text is JSON with exactly the fields `priority` and `reason`, both text, the priority is `high`, `medium` or `low` (exactly during the runs; since the decision below in any capitalisation), and the reason, trimmed, is not empty, contains no control or invisible formatting characters and has at most 300 characters (`PrioritySuggester`, Part C step 3). Nothing else is repaired. Otherwise the person sees "The AI could not suggest a priority right now. Please try again, or choose a priority yourself." and the log names the failed check, never the answer's text (review R1 of Part D).
 
 Structured output guarantees valid JSON with the required fields of the right type (`research.md` topic 13, D11), so most of these checks guard against the exceptions the provider names.
 
@@ -142,12 +142,14 @@ Structured output guarantees valid JSON with the required fields of the right ty
 |---|---|---|---|---|
 | Refusal by Claude's safety checks | "the refusal message takes precedence over schema constraints" (D11) | The response must end with `end_turn` | `an_answer_that_did_not_end_normally_is_refused` (data set "refused by the safety checks") | 0 of 42 |
 | Answer cut off at `max_tokens` | "The output might be incomplete and not match your schema." (D11) | The same | The same (data set "cut off at max_tokens") | 0 of 42 |
-| Priority in another capitalisation, e.g. `"High"` | Capitalisation of enum values isn't guaranteed, and such an answer ends normally (D11) | Exact comparison, check `priority` | `an_invalid_answer_is_refused_not_repaired` (data set "a capitalised priority") | 0 of 42 |
+| Priority in another capitalisation, e.g. `"High"` | Capitalisation of enum values isn't guaranteed, and such an answer ends normally (D11) | During the runs: exact comparison, refused with check `priority`. Since the decision below: accepted and kept in lowercase | During the runs: `an_invalid_answer_is_refused_not_repaired` (data set "a capitalised priority"); now `a_priority_in_another_capitalisation_is_accepted_as_the_same_value` (3 data sets) | 0 of 42 |
 | Reason longer than 300 characters | The schema can't limit a text's length: `maxLength` is not supported (D11) | Length check, `reason_too_long` | The same (data set "a reason that is too long") | 0 of 42; the longest was 241 |
 | Empty or unreadable reason (only spaces, a NUL byte, invisible characters, a line break) | The schema only asks for a text | `reason_empty`, `reason_unreadable` | The same (5 data sets) | 0 of 42 |
-| Not JSON, missing or extra fields, wrong types, a priority outside the enum | Ruled out by structured output except in the cases above (D11); checked anyway | `not_json`, `fields`, `priority` | The same (7 data sets) | 0 of 42 |
+| Not JSON, missing or extra fields, wrong types, a priority outside the enum | Ruled out by structured output except in the cases above (D11); checked anyway | `not_json`, `fields`, `priority` | The same (10 data sets, 7 of them during the runs) | 0 of 42 |
 
-In this run no check had to step in: all 42 answers passed. That the checks work is shown by the tests with faked answers, not by this run. On capitalisation, D11 recommends comparing enum values case-insensitively; the app refuses such an answer instead, so the person would see "try again".
+In this run no check had to step in: all 42 answers passed. That the checks work is shown by the tests with faked answers, not by this run.
+
+**Decision (student, 2026-12-08, after the runs): a priority in another capitalisation is accepted.** D11 recommends comparing enum values case-insensitively ("Compare enum values case-insensitively"), while the app refused such an answer, so the person would have seen "try again" and every retry is another call. Since `50d48bc` (review fixes `29fc297`) the app lowercases the priority before the check, so `"High"` is kept as `high`. Nothing else is normalised: a priority with a leading space, a look-alike letter (a Cyrillic "і" in "hіgh") and a capitalised field name are still refused (data sets in `an_invalid_answer_is_refused_not_repaired`). The runs above used the exact comparison; no answer in them was capitalised (0 of 45 calls, the pilot included), so their numbers hold for the new check too. A capitalised priority now leaves no trace: the app keeps only the lowercase value, and its log line names no priority, so later runs can't count how often it happens (the student's decision; a flag can come with monitoring in Task 3).
 
 ### Not caught
 

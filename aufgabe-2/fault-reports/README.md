@@ -337,8 +337,9 @@ already holds results. The exit status is 1 when no valid answer arrived (e.g. a
    only these three fields to Claude, between
    `<report>` tags that the text can't close. Nothing about the account (such as its email address) is sent.
 3. Claude must answer with JSON in a fixed shape (`priority`: high/medium/low, `reason`: text). The server
-   checks the answer again: exactly these two fields, a known priority, and a reason of 1 to 300 characters.
-   A different answer, a refusal or a cut-off answer counts as no suggestion; nothing is repaired.
+   checks the answer again: exactly these two fields, a known priority (in any capitalisation, kept in lowercase,
+   as Anthropic recommends), and a reason of 1 to 300 characters. A different answer, a refusal or a cut-off answer
+   counts as no suggestion; nothing else is repaired.
 4. The server keeps the answer in the session, with a fingerprint of the text, and redirects back to the form.
    The suggested priority is pre-selected there.
 5. When the report is saved, the suggestion is stored with it, together with the model, the prompt version
