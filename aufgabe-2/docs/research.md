@@ -2006,7 +2006,7 @@ The three pages were saved with `curl` and read as Markdown. A Python script com
 
 ## 14 · Operation, costs and law (Part E)
 
-**Question.** Part E asks for the cost of a request and per month, the cost risk of an API key inside the app, which personal data reach the AI provider and where they are processed, and the EU AI Act risk class with its obligations; finding D2 adds whether a legal notice is required. Topics 2 (Anthropic) and 4 (AI Act) were read on 2026-11-22: this topic re-checks them and adds § 25 TDDDG (storage on the user's device) and § 5 DDG (legal notice).
+**Question.** Part E asks for the cost of a request and per month, the cost risk of an API key inside the app, which personal data reach the AI provider and where they are processed, and the EU AI Act risk class with its obligations; finding D2 adds whether a legal notice is required. Topics 2 (Anthropic) and 4 (AI Act) were read on 2026-11-22: this topic re-checks them and adds § 25 TDDDG (storage on the user's device), § 5 DDG and § 18(1) MStV (legal notice), Laravel's `XSRF-TOKEN` cookie and Firebase's browser record.
 
 All pages in this section were read on **2026-12-08** with plain HTTP GET requests (`curl`, no custom user agent) and saved unchanged; HTML pages and PDFs were converted to text for reading. EUR-Lex still answers automated requests with HTTP 202 and an empty body (response header `x-amzn-waf-action: challenge`), so the AI Act's legal text comes from the EU Publications Office (consolidated version of 27 July 2026; requested with `Accept: application/xhtml+xml` and `Accept-Language: eng`). Quotes are verbatim, shortened with "…"; German quotes have an English translation, which is ours, not an official one. A script compared every quote with the saved pages (see Note). Pages already cited keep their ID ("read again").
 
@@ -2029,8 +2029,8 @@ All pages in this section were read on **2026-12-08** with plain HTTP GET reques
 | § 5 DDG | A legal notice is required for "geschäftsmäßige, in der Regel gegen Entgelt angebotene digitale Dienste". The government drafts: "Entgelt" requires an economic consideration, offers without an economic background are no longer covered; "geschäftsmäßig" means a sustained activity. Student projects: not stated | DE8, DE11–DE13 |
 | § 18(1) MStV | Providers of online offers ("Telemedien") that don't serve exclusively personal or family purposes must keep name and address available; unlike a DDG digital service, a telemedium needn't be offered for payment. The state media authorities' guide: also offers for a "Teilöffentlichkeit (bspw. eine bestimmte Community)" without commercial aims; full surname, a first name, an address for legal documents; reachable within two clicks, not only after log-in. Supervised by the LFK in Baden-Württemberg; fine up to 50,000 euros. Student projects: not stated | DE14–DE20 |
 | Laravel's `XSRF-TOKEN` | Laravel sends the cookie "primarily … as a developer convenience" for JavaScript libraries; origin-only mode would drop the token check, and `Sec-Fetch-Site` is sent only over HTTPS | LV12 |
-| Firebase's heartbeat | The installed SDK keeps up to 30 entries in IndexedDB and sends them to Google in the `X-Firebase-Client` header with every Auth request | code |
-| Measurements | Live app: `/privacy`, `/login` and `/register` set the session cookie and `XSRF-TOKEN` (2 hours) on the first visit; `/login` creates the IndexedDB database `firebase-heartbeat-database` (a date and the Firebase SDK versions); nothing in localStorage or sessionStorage | measurement |
+| Firebase's heartbeat | The installed SDK adds at most one entry a day (up to 30) in IndexedDB; the next Auth request sends the unsent entries to Google in the `X-Firebase-Client` header, then they are deleted; the database and the date of the last sending stay | code |
+| Measurements | Live app before Part E's changes: `/privacy`, `/login` and `/register` set the session cookie and `XSRF-TOKEN` (2 hours) on the first visit; `/login` creates the IndexedDB database `firebase-heartbeat-database` (a date and the Firebase SDK versions); nothing in localStorage or sessionStorage. After the Part E deploy: only the session cookie; CSRF still enforced (locally) and signing in works (live) | measurement |
 
 ### Details
 
@@ -2144,7 +2144,8 @@ The Medienstaatsvertrag (MStV) is a treaty between the German states; the quotes
 | Fact | Quote (German) and our translation | Src |
 |---|---|---|
 | Duty | „Anbieter von Telemedien, die nicht ausschließlich persönlichen oder familiären Zwecken dienen, haben folgende Informationen leicht erkennbar, unmittelbar erreichbar und ständig verfügbar zu halten: 1. Name und Anschrift sowie 2. bei juristischen Personen auch Name und Anschrift des Vertretungsberechtigten." (Providers of telemedia that don't serve exclusively personal or family purposes must keep name and address easy to recognise, directly reachable and permanently available.) | DE14 |
-| Version | „Text gilt ab: 01.12.2025" (text in force from 1 December 2025); § 18(1) has the same wording as in 2020 | DE20, DE18 |
+| Version | „Text gilt ab: 01.12.2025" (text in force from 1 December 2025) | DE20 |
+| Same since 2020 | The treaty text of 2020 has § 18(1) word for word as today: „Anbieter von Telemedien, die nicht ausschließlich persönlichen oder familiären Zwecken dienen, haben folgende Informationen leicht erkennbar, unmittelbar erreichbar und ständig verfügbar zu halten" | DE21, DE14 |
 | Origin | „Im Übrigen entspricht § 18 dem bisherigen § 55 des Rundfunkstaatsvertrages." (Otherwise § 18 corresponds to the former § 55 of the Broadcasting Treaty.) | DE18 |
 | No payment needed | „setzt beispielsweise nicht voraus, dass ein Dienst in der Regel gegen Entgelt erbracht wird, wie es beim Begriff" … (A telemedium does not require, for example, that a service is normally provided for payment, unlike a "digital service".) | DE19 |
 | Who | „Bei Angeboten, die sich an die Allgemeinheit oder eine Teilöffentlichkeit (bspw. eine bestimmte Community) richten, ohne dass publizistische oder kommerzielle Ziele verfolgt werden, besteht nach § 18 Abs. 1 MStV die Pflicht zur Angabe eines" … „Eine Ausnahme besteht nur für Angebote, die rein persönlichen oder familiären Zwecken dienen." (Offers for the public or part of it, e.g. a community, without journalistic or commercial aims need a "simple" legal notice; the only exception is purely personal or family offers.) | DE16 |
@@ -2170,7 +2171,8 @@ Read in the installed code (`node_modules`, `@firebase/app` 0.16.7, `@firebase/a
 | Fact | Code | Src |
 |---|---|---|
 | Size | `const MAX_NUM_STORED_HEARTBEATS = 30;` (`@firebase/app`, `index.esm.js`) | code |
-| Read and sent | `getHeartbeatsHeader()` reads the stored entries and returns them as a base64 string, then stores the date of sending; `_getAdditionalHeaders()` ("Additional headers on every request") adds it as `X-Firebase-Client` (`@firebase/auth`) | code |
+| One a day | `triggerHeartbeat()` adds no entry if one for today exists or if today's entries were already sent (`lastSentHeartbeatDate`) (`@firebase/app`) | code |
+| Read, sent, deleted | `getHeartbeatsHeader()` returns `''` when there is nothing unsent; otherwise it returns the entries as a base64 string, stores the date of sending and overwrites the stored entries with the unsent rest, usually none; `_getAdditionalHeaders()` ("Additional headers on every request") adds the string as `X-Firebase-Client` only if it isn't empty (`@firebase/auth`) | code |
 
 #### Measurements (2026-12-08, the live app, revision `fault-reports-00004-h6j`)
 
@@ -2178,6 +2180,9 @@ Read in the installed code (`node_modules`, `@firebase/app` 0.16.7, `@firebase/a
 |---|---|---|
 | Cookies | `GET /privacy`, `/login` and `/register` without cookies: each response sets `XSRF-TOKEN` (`secure`, `samesite=lax`, readable by JavaScript) and the session cookie `fault-reports-app-session` (`secure`, `httponly`, `samesite=lax`), both with `Max-Age=7200` (2 hours); `/up` sets none; `/` redirects to `/login` | measurement |
 | After the Part E deploy | 2026-12-08 20:45 UTC, revision `fault-reports-00005-p2p` (`627757d`): `GET /login`, `/privacy`, `/legal-notice` and `/forgot-password` set only `fault-reports-app-session`, no `XSRF-TOKEN`; `/legal-notice` answers 200; the footer link "Legal notice (Impressum)" is on `/login` and on a 404 page; the privacy notice has the new sentence on Firebase's record | measurement |
+| CSRF without the cookie (local) | 2026-12-08, the app with Part E's changes on 127.0.0.1:8001: a form post to `/login` with the hidden token → 302 (the CSRF check passed; the sign-in itself was refused for a fake token); without a token → 419; with `Sec-Fetch-Site: cross-site` → 419 | measurement |
+| Sign-in on the live app | 2026-12-08 20:47:07 UTC, revision `fault-reports-00005-p2p`: the student signed in with a real account; the request log shows `POST /login` → 302, and the student landed on the reports list | measurement |
+| Secret versions | 2026-12-08: `APP_KEY` 1, `DB_URL` 1 and 2, `ANTHROPIC_API_KEY` 1, all enabled (`gcloud secrets versions list`, names and states only) | measurement |
 | Browser storage | Headless Chrome after opening `/login`: one IndexedDB database `firebase-heartbeat-database` with the store `firebase-heartbeat-store`, holding the date of the last heartbeat sent and entries of a date and the SDK versions (`fire-core/0.16.7 … fire-auth/1.13.11`), no user identifier; localStorage and sessionStorage empty | measurement |
 
 ### Sources
@@ -2230,6 +2235,7 @@ Read in the installed code (`node_modules`, `@firebase/app` 0.16.7, `@firebase/a
 - DE18 https://rundfunkkommission.rlp.de/fileadmin/rundfunkkommission/Dokumente/Medienpolitik/Medienstaatsvertrag_Begru__ndung.pdf (official justification of the MStV, 2020)
 - DE19 https://rundfunkkommission.rlp.de/fileadmin/rundfunkkommission/Dokumente/Staatsvertraege_und_andere_Dokumente/5._MAEStV_Begruendung.pdf (justification of the 5th amending treaty)
 - DE20 https://www.gesetze-bayern.de/Content/Document/MStV (MStV, version in force from 1 December 2025)
+- DE21 https://rundfunkkommission.rlp.de/fileadmin/rundfunkkommission/Dokumente/Medienpolitik/Medienstaatsvertrag.pdf (the treaty text of 2020)
 - LV12 https://laravel.com/docs/13.x/csrf (served as Markdown at https://laravel.com/php/docs/13.x/csrf.md)
 
 ### Contradictions in the official pages

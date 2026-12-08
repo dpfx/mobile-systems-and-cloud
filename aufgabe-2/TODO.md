@@ -54,7 +54,7 @@ Deliverables from `../aufgabe-2.pdf` (pages 8–9) and the general rules (pages 
 - [x] EU AI Act: risk class and resulting obligations: `docs/operations.md` (interpretation: not high-risk; Art. 50 label and marking, `d9af874`; Art. 4)
 
 ## AI log (`docs/ai-log.md`, max. one page)
-- [ ] Template table (page 4 of the PDF) and answers: where the AI saved time; where it made errors and how they were noticed (source: `docs/ai-errors.md`)
+- [x] Template table (page 4 of the PDF) and answers: where the AI saved time; where it made errors and how they were noticed (source: `docs/ai-errors.md`): `docs/ai-log.md`, reviewed by the student on 2026-12-08
 
 ## Submission
 - [ ] Source code (client and backend, without keys) as a link to the Git repo (public, so the lecturer can read it) or as a ZIP without build folders, `node_modules` or virtual environments

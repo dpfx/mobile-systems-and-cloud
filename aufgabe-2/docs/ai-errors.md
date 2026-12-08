@@ -66,3 +66,24 @@ Categories: **Build** (build configuration, dependencies), **Code** (app code), 
 - **How it was noticed:** in the session-start checks of step 6c, `db:show --env=production` showed host `127.0.0.1`. The AI then checked which database the connection really reached (Neon: Postgres 18.7, 3 users, 2 reports; locally 7 users, 11 reports) and read the command's code.
 - **Impact:** a check in the README that can't do its job, which is to keep an admin command away from the local database. Followed literally, it reports a host other than Neon's every time. Both databases were in their expected state, so no command is known to have reached the wrong one.
 - **Correction:** the README now prints the host the connection really uses (`DB::connection()->getConfig("host")`); run on 2026-12-07, it showed Neon's host with `--env=production` and `127.0.0.1` without. A check goes into the docs only after it has been run against the real setup.
+
+## 10 · 2026-12-08 · Tooling · Timed the Part D run with the system clock
+
+- **What the AI did:** it timed the whole `ai:evaluate` run in the shell, with `date` before and after (65.4 s), and wrote that into `evaluation.md` as the time of the full run, without comparing it with the per-call times the script records with PHP's `hrtime`.
+- **How it was noticed:** the fact-check sub-agent of the Part D docs (F1) added up the 42 per-call times in `results.jsonl`: 66.93 s, more than the shell's time for the whole run, which contains them.
+- **Impact:** a wrong number in a committed doc (`a26fb18`); no other result depended on it.
+- **Correction:** `c2659ec` uses the script's per-call times (5.16 s and 66.93 s) and says why the shell's time isn't used. Durations come from the script's own timer, not from the system clock.
+
+## 11 · 2026-12-08 · Reasoning · Wrote "not seen" for reasons that went beyond their reports
+
+- **What the AI did:** in `evaluation.md` ("Not caught"), after reading the 42 reasons, it wrote that a reason which sounds right but doesn't fit the report was "not seen". `edge-german` runs 1 and 3 assumed that the lecture could be moved, which the report doesn't say, and `borderline-toilet` run 1 called the broken toilet one of "three working toilets".
+- **How it was noticed:** the fact-check sub-agent of the Part D docs (F2).
+- **Impact:** one of the weaknesses the PDF asks about was understated in a committed doc (`a26fb18`).
+- **Correction:** `c2659ec`: "Partly seen", with both examples.
+
+## 12 · 2026-12-08 · Reasoning · Described Firebase's record in the browser wrongly, twice
+
+- **What the AI did:** first it wrote in the privacy notice that the app "doesn't read" Firebase's IndexedDB record (`d9af874`), although Firebase's code, which the app loads, reads it and sends it to Google. In the correction it wrote that the record stays in the browser and is sent with every Auth request (`627757d`, `8102c8e`), from a partial reading of the SDK: Firebase adds at most one entry a day, sends the unsent entries with the next Auth request and then deletes them.
+- **How it was noticed:** the review of the Part E code step (R1) and the fact-check of the Part E docs (F2), both by reading the installed SDK.
+- **Impact:** the second, inexact sentence was live in the privacy notice from the deploy at 20:45 UTC until the correction was deployed, and in `research.md` and `operations.md`.
+- **Correction:** `a8fa9b2` (privacy notice) and the fact-check fixes (`research.md` topic 14, `operations.md`) describe the code as it is. Claims about a library's behaviour are made only from its whole method bodies (as after error 6).
