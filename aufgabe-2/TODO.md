@@ -60,7 +60,7 @@ Deliverables from `../aufgabe-2.pdf` (pages 8–9) and the general rules (pages 
 - [x] Source code (client and backend, without keys) as a link to the Git repo (public, so the lecturer can read it) or as a ZIP without build folders, `node_modules` or virtual environments: the link to the public repo on the title page, pinned to the tag `aufgabe-2-submission` (page 9 allows a link instead of a ZIP)
 - [x] PDF: findings list, evidence and comparison with the AI review, architecture comparison and drawing, screenshots (app: entry form, AI suggestion, list; cloud console: database, authentication), evaluation, Part E, AI log: `submission/` (condensed from `docs/`; `build.sh`, pandoc + WeasyPrint), fact-checked (`446a790`), spell check (aspell)
 - [x] Links in the PDF pinned to the tag `aufgabe-2-submission`
-- [ ] Tag `aufgabe-2-submission` created and pushed (by the student)
+- [x] Tag `aufgabe-2-submission` created and pushed (by the student), on `0042a9d`; all 44 links in the PDF answer 200
 - [x] Environment info (platform, cloud services, model): on the title page (`submission/environment.md`)
-- [ ] Title page with name and matriculation number (student: `submission/title.local.yaml`, then `build.sh`); file name `aufgabe_2_<surname>.pdf` (set by `build.sh`)
-- [ ] Upload to Ilias
+- [x] Title page with name and matriculation number (student: `submission/title.local.yaml`, then `build.sh`); file name `aufgabe_2_<surname>.pdf` (set by `build.sh`)
+- [x] Upload to Ilias (by the student, 2026-12-08)
