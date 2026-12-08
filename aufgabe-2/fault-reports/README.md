@@ -276,6 +276,24 @@ If a person registers a new Firebase account with an email address an older acco
 after deleting their Firebase account), sign-in is refused with a message and a log warning. There is no command
 to link the old account to the new one yet.
 
+### Evaluating the AI suggestion
+
+`evaluation/testset.json` holds invented fault reports, each with the priority it should get. `ai:evaluate` sends
+each case several times through the same code the app uses (`PrioritySuggester`: prompt, schema and validation) and
+scores the answers: valid answers, agreement with the expected priority, the same priority in every run, and text
+an answer must not contain (e.g. a phone number a prompt injection asks for). It skips the AI switch and the rate
+limits, and **every call costs money**, so without `--yes` it only shows how many calls it would make:
+
+```bash
+php artisan ai:evaluate                                  # the plan: cases × runs = calls; nothing is sent
+php artisan ai:evaluate --yes                            # all cases, 3 runs each
+php artisan ai:evaluate --case=edge-german --runs=1 --yes  # one case, one run
+```
+
+It needs `ANTHROPIC_API_KEY` and refuses a test set with a case the app's form would refuse (too long, control
+characters). The results go to `storage/app/evaluation/<time>/` (not in Git): `results.jsonl`, one line per run,
+and `summary.md`; `--out` names another folder.
+
 ## Where things are
 
 | File | What it does |
@@ -293,7 +311,8 @@ to link the old account to the new one yet.
 | `app/Policies/FaultReportPolicy.php`, `app/Providers/AppServiceProvider.php` | Who may open which report, and who may set its final priority and status |
 | `app/Http/Controllers/RegistrationController.php`, `app/Policies/UserPolicy.php` | The facility team's list of registrations waiting for approval |
 | `app/Enums/` | The allowed values for roles, account status, priorities and report status |
-| `app/Console/Commands/` | The admin commands `user:role`, `user:status`, `ai:on` and `ai:off` |
+| `app/Console/Commands/` | The admin commands `user:role`, `user:status`, `ai:on`, `ai:off` and `ai:evaluate` |
+| `evaluation/testset.json` | The test set for `ai:evaluate`: invented reports with the expected priority |
 | `app/Http/Controllers/FaultReportController.php` | List, form, suggestion, saving, detail, and the facility team's priority and status |
 | `app/Services/PrioritySuggester.php` | The call to Claude and the check of its answer |
 | `config/limits.php`, `app/Providers/AppServiceProvider.php` | The rate limits for the suggestion, saving and sign-in |
