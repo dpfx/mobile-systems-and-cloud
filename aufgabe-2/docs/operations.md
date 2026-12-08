@@ -23,8 +23,8 @@ Facts come from `research.md` (source IDs in brackets; topic 14 was read on 2026
 | Question | Answer |
 |---|---|
 | Tokens per request | One suggestion in production: **613 input and 66 output tokens** (2026-12-07). Part D, 42 calls: median 598 / 64.5, range 554–879 / 53–96 |
-| Monthly cost, 50 users × 20 requests a day | **About $2.76** at the Part D median (30,000 requests, Claude Haiku 5.5 at $0.10 / $0.50 per million tokens); at most about $18 if every answer used the whole output limit. The app's own cap (300 suggestions a day for everyone) would refuse 700 of the 1,000 daily requests; at the cap: about $0.83, at most about $5.40 |
-| Cloud costs | Within the free tiers and the Free Trial (estimate) |
+| Monthly cost, 50 users × 20 requests a day | **About $2.76** at the Part D median (30,000 requests, Claude Haiku 5.5 at $0.10 / $0.50 per million tokens); about $18 in a worst case like the longest test case with every answer using the whole output limit (not a hard upper bound, see below). The app's own cap (300 suggestions a day for everyone) would refuse 700 of the 1,000 daily requests; at the cap: about $0.83, about $5.40 in that worst case |
+| Cloud costs | Within the free tiers and the Free Trial, except possibly Cloud Run's CPU: at most about $0.25 a month (estimate) |
 | Key in the app | Anyone can read it and run any model on the owner's bill. Example, Start tier (the lowest tier with published limits): up to about **$16 a minute** with one model, so the tier's monthly cap of $500 is gone in about half an hour |
 | Personal data to Anthropic | Only when someone clicks "Suggest priority": title, location and description. Free text can name people; no name, e-mail address or account data |
 | Where processed | Anthropic, "global" (any geography; no EU option), stored in the US; under the Commercial Terms with a data processing addendum and EU Standard Contractual Clauses |
@@ -40,7 +40,7 @@ The app records the `usage` field of every answer: input and output tokens are s
 
 | Measurement | Input tokens | Output tokens | Source |
 |---|---|---|---|
-| One suggestion in production, 2026-12-07 ("Water dripping from the ceiling") | 613 | 66 | `research.md` topic 12, "Real AI calls"; the title in screenshot `screenshots/app-2-ai-suggestion.png` |
+| One suggestion in production, 2026-12-07 ("Water dripping from the ceiling"; the same report again on 2026-12-08 for screenshot 2, with the same counts) | 613 | 66 | `research.md` topic 12, "Real AI calls"; screenshot `screenshots/app-2-ai-suggestion.png` (the call of 2026-12-08) |
 | Part D, 42 calls (min / median / max) | 554 / 598 / 879 | 53 / 64.5 / 96 | `evaluation.md`; `evaluation/2026-12-08T172722Z/` |
 
 About 550 of the input tokens are the system prompt, the schema and the tags (the shortest report, "Light" / "Room 3" / "Not working.", used 554); the rest is the report. The output tokens include Claude's thinking ("Tokens Claude uses while thinking (billed as output tokens)", D13). The app uses no prompt caching, so no cache prices apply.
@@ -57,7 +57,7 @@ Prices: Claude Haiku 5.5, prompts up to 100,000 tokens: $0.10 per million input 
 | At the app's cap, median | $0.0000921 | 9,000 | $0.83 |
 | At the app's cap, worst case | $0.000600 | 9,000 | $5.40 |
 
-Assumptions: 50 users × 20 requests = 1,000 requests a day, 30 days. The worst case is not reached in practice: the longest answer in Part D used 96 of the 1,024 output tokens. The form allows up to 1,200 characters (title and location 100, description 1,000), a little more than the longest test case (965 characters of description), so the input can be somewhat larger than 879 tokens (estimate).
+Assumptions: 50 users × 20 requests = 1,000 requests a day, 30 days. The worst case is not reached in practice: the longest answer in Part D used 96 of the 1,024 output tokens. The form allows up to 1,200 characters (title and location 100, description 1,000), a little more than the longest test case (965 characters of description), so the input can be larger than 879 tokens, and text in other scripts or with emoji needs more tokens per character: the worst case is not a hard upper bound (estimate).
 
 **The PDF's example exceeds the app's own limits.** The app allows 30 suggestions a day per person (enough for 20) but only 300 a day for all people together (`config/limits.php`, Part C step 4), an upper bound for the AI's daily cost. 1,000 requests a day would mean 700 refused ones ("AI suggestions are not available right now"). To serve the example, `ai_suggestions_per_day_total` would have to be raised to at least 1,000; the cost then follows the table above (about $2.76 a month). Moving this cap into an environment variable, so that it can change without a new image, is a candidate for Task 3.
 
@@ -65,14 +65,14 @@ Assumptions: 50 users × 20 requests = 1,000 requests a day, 30 days. The worst 
 
 | Service | Free amount | Use at 50 users × 20 requests (estimate) | Src |
 |---|---|---|---|
-| Cloud Run | 2 million requests, 180,000 vCPU-seconds and 360,000 GB-seconds per month | Requests: 30,000 suggestions plus page views, well below 2 million. CPU: even if every suggestion occupied a whole vCPU for 2 seconds, 60,000 vCPU-seconds (Part D: median 1.67 s per call) | G1, G11 |
-| Cloud Logging | First 50 GiB per project and month | Request log entries average 1,233 bytes (measured). Assuming about 6 to 7 requests per suggestion (form, suggestion and its redirect, saving and its redirect, list), 30,000 suggestions mean about 200,000 entries ≈ 0.25 GB | G92, topic 12 |
+| Cloud Run | 2 million requests, 180,000 vCPU-seconds and 360,000 GB-seconds per month | Requests: up to about 870,000 with the page views and their files (see Cloud Logging), below 2 million. CPU: at the one production measurement of 6.35 s per suggestion request (one sample, topic 12) and the default of 1 vCPU (topic 12), 30,000 suggestions take at most about 190,500 vCPU-seconds if each request is billed on its own, about 10,500 over the free amount: about $0.25 a month at $0.000024 per vCPU-second; at the app's cap (9,000 suggestions) about 57,000 | G1, G11 |
+| Cloud Logging | First 50 GiB per project and month | Request log entries average 1,233 bytes (measured). Assuming one suggestion goes form, suggestion and its redirect, saving and its redirect, list (5 requests and 3 page views), and each page view loads up to 8 files (CSS, JavaScript, 6 font files; measured, topic 14), 30,000 suggestions mean up to about 870,000 entries ≈ 1.1 GB | G92, topic 12 |
 | Artifact Registry | 0.5 GB storage | 224.0 MB (4 versions) after the Part E deploy; the cleanup policy deletes older versions | G18, topic 12 |
 | Secret Manager | 6 secret versions | 4 (measured: APP_KEY 1, DB_URL 2, ANTHROPIC_API_KEY 1, all enabled) | G15, topic 14 |
 | Neon (database) | 100 CU-hours per project and month, 1 GB storage | Not measured: the compute scales to zero after 5 minutes without use, so the hours depend on how the day's requests spread | N2 |
 | Firebase Authentication (Spark) | "No-cost up to 50K MAUs" (listed under Identity Platform) | 50 users | F1 |
 
-The project runs on a Free Trial billing account with a budget alert and a spend cap for Cloud Run; whether Google enforces the cap on a Free Trial account isn't stated (`implementation.md`). *Interpretation:* at this load the cloud costs nothing; Neon's compute hours are the one value to watch.
+The project runs on a Free Trial billing account with a budget alert and a spend cap for Cloud Run; whether Google enforces the cap on a Free Trial account isn't stated (`implementation.md`). *Interpretation:* at this load the cloud costs nothing or a few cents (Cloud Run's CPU, above); Neon's compute hours are the other value to watch.
 
 ### Cost risk of a key in the app
 
@@ -84,7 +84,7 @@ Our app keeps the key on the server (Secret Manager in production); the browser 
 
 **Example (Start tier, the lowest tier with published limits; not our account):** Claude Opus 5.5 allows 2,000,000 input and 400,000 output tokens per minute at Start (D7), at $4 and $20 per million (D12): 2 × $4 + 0.4 × $20 = **$16 a minute**, about $960 an hour. The Start cap of $500 is used up after about 31 minutes; each model class has its own limits, so several classes at once go faster. Ramp limits cap how fast usage on a model can grow (D7), which can slow the start; the page gives no numbers. One minute of such abuse costs as much as about 174,000 of our suggestions ($16 / $0.0000921). After the cap is reached, the API pauses until the next month (D7), so the app's real users lose the AI suggestion too.
 
-**What the chosen design does instead (V2):** the key stays on the server; every suggestion goes through the app's checks and limits (5 a minute and 30 a day per person, 300 a day for everyone, only for approved accounts; input at most 1,200 characters; `max_tokens` 1,024). The AI cost is therefore bounded by the app at about $5.40 a month in the worst case (table above), however the browser is used. Anthropic offers App Attest for apps without a key inside, but only for iOS and macOS (D6).
+**What the chosen design does instead (V2):** the key stays on the server; every suggestion goes through the app's checks and limits (5 a minute and 30 a day per person, 300 a day for everyone, only for approved accounts; input at most 1,200 characters; `max_tokens` 1,024). The app therefore keeps the AI cost at about $5.40 a month in the worst case of the table above (not a hard upper bound, see there), however the browser is used. Anthropic offers App Attest for apps without a key inside, but only for iOS and macOS (D6).
 
 ## Privacy
 
@@ -111,7 +111,7 @@ The other services, for completeness (details in the privacy notice and `researc
 
 | Measure | Where |
 |---|---|
-| Data minimisation: only the three report fields, never account data | `PrioritySuggester::reportText()`; test `the_report_is_sent_between_tags_that_its_text_cannot_close` |
+| Data minimisation: only the three report fields, never account data | `PrioritySuggester::suggest()` takes only title, location and description, and the controller passes only these three validated fields (`FaultReportController`); `PrioritySuggester::reportText()` builds the message from them (test `the_report_is_sent_between_tags_that_its_text_cannot_close`: the message is only the report between its tags) |
 | Optional and on request only: no click, no transfer | Report form; the form works without the AI |
 | Information before the transfer: the form says "Let the AI suggest a priority … The AI's suggestion can be wrong"; the privacy notice names Anthropic, the data sent, the USA and the legal basis | `create.blade.php`, `/privacy` (Part C step 5b) |
 | No report text in the AI's log lines: a successful suggestion logs IDs and token counts, a failed one the name of the failed check, never the answer's text (which can repeat the report). Database error messages are logged without the SQL's values, but the database's own message can still quote a row (README) | `PrioritySuggester`; review R1 of Part D |
@@ -157,7 +157,7 @@ Not asked by the PDF, but part of the privacy notice: storing or reading informa
 | Obligation | Applies since | What the app does |
 |---|---|---|
 | **Art. 50(1):** people who "interact directly" with an AI system must be told so, "unless this is obvious" (E13). The guidelines count "a one-time exchange (e.g. single prompt followed with a single reply)" and name an "AI hotline for incidents, fraud or other reporting" (E16) | 2 August 2026 | Before the first click the form says "Let the AI suggest a priority, then keep it or choose another one. The AI's suggestion can be wrong"; since `d9af874` the suggestion box is headed "AI suggestion" (*interpretation:* this meets the "clear and distinguishable" information "at the latest at the time of the first interaction", Art. 50(5), E13) |
-| **Art. 50(2):** providers of systems "generating synthetic … text content" mark the outputs "in a machine-readable format and detectable as artificially generated" (E13). The guidelines exclude "single words … data labels" and JSON (E16) | 2 August 2026 | *Interpretation:* the priority is a single word, the reason a one-sentence text; whether a short reason shown inside the app counts as "synthetic … text" is not stated (topic 14, gaps). Since `d9af874` the reason carries `data-ai-generated="true"` in the page on the form and on the report page. This is a simple marking; how text should be marked to be "effective, interoperable, robust and reliable" was not researched, so it is not claimed to meet that standard |
+| **Art. 50(2):** providers of systems "generating synthetic … text content" mark the outputs "in a machine-readable format and detectable as artificially generated" (E13). The guidelines exclude "single words … data labels" and JSON (E16) | 2 August 2026 (Art. 111(4)'s transition for Art. 50(2) (to 2 December 2026) covers only systems placed on the market before 2 August 2026; this app went live in December 2026 (E13)) | *Interpretation:* the priority is a single word, the reason a one-sentence text; whether a short reason shown inside the app counts as "synthetic … text" is not stated (topic 14, gaps). Since `d9af874` the reason carries `data-ai-generated="true"` in the page on the form and on the report page. This is a simple marking; how text should be marked to be "effective, interoperable, robust and reliable" was not researched, so it is not claimed to meet that standard |
 | **Art. 4:** providers and deployers "take measures to support the development of AI literacy of their staff and other persons dealing with the operation and use of AI systems on their behalf" (E13) | 2 February 2025 (E20) | In the app: the notices that the suggestion can be wrong, and the facility team's final decision. For real use, the facility team would need a short briefing on what the suggestion is and isn't (open); the Part D results (`evaluation.md`) are a basis for it |
 | Art. 50(4) (deployers disclosing AI text "published with the purpose of informing the public") | — | Not applicable: the reasons are not published |
 | High-risk obligations (Annex III) | 2 December 2027 (E13) | Not applicable (above) |

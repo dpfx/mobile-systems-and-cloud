@@ -58,7 +58,7 @@ Assumptions:
 - **V1 +** Shortest path: browser to AI service.
 - **V2 o** One more hop: browser, backend, AI service. On some platforms also a cold start: Render's free web services spin down after 15 minutes without traffic and take "about one minute" to start (R1); Cloud Run can scale to zero (G4). With a running instance the extra hop is small against the model's answer time (estimate; to be checked with timings from the Part D runs).
 - **V3 o** One more hop through Firebase's proxy (L6); no cold start of own code (interpretation).
-- **Measured later** (Parts C and D; not part of the rating above): the seconds per call from the developer's machine in [`evaluation.md`](evaluation.md), one suggestion in production in [`research.md`](research.md) topic 12 ("Real AI calls").
+- **Measured later** (after Part E; not part of the rating above): the extra hop was not measured on its own. Part D timed the Claude calls from the developer's machine, without the backend: median 1.67 s per call ([`evaluation.md`](evaluation.md)). In production, one suggestion request took 6.35 s on the server (2026-12-08, one sample, including the app's own work; [`research.md`](research.md) topic 12, "Real AI calls"). So the estimate above is not confirmed; the difference was not analysed.
 
 ### Development effort
 

@@ -1728,7 +1728,7 @@ RUN sed -ri -e 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf
 
 #### Checks on the deployed service (step 6c)
 
-Measured on 2026-12-07 on the deployed service (revisions `fault-reports-00002` and `fault-reports-00003`); every command was read-only except the two requests in the first row. IP addresses, host names and IDs are not reproduced here.
+Measured on 2026-12-07 on the deployed service (revisions `fault-reports-00002` and `fault-reports-00003`); later additions are dated in their rows; every command was read-only except the two requests in the first row and the real AI calls (row "Real AI calls", with the AI switched on only for them). IP addresses, host names and IDs are not reproduced here.
 
 | Fact | Measurement | Src |
 |---|---|---|
@@ -2075,6 +2075,7 @@ All pages in this section were read on **2026-12-08** with plain HTTP GET reques
 |---|---|---|
 | Consolidated text | "02024R1689 — EN — 27.07.2026 — 001.001"; "This text is meant purely as a documentation tool and has no legal effect." | E13 |
 | Omnibus | "REGULATION (EU) 2026/1744 OF THE EUROPEAN PARLIAMENT AND OF THE COUNCIL of 8 July 2026"; Art. 4: "This Regulation shall enter into force on the third day following that of its publication in the Official Journal of the European Union." | E14 |
+| AI system (Art. 3(1)) | "… infers, from the input it receives, how to generate outputs such as predictions, content, recommendations, or decisions …" (checked 2026-12-08 against the EUR-Lex HTML of the consolidated text) | E13 |
 | Provider (Art. 3(3)) | "‘provider’ means a natural or legal person, public authority, agency or other body that develops an AI system" … "places it on the market or puts the AI system into service under its own name or trademark, whether for payment or free of charge;" | E13 |
 | Deployer (Art. 3(4)) | "‘deployer’ means a natural or legal person, public authority, agency or other body using an AI system under its authority except where the AI system is used in the course of a personal non-professional activity;" | E13 |
 | Putting into service (Art. 3(11)) | "‘putting into service’ means the supply of an AI system for first use directly to the deployer or for own use in the Union for its intended purpose;" | E13 |
@@ -2091,6 +2092,7 @@ All pages in this section were read on **2026-12-08** with plain HTTP GET reques
 | Draft status | "Disclaimer: These Guidelines are still a draft document." Policy page (last update 1 December 2026): "Feedback received is going to be incorporated in the final version of the guidelines before adoption by the Commission." | E18, E22 |
 | Art. 50(1) | "Providers shall ensure that AI systems intended to interact directly with natural persons are designed and developed in such a way that the natural persons concerned are informed that they are interacting with an AI system, unless this is obvious from the point of view of a natural person who is reasonably well-informed, observant and circumspect, taking into account the circumstances and the context of use." | E13 |
 | Art. 50(2) | "Providers of AI systems, including general-purpose AI systems, generating synthetic audio, image, video or text content, shall ensure that the outputs of the AI system are marked in a machine-readable format and detectable as artificially generated or manipulated." | E13 |
+| Art. 50(2), transition (Art. 111(4), new) | "Providers of AI systems, including general-purpose AI systems, generating synthetic audio, image, video or text content, that have been placed on the market before 2 August 2026 shall take the necessary steps in order to comply with Article 50(2) by 2 December 2026"; Art. 113: "It shall apply from 2 August 2026" (checked 2026-12-08 against the EUR-Lex HTML of the consolidated text). This is the "Article 50(2) transition" in E4's timeline (topic 4) | E13 |
 | Art. 50(5) | "The information referred to in paragraphs 1 to 4 shall be provided to the natural persons concerned in a clear and distinguishable manner at the latest at the time of the first interaction or exposure." | E13 |
 | Guidelines, status | "These Guidelines are non-binding." | E16 |
 | Guidelines, interaction | "The interaction may be a one-time exchange (e.g. single prompt followed with a single reply)" | E16 |
@@ -2174,7 +2176,7 @@ Read in the installed code (`node_modules`, `@firebase/app` 0.16.7, `@firebase/a
 | One a day | `triggerHeartbeat()` adds no entry if one for today exists or if today's entries were already sent (`lastSentHeartbeatDate`) (`@firebase/app`) | code |
 | Read, sent, deleted | `getHeartbeatsHeader()` returns `''` when there is nothing unsent; otherwise it returns the entries as a base64 string, stores the date of sending and overwrites the stored entries with the unsent rest, usually none; `_getAdditionalHeaders()` ("Additional headers on every request") adds the string as `X-Firebase-Client` only if it isn't empty (`@firebase/auth`) | code |
 
-#### Measurements (2026-12-08, the live app, revision `fault-reports-00004-h6j`)
+#### Measurements (2026-12-08, the live app, revisions `fault-reports-00004-h6j` to `fault-reports-00006-jss`)
 
 | Fact | Measurement | Src |
 |---|---|---|
@@ -2182,7 +2184,8 @@ Read in the installed code (`node_modules`, `@firebase/app` 0.16.7, `@firebase/a
 | After the Part E deploy | 2026-12-08 20:45 UTC, revision `fault-reports-00005-p2p` (`627757d`): `GET /login`, `/privacy`, `/legal-notice` and `/forgot-password` set only `fault-reports-app-session`, no `XSRF-TOKEN`; `/legal-notice` answers 200; the footer link "Legal notice (Impressum)" is on `/login` and on a 404 page; the privacy notice has the new sentence on Firebase's record | measurement |
 | CSRF without the cookie (local) | 2026-12-08, the app with Part E's changes on 127.0.0.1:8001: a form post to `/login` with the hidden token → 302 (the CSRF check passed; the sign-in itself was refused for a fake token); without a token → 419; with `Sec-Fetch-Site: cross-site` → 419 | measurement |
 | Sign-in on the live app | 2026-12-08 20:47:07 UTC, revision `fault-reports-00005-p2p`: the student signed in with a real account; the request log shows `POST /login` → 302, and the student landed on the reports list | measurement |
-| After the fix deploy | 2026-12-08, revision `fault-reports-00006-jss` (image `app:32e42f9`, which contains the fix `a8fa9b2`; revision created 21:18:54 UTC, after the job `migrate` had run from 21:18:11 to 21:18:49 UTC: "Nothing to migrate."): the privacy notice has the corrected sentence ("Firebase's code sends the stored entries to Google with the next sign-in, registration or password-reset request and then deletes them"); `GET /login`, `/privacy`, `/legal-notice` and `/forgot-password` still set only `fault-reports-app-session`; the footer link "Legal notice (Impressum)" is on `/login` and on a 404 page; the revision uses `APP_KEY` 1, `DB_URL` 2, `ANTHROPIC_API_KEY` 1 and serves 100 % of the traffic | measurement |
+| After the fix deploy | 2026-12-08, revision `fault-reports-00006-jss` (image `app:32e42f9` = `1e6a…`, which contains the fix `a8fa9b2`; revision created 21:18:54 UTC, after the job `migrate` had run from 21:18:11 to 21:18:49 UTC: "Nothing to migrate."; checks at 21:19 UTC): the privacy notice has the corrected sentence ("Firebase's code sends the stored entries to Google with the next sign-in, registration or password-reset request and then deletes them"); `GET /login`, `/privacy`, `/legal-notice` and `/forgot-password` still set only `fault-reports-app-session`; the footer link "Legal notice (Impressum)" is on `/login` and on a 404 page; the revision takes `APP_KEY` 1, `DB_URL` 2 and `ANTHROPIC_API_KEY` 1 from Secret Manager and serves 100 % of the traffic | measurement |
+| Requests per page view | 2026-12-08 21:24–21:27 UTC, revision `fault-reports-00006-jss`, headless Chrome (the screenshots of Part C), request log: each of the 6 page views loaded 8 files (the app's CSS and JavaScript, 6 font files), each answered 200 and logged; the 2 sign-in pages also loaded `login-*.js` | measurement |
 | Secret versions | 2026-12-08: `APP_KEY` 1, `DB_URL` 1 and 2, `ANTHROPIC_API_KEY` 1, all enabled (`gcloud secrets versions list`, names and states only) | measurement |
 | Browser storage | Headless Chrome after opening `/login`: one IndexedDB database `firebase-heartbeat-database` with the store `firebase-heartbeat-store`, holding the date of the last heartbeat sent and entries of a date and the SDK versions (`fire-core/0.16.7 … fire-auth/1.13.11`), no user identifier; localStorage and sessionStorage empty | measurement |
 
@@ -2206,7 +2209,7 @@ Read in the installed code (`node_modules`, `@firebase/app` 0.16.7, `@firebase/a
 - D21 https://platform.claude.com/docs/en/build-with-claude/fast-mode (read, not quoted here)
 - D22 https://platform.claude.com/docs/en/models/overview
 - E1, E4–E12 as in topic 4 (read again)
-- E13 https://publications.europa.eu/resource/celex/02024R1689-20260727 (consolidated text, 27.07.2026)
+- E13 https://publications.europa.eu/resource/celex/02024R1689-20260727 (consolidated text, 27.07.2026); Art. 3(1), 111(4) and 113 read again on 2026-12-08 at https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02024R1689-20260727
 - E14 https://publications.europa.eu/resource/celex/32026R1744 (Regulation (EU) 2026/1744)
 - E15 https://publications.europa.eu/resource/celex/32024R1689 (original text of 2024, for comparison; not quoted here)
 - E16 https://ec.europa.eu/newsroom/dae/redirection/document/131215 (guidelines on the transparency obligations, C(2026) 7702 final, 5.11.2026)

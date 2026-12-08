@@ -10,7 +10,7 @@ The app records the `usage` field of every answer: input and output tokens are s
 
 | Measurement | Input tokens | Output tokens | Source |
 |---|---|---|---|
-| One suggestion in production, 2026-12-07 ("Water dripping from the ceiling", screenshot 2 of Part C) | **613** | **66** | [`research.md`][e-research] topic 12, "Real AI calls" |
+| One suggestion in production, 2026-12-07 ("Water dripping from the ceiling"; the same report again on 2026-12-08 for screenshot 2 of Part C, with the same counts) | **613** | **66** | [`research.md`][e-research] topic 12, "Real AI calls" |
 | Part D, 42 calls (min / median / max) | 554 / 598 / 879 | 53 / 64.5 / 96 | [`evaluation.md`][e-evaluation]; run [`2026-12-08T172722Z`][e-run] |
 
 The output tokens include Claude's thinking (D13).
@@ -27,7 +27,7 @@ Prices: Claude Haiku 5.5, prompts up to 100,000 tokens: $0.10 per million input 
 | At the app's cap, median | $0.0000921 | 9,000 | $0.83 |
 | At the app's cap, worst case | $0.000600 | 9,000 | $5.40 |
 
-The worst case is not reached in practice: the longest answer in Part D used 96 of the 1,024 output tokens. The input can be somewhat larger than 879 tokens, since the form allows a little more text than the longest test case (estimate).
+Assumption: 30 days a month. The worst case is not reached in practice: the longest answer in Part D used 96 of the 1,024 output tokens. But it is not a hard upper bound: the form allows a little more text than the longest test case, and text in other scripts or with emoji needs more tokens per character (estimate).
 
 **The PDF's example exceeds the app's own limits:** 30 suggestions a day per person (enough for 20), but only 300 a day for all people together (`config/limits.php`), an upper bound for the AI's daily cost. Of the 1,000 requests a day, 700 would be refused; serving the example needs `ai_suggestions_per_day_total` raised to at least 1,000.
 
@@ -35,14 +35,14 @@ The worst case is not reached in practice: the longest answer in Part D used 96 
 
 | Service | Free amount (Src) | Use at 50 users × 20 requests (estimate) |
 |---|---|---|
-| Cloud Run | 2 million requests and 180,000 vCPU-seconds per month (G1, G11) | 30,000 suggestions plus page views; 60,000 vCPU-seconds even if every suggestion occupied a whole vCPU for 2 seconds |
-| Cloud Logging | First 50 GiB per project and month (G92) | About 200,000 entries ≈ 0.25 GB (request log entries average 1,233 bytes, measured) |
+| Cloud Run | 2 million requests and 180,000 vCPU-seconds per month (G1, G11) | Up to about 870,000 requests with the page views and their files; at 6.35 s per suggestion request (one production sample) at most about 190,500 vCPU-seconds: about 10,500 over the free amount, about $0.25 a month (G11); about 57,000 at the app's cap |
+| Cloud Logging | First 50 GiB per project and month (G92) | Up to about 870,000 entries ≈ 1.1 GB: 5 requests and 3 page views per suggestion, each page view loading up to 8 files (measured); entries average 1,233 bytes (measured) |
 | Artifact Registry | 0.5 GB storage (G18) | 224.0 MB after the Part E deploy |
 | Secret Manager | 6 secret versions (G15) | 4, measured |
 | Neon (database) | 100 CU-hours per project and month (N2) | Not measured; the compute scales to zero after 5 minutes without use |
-| Firebase Authentication | "No-cost up to 50K MAUs" (F1) | 50 users |
+| Firebase Authentication | "No-cost up to 50K MAUs" (listed under Identity Platform, F1) | 50 users |
 
-*Interpretation:* at this load the cloud costs nothing; Neon's compute hours are the one value to watch.
+*Interpretation:* at this load the cloud costs nothing or a few cents (Cloud Run's CPU, above); Neon's compute hours are the other value to watch.
 
 ### Cost risk of a key in the app
 
@@ -54,7 +54,7 @@ Our app keeps the key on the server; the browser never receives it. The prototyp
 
 **Example (Start tier, the lowest tier with published limits; not our account):** Claude Opus 5.5 allows 2,000,000 input and 400,000 output tokens per minute at Start (D7), at $4 and $20 per million (D12): 2 × $4 + 0.4 × $20 = **$16 a minute** (about $960 an hour); one minute costs as much as about 174,000 of our suggestions. The Start cap of $500 is used up after about 31 minutes, sooner with several model classes at once (each has its own limits); ramp limits may slow the start (D7, no numbers given). Then the API pauses until the next month (D7), so the app's real users lose the AI suggestion too.
 
-**The chosen design (V2)** passes every suggestion through the app's limits (5 a minute and 30 a day per person, 300 a day for everyone, only for approved accounts; input at most 1,200 characters; `max_tokens` 1,024). This bounds the AI cost at about $5.40 a month in the worst case, however the browser is used.
+**The chosen design (V2)** passes every suggestion through the app's limits (5 a minute and 30 a day per person, 300 a day for everyone, only for approved accounts; input at most 1,200 characters; `max_tokens` 1,024). This keeps the AI cost at about $5.40 a month in the worst case above (not a hard upper bound), however the browser is used.
 
 ## Privacy
 
@@ -77,7 +77,7 @@ Only when someone clicks "Suggest priority" does the app send the report's **tit
 ::: evidence
 | Measure | What | Where |
 |---|---|---|
-| Data minimisation | Only the three report fields, never account data | `PrioritySuggester::reportText()`; test<br>`the_report_is_sent_between_tags_that_its_text_cannot_close` |
+| Data minimisation | Only the three report fields, never account data | `PrioritySuggester::suggest()` takes only title, location and description; the controller passes only these three fields. Test (the message is only the report):<br>`the_report_is_sent_between_tags_that_its_text_cannot_close` |
 | Only on request | No click, no transfer; the form works without the AI | Report form |
 | Information before the transfer | The form says "Let the AI suggest a priority … The AI's suggestion can be wrong"; the privacy notice names Anthropic, the data sent, the USA and the legal basis | `create.blade.php`, `/privacy` |
 | No report text in the AI's log lines | IDs and token counts, or the name of the failed check; database errors without the SQL's values, though the database's own message can still quote a row | `PrioritySuggester`; review R1 of Part D |
@@ -110,7 +110,7 @@ Not asked by the PDF, but part of the privacy notice: storing or reading informa
 *Interpretation:* **not high-risk; minimal risk with transparency obligations.**
 
 - **Not prohibited:** none of the practices of Art. 5 (E1) applies. **Not high-risk under Annex I:** the app is not a safety component of a product covered by EU product legislation (Art. 6(1), E13).
-- **Not high-risk under Annex III point 2** (safety components in critical infrastructure, including "the supply of water, gas, heating or electricity", E13): systems "solely used for non-safety related aspects of … service efficiency, automation" are no safety components (Art. 6(1a)), but systems "the failure or malfunctioning of which would endanger health and safety" are (Art. 6(1b), E13). Ranking fault reports for the facility team serves service efficiency. *Interpretation:* a wrong suggestion doesn't endanger anyone by itself, because people stay in charge of safety: the form tells people with a dangerous fault to "get to safety and call 112", and the facility team reads every report and sets the final priority. The Commission's draft guidelines (not adopted, E18, E22) point the same way: "AI systems used for trouble tickets management" … "should not be considered to have a direct safety function" (E17).
+- **Not high-risk under Annex III point 2** (safety components in critical infrastructure, including "the supply of water, gas, heating or electricity", E13): systems "solely used for non-safety related aspects of … service efficiency, automation" are no safety components (Art. 6(1a)), but systems "the failure or malfunctioning of which would endanger health and safety" are (Art. 6(1b), E13). Ranking fault reports for the facility team serves service efficiency. *Interpretation:* a wrong suggestion doesn't endanger anyone by itself, because people stay in charge of safety: the form tells people with a dangerous fault to "get to safety and call 112", and the facility team reads every report and sets the final priority. The Commission's draft guidelines (not adopted, E18, E22) point the same way: "AI systems used for trouble tickets management" … "should not be considered to have a direct safety function" (an example for critical digital infrastructure, E17).
 - **The other Annex III areas** (points 1 and 3–8, E13) don't fit a campus fault report form.
 - **A remaining risk the class doesn't capture:** a wrong "low" for a dangerous fault. Part D measured it (no high case got low), and a person stays in charge.
 
@@ -123,6 +123,8 @@ Not asked by the PDF, but part of the privacy notice: storing or reading informa
 | **Art. 4:** providers and deployers "take measures to support the development of AI literacy" (E13) | 2 February 2025 (E20) | The notices that the suggestion can be wrong; the facility team's final decision. For real use, the facility team would need a short briefing (open); the Part D results are a basis for it |
 | Art. 50(4): deployers disclosing AI text "published with the purpose of informing the public" | — | Not applicable: the reasons are not published |
 | High-risk obligations (Annex III) | 2 December 2027 (E13) | Not applicable (above) |
+
+Art. 111(4)'s transition for Art. 50(2) (to 2 December 2026) covers only systems placed on the market before 2 August 2026; this app went live in December 2026 (E13).
 
 ## Legal notice
 

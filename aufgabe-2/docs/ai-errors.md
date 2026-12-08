@@ -87,3 +87,10 @@ Categories: **Build** (build configuration, dependencies), **Code** (app code), 
 - **How it was noticed:** the review of the Part E code step (R1) and the fact-check of the Part E docs (F2), both by reading the installed SDK.
 - **Impact:** the second, inexact sentence was live in the privacy notice from the deploy at 20:45 UTC until the correction was deployed, and in `research.md` and `operations.md`.
 - **Correction:** `a8fa9b2` (privacy notice) and the fact-check fixes (`research.md` topic 14, `operations.md`) describe the code as it is. Claims about a library's behaviour are made only from its whole method bodies (as after error 6).
+
+## 13 · 2026-12-08 · Workflow · Wrote counts into the AI log that no committed record supports
+
+- **What the AI did:** in the AI log (`8102c8e`) it wrote "topic 14 alone: 162 quote fragments" and "the Part E code review 10 (8 fixed in the code, 2 in the docs)". Neither count is in a committed file: the quote count came from a script run in the session, whose result the AI's own working notes give as 163, and no commit names the review findings R3 and R10.
+- **How it was noticed:** the fact-check of the submission PDF (G6, G15), which looked for a record behind every number.
+- **Impact:** two unsupported numbers in the AI log, which is part of the PDF; at least one of the two quote counts was wrong.
+- **Correction:** the fact-check fixes remove the quote count and give only the review count the commits support (at least 8, fixed in `627757d`). Numbers go into the docs only from a committed file or a recorded measurement (as after error 10).

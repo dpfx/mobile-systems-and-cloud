@@ -1,6 +1,6 @@
 # Part A – Review of the prototype
 
-**Reviewed version:** the prototype as committed in "raw AI output: prototype", commit [`fdde36c`][raw] (`.env.example` tracked later in [`6ccd6c3`][envex]); locations are relative to `aufgabe-2/prototype/`. Full version of this part, with the verbatim review prompt and all outputs: [`docs/findings.md`][full-findings].
+**Reviewed version:** the prototype as committed in "raw AI output: prototype", commit [`fdde36c`][raw] (`.env.example` tracked later in [`6ccd6c3`][envex]); locations are relative to `aufgabe-2/prototype/`. Full version of this part, with the verbatim review prompt and links to all outputs: [`docs/findings.md`][full-findings].
 
 ## A.1 Findings list (review without AI)
 
