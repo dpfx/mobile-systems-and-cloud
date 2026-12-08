@@ -8,8 +8,11 @@
  */
 return [
     // Who is responsible (Art. 13(1)(a) GDPR): name and postal address. The
-    // page also says that no data protection officer has been appointed, which
-    // assumes a private person runs the app (step 5b, decision 2).
+    // legal notice at /legal-notice shows the same value; § 18(1) MStV asks
+    // for the full first name and surname and an address where legal
+    // documents can be served (no PO box; research.md topic 14). The privacy
+    // page also says that no data protection officer has been appointed,
+    // which assumes a private person runs the app (step 5b, decision 2).
     // Values with spaces need quotes in .env; "\n" starts a new line, e.g.
     // PRIVACY_CONTROLLER="Name\nStreet 1\n12345 Town".
     'controller' => env('PRIVACY_CONTROLLER'),

@@ -85,7 +85,8 @@
                     of your account, Art. 6(1)(b) GDPR). The app sets it on every page, also before you sign in. On
                     the sign-in, registration and password-reset pages, the code of Firebase (Google) also keeps a
                     small record in your browser's storage (IndexedDB, "firebase-heartbeat-database"): dates and the
-                    versions of Firebase's code, no account details. This app doesn't read it.
+                    versions of Firebase's code, no account details. It stays in your browser, and Firebase's code sends it to
+                    Google with the sign-in, registration or password-reset request. The app's own code doesn't use it.
                 </li>
             </ul>
         </section>

@@ -28,6 +28,7 @@ class BrowserStorageTest extends TestCase
             'sign-in' => ['/login'],
             'registration' => ['/register'],
             'privacy notice' => ['/privacy'],
+            'password reset' => ['/forgot-password'],
             'legal notice' => ['/legal-notice'],
         ];
     }

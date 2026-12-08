@@ -95,6 +95,10 @@ class PrivacyPageTest extends TestCase
         $this->get('/privacy')
             ->assertSee('The app sets it on every page, also before you sign in.')
             ->assertSee('firebase-heartbeat-database')
+            // Review R1 of the Part E code step: Firebase's code reads the
+            // record and sends it to Google.
+            ->assertSee('Google with the sign-in, registration or password-reset request.')
+            ->assertDontSee('This app doesn')
             ->assertDontSee('XSRF-TOKEN');
     }
 

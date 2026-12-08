@@ -76,6 +76,9 @@ class ReportSuggestionTest extends TestCase
         $this->assertSame(85, $report->ai_output_tokens);
     }
 
+    /** The reason, as one element marked as AI output (review R6 of the Part E code step). */
+    private const MARKED_REASON = '~<p data-ai-generated="true"[^>]*>Water is damaging the ceiling\.</p>~';
+
     public function test_the_suggestion_is_labelled_and_marked_as_ai_output(): void
     {
         // Art. 50 AI Act (Part E, decision (b)): a label for people, a marking
@@ -86,10 +89,24 @@ class ReportSuggestionTest extends TestCase
 
         $this->actingAs($reporter)->post('/reports/suggest', self::REPORT);
 
+        // The label right above the priority, and the marking on the reason
+        // itself (review R6 of the Part E code step).
+        $page = $this->actingAs($reporter)->get('/reports/create')->getContent();
+        $this->assertMatchesRegularExpression('~>AI suggestion</p>\s*<p[^>]*>\s*Suggested priority~', $page);
+        $this->assertMatchesRegularExpression(self::MARKED_REASON, $page);
+    }
+
+    public function test_without_a_suggestion_there_is_no_label_and_no_marking(): void
+    {
+        // Review R7 of the Part E code step.
+        Setting::setAiEnabled(true);
+        $reporter = User::factory()->create();
+
         $this->actingAs($reporter)->get('/reports/create')
-            ->assertSeeInOrder(['>AI suggestion</h2>', 'Suggested priority'], false)
-            ->assertSee('<p data-ai-generated="true" class=', false)
-            ->assertSee('wrap-anywhere">Water is damaging the ceiling.</p>', false);
+            ->assertDontSee('>AI suggestion</p>', false)
+            ->assertDontSee('data-ai-generated', false);
+        $this->actingAs($reporter)->get(route('reports.show', FaultReport::factory()->for($reporter)->create()))
+            ->assertDontSee('data-ai-generated', false);
     }
 
     public function test_a_saved_ai_reason_is_marked_on_the_report_page(): void
@@ -103,9 +120,10 @@ class ReportSuggestionTest extends TestCase
         ]);
 
         foreach ([$reporter, User::factory()->facility()->create()] as $user) {
-            $this->actingAs($user)->get(route('reports.show', $report))
-                ->assertSee('<p data-ai-generated="true" class=', false)
-                ->assertSee('wrap-anywhere">Water is damaging the ceiling.</p>', false);
+            $this->assertMatchesRegularExpression(
+                self::MARKED_REASON,
+                $this->actingAs($user)->get(route('reports.show', $report))->getContent(),
+            );
         }
     }
 

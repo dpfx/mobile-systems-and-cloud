@@ -58,7 +58,7 @@
          § 18(1) MStV, Part E). --}}
     <footer class="mx-auto flex max-w-2xl gap-4 px-4 pb-8 text-sm">
         <a href="{{ route('privacy') }}" class="text-blue-700 hover:underline">Privacy</a>
-        <a href="{{ route('legal-notice') }}" class="text-blue-700 hover:underline">Legal notice</a>
+        <a href="{{ route('legal-notice') }}" class="text-blue-700 hover:underline">Legal notice (Impressum)</a>
     </footer>
 </body>
 </html>

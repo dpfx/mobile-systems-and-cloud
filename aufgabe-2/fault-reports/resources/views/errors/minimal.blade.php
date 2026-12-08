@@ -22,5 +22,13 @@
         <h1 class="mt-2 text-2xl font-semibold">@yield('message')</h1>
         <a href="{{ url('/') }}" class="mt-6 inline-block text-blue-700 hover:underline">Back to the start page</a>
     </main>
+
+    {{-- The privacy notice and the legal notice from every page, the error
+         pages too (§ 18(1) MStV; review R2 of the Part E code step). Plain
+         URLs: no route lookup or session needed. --}}
+    <footer class="mx-auto flex max-w-2xl justify-center gap-4 px-4 pb-8 text-sm">
+        <a href="{{ url('/privacy') }}" class="text-blue-700 hover:underline">Privacy</a>
+        <a href="{{ url('/legal-notice') }}" class="text-blue-700 hover:underline">Legal notice (Impressum)</a>
+    </footer>
 </body>
 </html>

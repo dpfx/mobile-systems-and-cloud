@@ -44,9 +44,22 @@ class LegalNoticeTest extends TestCase
 
     public function test_every_page_links_to_it_also_before_signing_in(): void
     {
+        // Labelled "Impressum", as the state media authorities recommend
+        // (review R8 of the Part E code step).
+        $link = 'href="'.route('legal-notice').'" class="text-blue-700 hover:underline">Legal notice (Impressum)</a>';
         foreach (['/login', '/register', '/forgot-password', '/privacy', '/legal-notice'] as $page) {
-            $this->get($page)->assertSee(route('legal-notice'), false);
+            $this->get($page)->assertSee($link, false);
         }
-        $this->actingAs(User::factory()->create())->get('/')->assertSee(route('legal-notice'), false);
+        $this->actingAs(User::factory()->create())->get('/')->assertSee($link, false);
+    }
+
+    public function test_error_pages_link_to_the_privacy_and_legal_notices_too(): void
+    {
+        // Review R2 of the Part E code step: the error pages have their own
+        // layout, without the app's footer.
+        $this->get('/no-such-page')
+            ->assertNotFound()
+            ->assertSee('href="'.url('/privacy').'"', false)
+            ->assertSee('href="'.url('/legal-notice').'" class="text-blue-700 hover:underline">Legal notice (Impressum)</a>', false);
     }
 }
