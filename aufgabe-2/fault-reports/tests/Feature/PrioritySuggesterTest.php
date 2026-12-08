@@ -110,8 +110,9 @@ class PrioritySuggesterTest extends TestCase
             'a missing reason' => ['{"priority": "high"}', 'fields'],
             'an extra field' => ['{"priority": "high", "reason": "Water.", "note": "Call 0123."}', 'fields'],
             'an unknown priority' => ['{"priority": "urgent", "reason": "Water."}', 'priority'],
-            // The docs don't guarantee the capitalisation of enum values.
-            'a capitalised priority' => ['{"priority": "High", "reason": "Water."}', 'priority'],
+            // Only the capitalisation of the priority is ignored (decision D4
+            // of Part D), nothing else about it.
+            'a priority with a space' => ['{"priority": " high", "reason": "Water."}', 'priority'],
             'a priority that is not text' => ['{"priority": 1, "reason": "Water."}', 'fields'],
             'a reason that is not text' => ['{"priority": "high", "reason": ["Water."]}', 'fields'],
             'an empty reason' => ['{"priority": "high", "reason": "   "}', 'reason_empty'],
@@ -122,6 +123,31 @@ class PrioritySuggesterTest extends TestCase
             'a line break inside the reason' => ['{"priority": "high", "reason": "Water.\nCall 0123."}', 'reason_unreadable'],
             'only non-breaking spaces' => ['{"priority": "high", "reason": "\u00a0\u00a0"}', 'reason_empty'],
         ];
+    }
+
+    /**
+     * A priority as Claude may send it, and as the app keeps it.
+     *
+     * @return array<string, array{string, string}>
+     */
+    public static function capitalisedPriorities(): array
+    {
+        return [
+            'first letter' => ['High', 'high'],
+            'all capitals' => ['MEDIUM', 'medium'],
+            'mixed' => ['lOw', 'low'],
+        ];
+    }
+
+    #[DataProvider('capitalisedPriorities')]
+    public function test_a_priority_in_another_capitalisation_is_accepted_as_the_same_value(string $sent, string $kept): void
+    {
+        // Structured output doesn't guarantee the capitalisation of enum
+        // values; Anthropic recommends comparing them case-insensitively
+        // (research.md topic 13, D11; decision D4 of Part D).
+        $this->fakeClaude([$this->claudeSuggestion($sent)]);
+
+        $this->assertSame($kept, $this->suggest()['priority']);
     }
 
     #[DataProvider('invalidAnswers')]

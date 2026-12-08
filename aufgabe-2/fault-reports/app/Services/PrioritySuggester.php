@@ -177,8 +177,9 @@ class PrioritySuggester
     }
 
     /**
-     * The answer, if it is exactly what was asked for; otherwise the name of
-     * the check it failed (decision 5a, finding AI-A2; review R1 of Part D).
+     * The answer, if it is exactly what was asked for (only the priority's
+     * capitalisation may differ); otherwise the name of the check it failed
+     * (decision 5a, finding AI-A2; review R1 of Part D).
      * Structured output makes a bad answer rare, but it can't limit the
      * length of a text.
      *
@@ -205,7 +206,11 @@ class PrioritySuggester
             return 'fields';
         }
 
-        $priority = Priority::tryFrom($answer['priority']);
+        // Structured output doesn't guarantee the capitalisation of enum
+        // values, and Anthropic recommends comparing them case-insensitively
+        // (research.md topic 13, D11; decision D4 of Part D): "High" is the
+        // same value as "high". Any other text is still refused.
+        $priority = Priority::tryFrom(strtolower($answer['priority']));
         if ($priority === null) {
             return 'priority';
         }
