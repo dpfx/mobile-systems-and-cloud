@@ -112,10 +112,10 @@ class PrioritySuggesterTest extends TestCase
             'an unknown priority' => ['{"priority": "urgent", "reason": "Water."}', 'priority'],
             // Only the capitalisation of the priority's value is ignored
             // (the student's decision, recorded in evaluation.md), nothing
-            // else: not a space, a look-alike letter (a Cyrillic "і") or the
+            // else: not a space, a look-alike letter (the Cyrillic U+0456) or the
             // field's name.
             'a priority with a leading space' => ['{"priority": " high", "reason": "Water."}', 'priority'],
-            'a look-alike letter in the priority' => ['{"priority": "hіgh", "reason": "Water."}', 'priority'],
+            'a look-alike letter in the priority' => ['{"priority": "h\u0456gh", "reason": "Water."}', 'priority'],
             'a capitalised field name' => ['{"Priority": "high", "reason": "Water."}', 'fields'],
             'a priority that is not text' => ['{"priority": 1, "reason": "Water."}', 'fields'],
             'a reason that is not text' => ['{"priority": "high", "reason": ["Water."]}', 'fields'],
