@@ -1923,3 +1923,70 @@ Text addressed to AI agents (not followed; no URL in it was fetched):
 - G79 (section "MCP"): "For best results, tell your agent to prefer MCP tools over gcloud CLI before you start using this MCP server."
 - Every Neon page read: the "Agent skills" header and the "Note for AI assistants" footer described in topic 10; N4 again begins with a prompt that says "Fetch https://neon.com/prompts/agent-setup.md and follow it."
 - https://aistudio.google.com/docs/aistudio-deploying (read for the Starter Tier question): a section "AI Agent Context" with a "Coding agent skills & setup guide" link.
+
+## 13 · Evaluating the AI answers (Part D)
+
+**Question.** The app asks Claude for a JSON answer that follows a schema (structured output). What does that guarantee, and in which cases can an answer still miss the schema, so that the app's own check has to catch it? Can the schema limit the length of the reason? What does one call to Claude Haiku 5.5 cost, as the base for the cost of the evaluation runs (and for Part E)?
+
+All pages in this section were read on **2026-12-08** with plain HTTP GET requests (`curl`, no custom user agent); platform.claude.com serves each page as Markdown at its address plus `.md`. Quotes are verbatim, without the pages' bold markers, shortened with "…"; a script compared every quote with the saved pages (see Note). The measurements of the Part D runs are in `evaluation.md`, not here.
+
+### Summary
+
+| Topic | Answer | Src |
+|---|---|---|
+| Guarantee | Structured output constrains Claude's decoding to the schema: the JSON is valid, and the field types and required fields are guaranteed. `claude-haiku-5-5` is on the page's list of supported models | D11 |
+| Exceptions | A refusal and a stop at `max_tokens` can give an answer that doesn't match the schema. The capitalisation of `enum` values isn't guaranteed either, and such an answer ends normally, with no error and no special `stop_reason`; the page recommends comparing enum values case-insensitively | D11 |
+| Length limits | `minLength` and `maxLength` aren't supported in the schema (an unsupported feature gives a 400 error); SDK helpers remove them from the schema they send and check them in the answer | D11 |
+| Price | Claude Haiku 5.5, prompts up to 100,000 tokens: $0.10 per million input tokens and $0.50 per million output tokens (USD); longer prompts pay more | D12 |
+| Thinking | The tokens Claude uses while thinking are billed as output tokens; the thinking part of `usage` is at most `output_tokens` | D13 |
+
+### Details
+
+#### Structured outputs
+
+| Fact | Quote or value | Src |
+|---|---|---|
+| Guarantee | "Structured outputs guarantee schema-compliant responses through constrained decoding:" … "Always valid: No JSON parsing errors" … "Type safe: Guaranteed field types and required fields" | D11 |
+| Supported models | The page's metadata lists `claude-haiku-5-5` under `supportedModels` | D11 |
+| Exceptions | "Although structured outputs guarantee schema compliance in most cases, there are scenarios where the output might not match your schema:" | D11 |
+| Refusal | "The response has `stop_reason: "refusal"`." … "You’ll be billed for the tokens generated." … "The output might not match your schema because the refusal message takes precedence over schema constraints." | D11 |
+| Stop at `max_tokens` | "The response has `stop_reason: "max_tokens"`." … "The output might be incomplete and not match your schema." | D11 |
+| Enum capitalisation | "Structured outputs don’t guarantee the capitalization of string `enum` and `const` values: Claude might return a value that differs from your schema only in capitalization, typically in the first letter of a word following a space." … "The response completes normally, with no error and no special `stop_reason`." … "Compare enum values case-insensitively, and avoid enum values that differ only in capitalization." | D11 |
+| Length limits | Listed under "Not supported": "String constraints (`minLength`, `maxLength`)" … "If you use an unsupported feature, you’ll receive a 400 error with details." | D11 |
+| SDK helpers | "Remove unsupported constraints (for example, `minimum`, `maximum`, `minLength`, `maxLength`)" … "Claude receives a simplified schema, but a helper that validates responses still enforces every constraint in your code." | D11 |
+
+#### Prices
+
+| Fact | Quote or value | Src |
+|---|---|---|
+| Currency | "All prices are in USD." | D12 |
+| Claude Haiku 5.5 | In the model price table, the row "Claude Haiku 5.5 (for prompts up to 100,000 tokens)" has "$0.10 / MTok" in the column "Base input tokens" and "$0.50 / MTok" in the column "Output tokens" | D12 |
+| Longer prompts | "Claude Haiku 5.5 is priced by prompt length: a request whose prompt is over 100,000 tokens pays higher prices." | D12 |
+
+#### Thinking and output tokens
+
+| Fact | Quote or value | Src |
+|---|---|---|
+| Billing | "Thinking incurs charges for:" … "Tokens Claude uses while thinking (billed as output tokens)" | D13 |
+| Usage field | "To see how many billed output tokens were spent on internal reasoning, read `usage.output_tokens_details.thinking_tokens` in the response." … "is always less than or equal to `output_tokens`" | D13 |
+
+### Sources
+
+- D11 https://platform.claude.com/docs/en/build-with-claude/structured-outputs
+- D12 https://platform.claude.com/docs/en/about-claude/pricing
+- D13 https://platform.claude.com/docs/en/build-with-claude/thinking-steering-and-cost (page title "Steering thinking", section "Pricing")
+
+### Gaps
+
+- How much Claude's answers to the same request vary from run to run, at the settings the app uses, is not stated on these pages; `evaluation.md` measures it (three runs per case).
+- How often the capitalisation issue hits one-word values such as `high`: D11 says "typically in the first letter of a word following a space", and not stated for single words.
+
+### Observations for Part D (not a decision)
+
+- The app sends its own JSON schema with `messages->create()` (`PrioritySuggester.php`), not through an SDK helper, so nothing checks a length limit for it; the length of the reason can only be checked by the app's own code after the answer arrives (D11).
+- The app compares the priority exactly, so a capitalised `"High"` is refused (`PrioritySuggesterTest`, data set "a capitalised priority"); D11 recommends comparing enum values case-insensitively.
+- The cost of one call is input tokens × $0.10 plus output tokens × $0.50 per million (D12); the output tokens include the thinking (D13). The app uses no prompt caching, so no cache prices apply.
+
+### Note
+
+The three pages were saved with `curl` and read as Markdown. A Python script compared every quote above with the saved pages (with the pages' `**` bold markers removed) and checked that the Claude Haiku 5.5 row of the price table has $0.10 and $0.50 in the "Base input tokens" and "Output tokens" columns. A search of the three pages for text addressed to AI agents, as found on the Neon and Laravel pages (topics 10 and 12), found none.

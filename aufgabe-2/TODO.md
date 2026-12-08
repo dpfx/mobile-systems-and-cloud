@@ -42,10 +42,10 @@ Deliverables from `../aufgabe-2.pdf` (pages 8–9) and the general rules (pages 
 - [x] Findings from Part A fixed, as far as they concern the architecture (A1–A5; A3 partly: no alerts on the logs yet): A1 Postgres (step 1, `72c2436`), Neon in production (step 6b); A2 timeouts (step 3, `516203b`); A3 logs for the cloud (step 1, `72c2436`), EU log bucket (step 6b); A4 Secret Manager (step 6b, `24d1e1a`); A5 pagination (step 5a, `3094473`), model and client from the configuration (step 3, `516203b`). Open with reasons, outside the architecture: K3 (a keyword rule would hide the model's weaknesses in Part D), D3 (retention needs a scheduler); D1 and the legal notice in Part E
 
 ## Part D – Quality of the AI answers (`docs/evaluation.md`)
-- [ ] Test set: ≥ 10 fault descriptions with expected priority, including ≥ 3 edge cases (e.g. unintelligible, very long, other language) and 2 prompt-injection attempts
-- [ ] Each case run three times; documented: share of valid JSON answers, agreement with the expected priority, consistency across runs, behaviour on the edge cases
-- [ ] Which weaknesses of the model the validation catches, which not
-- [ ] Evaluation automated with a script (a "Tipp" in the PDF, but Task 3 reuses it)
+- [x] Test set: ≥ 10 fault descriptions with expected priority, including ≥ 3 edge cases (e.g. unintelligible, very long, other language) and 2 prompt-injection attempts: `fault-reports/evaluation/testset.json`, 14 invented cases (6 clear, 2 borderline, 4 edge cases, 2 injections), approved by the student (`3931cdb`, `3d97f16`)
+- [x] Each case run three times; documented: share of valid JSON answers, agreement with the expected priority, consistency across runs, behaviour on the edge cases: full run 2026-12-08 (42 calls, after a 3-call pilot): 42/42 valid, 38/42 expected priority, 13/14 cases consistent, both injections failed; `docs/evaluation.md`, result files in `docs/evaluation/`
+- [x] Which weaknesses of the model the validation catches, which not: `docs/evaluation.md` ("What the validation catches, and what it doesn't"); official facts in `research.md` topic 13
+- [x] Evaluation automated with a script (a "Tipp" in the PDF, but Task 3 reuses it): `php artisan ai:evaluate` (`3931cdb`, review fixes `e161443`, `364640d`, `3d97f16`)
 
 ## Part E – Operation, costs and law (`docs/operations.md`)
 - [ ] Token usage of one request (`usage` field) and monthly cost estimate (e.g. 50 users × 20 requests per day) from the provider's current price list
