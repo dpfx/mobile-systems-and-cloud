@@ -2002,3 +2002,205 @@ All pages in this section were read on **2026-12-08** with plain HTTP GET reques
 ### Note
 
 The three pages were saved with `curl` and read as Markdown. A Python script compared every quote above with the saved pages (with the pages' `**` bold markers removed) and checked that the Claude Haiku 5.5 row of the price table has $0.10 and $0.50 in the "Base input tokens" and "Output tokens" columns. A search of the three pages for text addressed to AI agents, as found on the Neon and Laravel pages (topics 10 and 12), found none.
+
+## 14 · Operation, costs and law (Part E)
+
+**Question.** Part E asks for the cost of a request and per month, the cost risk of an API key inside the app, which personal data reach the AI provider and where they are processed, and the EU AI Act risk class with its obligations; finding D2 adds whether a legal notice is required. Topics 2 (Anthropic) and 4 (AI Act) were read on 2026-11-22: this topic re-checks them and adds § 25 TDDDG (storage on the user's device) and § 5 DDG (legal notice).
+
+All pages in this section were read on **2026-12-08** with plain HTTP GET requests (`curl`, no custom user agent) and saved unchanged; HTML pages and PDFs were converted to text for reading. EUR-Lex still answers automated requests with HTTP 202 and an empty body (response header `x-amzn-waf-action: challenge`), so the AI Act's legal text comes from the EU Publications Office (consolidated version of 27 July 2026; requested with `Accept: application/xhtml+xml` and `Accept-Language: eng`). Quotes are verbatim, shortened with "…"; German quotes have an English translation, which is ours, not an official one. A script compared every quote with the saved pages (see Note). Pages already cited keep their ID ("read again").
+
+### Summary
+
+| Topic | Answer | Src |
+|---|---|---|
+| Anthropic: where | Unchanged: inference "global" (default, any geography) or "us" (1.1× the price); data at rest only in the US; no EU option on any page read | D1 |
+| Anthropic: retention | Unchanged: the privacy center says inputs and outputs are deleted "within 30 days", the docs say "not retained by default" (the contradiction remains); up to 2 years if flagged; Claude Haiku 5.5 is not a "Covered Model" with required 30-day retention | D2, D3 |
+| Anthropic: contract | Data processing addendum part of the Commercial Terms; Anthropic is the processor; EU Standard Contractual Clauses (Modules Two and Three, Irish law); customers in the EEA contract with Anthropic Ireland; the EU–US Data Privacy Framework is not mentioned; the subprocessor list can't be read automatically | D4, D5 |
+| Key in a client | Anthropic: call the API from your own back end; "Anyone who uses a webpage can read a credential in that page’s code"; a leaked key incurs charges "on your behalf"; keys found in public GitHub repositories are deactivated | D6, D15, D17 |
+| Tiers and spend caps | "Tier 1" no longer exists: since 26 June 2026 the tiers are Start, Build and Scale, plus Evaluation (new organisations, lower limits, not published) and Custom (no cap). Monthly caps: Start $500, Build $1,000, Scale $200,000; an own lower limit is possible | D7, D20 |
+| Rate limits | Per organisation and model class; Start tier e.g. Claude Opus 5.5: 4,000 requests, 2,000,000 input and 400,000 output tokens per minute; Claude Fable 5.1 and 5 together: 4,000, 500,000 and 100,000 | D7 |
+| Prices | Claude Opus 5.5 $4 / $20, Claude Fable 5.1 $10 / $50 per million input / output tokens; maximum output 128K tokens per request | D12, D22 |
+| AI Act: text | Consolidated version of 27 July 2026, after the Omnibus (Regulation (EU) 2026/1744 of 8 July 2026, OJ of 24.7.2026, in force on 27 July 2026) | E13, E14 |
+| AI Act: high risk | Annex III point 2 (critical infrastructure) unchanged; "safety component" (Art. 3(14)) amended and Art. 6(1a)/(1b) added: systems "solely used for non-safety related aspects of … service efficiency, automation" are no safety components. Draft guidelines (not adopted): only critical entities under the CER Directive, "trouble tickets management" has no direct safety function. Annex III rules apply from 2 December 2027 | E13, E17, E18, E22 |
+| AI Act: transparency | Art. 50 applies since 2 August 2026. Guidelines C(2026) 7702 (5.11.2026, non-binding): Art. 50(1) covers direct interaction, also "a one-time exchange", with "AI hotline for incidents, fraud or other reporting" as an example; Art. 50(2) (machine-readable marking of synthetic text) excludes "single words … data labels" and JSON | E13, E16 |
+| AI Act: AI literacy and scope | Art. 4 amended: providers and deployers "take measures to support the development of AI literacy"; applies since 2 February 2025. Exclusions: research and development before placing on the market or putting into service (not testing in real world conditions); natural persons in "purely personal non-professional activity" | E13, E16, E20 |
+| § 25 TDDDG | Storing or reading information on the user's device needs consent, unless it is "unbedingt erforderlich" (strictly necessary) for a digital service the user explicitly requested; technology-neutral (cookies, Web Storage). DSK: log-in areas are requested only when used; LfDI BW: a session-ID cookie on a mere page view is in principle not necessary; BfDI: necessary storage needs no consent, but users must be informed (e.g. in the privacy notice) | DE1, DE4–DE6 |
+| § 5 DDG | A legal notice is required for "geschäftsmäßige, in der Regel gegen Entgelt angebotene digitale Dienste". The government drafts: "Entgelt" requires an economic consideration, offers without an economic background are no longer covered; "geschäftsmäßig" means a sustained activity. Student projects: not stated. State-law duties (Medienstaatsvertrag): not read | DE8, DE11–DE13 |
+| Measurements | Live app: `/privacy`, `/login` and `/register` set the session cookie and `XSRF-TOKEN` (2 hours) on the first visit; `/login` creates the IndexedDB database `firebase-heartbeat-database` (a date and the Firebase SDK versions); nothing in localStorage or sessionStorage | measurement |
+
+### Details
+
+#### Anthropic: data, keys, tiers and limits (topic 2 and D7 read again)
+
+| Fact | Quote or value | Src |
+|---|---|---|
+| Inference | "Only `"us"` and `"global"` are available." `"global"`: "Default. Inference may run in any available geography for optimal performance and availability." | D1 |
+| Storage | "Currently, `"us"` is the only available workspace geo." | D1 |
+| Price of `"us"` | "US-only inference (`inference_geo: "us"`) is priced at 1.1x the standard rate across all token pricing categories" | D1 |
+| Retention, privacy center | "For Anthropic API users, we automatically delete inputs and outputs on our backend within 30 days of receipt or generation, except:" | D2 |
+| Retention, docs | "Conversation content (your prompts and Claude’s outputs) is not retained by default; the exception is" … "which require 30-day retention." | D3 |
+| Covered Models | "Claude Fable 5.2, Claude Mythos 5.2, Claude Fable 5.1, Claude Mythos 5.1, Claude Fable 5, and Claude Mythos 5 are designated Covered Models." | D3 |
+| Flagged | "As a result, if a chat or session is flagged, Anthropic may retain inputs and outputs for up to 2 years." | D3 |
+| Training | "Retained data is never used for model training without your express permission." | D3 |
+| Structured outputs | "Your prompts and Claude’s outputs are not stored. Only the JSON schema is cached, for up to 24 hours since last use." | D3 |
+| Contracting party | "means Anthropic Ireland, Limited if Customer resides in the European Economic Area" … "Switzerland or UK, and Anthropic, PBC if Customer resides anywhere else." | D4 |
+| Roles | "With respect to Customer Personal Data, Customer is the controller and Anthropic is Customer’s processor." | D5 |
+| Transfers | "the terms of the SCCs Module Two (controller to processor) and/or Module Three (processor to processor)" … "the governing law will be the law of the Republic of Ireland." | D5 |
+| Back end | "Call the Claude API from your own back end, not from code that runs in your users’ browsers. Anyone who uses a webpage can read a credential in that page’s code." | D6 |
+| Browser calls | "The API accepts one only when it includes the `anthropic-dangerous-direct-browser-access: true` header." | D6 |
+| Keys | "Keep keys out of source control, client-side code, and prompts." | D15 |
+| Leaked key | "Much like a credit card number, if someone obtains and uses your API key, they incur charges on your behalf." "These limits act as a safeguard against unexpected usage due to leaked keys or errant scripts." | D17 |
+| GitHub | "If a Claude API key is detected in a public GitHub repository, GitHub immediately notifies Anthropic." … "Anthropic automatically deactivates the exposed API key." | D17 |
+| Apps without a key | "App Attest lets an iOS or macOS app call Claude straight from the device, with no key inside the app." (iOS and macOS only) | D6 |
+| Tiers | Release note of 26 June 2026: "usage tiers have been consolidated into three: Start, Build, and Scale." | D20 |
+| Evaluation tier | "New organizations and organizations with limited usage history may start in the Evaluation tier, with limits below the standard limits shown on this page" | D7 |
+| Spend caps | "Each of the Start, Build, and Scale tiers carries a monthly spend cap." Table: Start "$500 USD", Build "$1,000 USD", Scale "$200,000 USD"; "Organizations on the Custom tier have no monthly spend cap" | D7 |
+| Cap reached | "Once you reach your tier’s spend cap, API usage pauses until 00:00 UTC on the first day of the next month" | D7 |
+| Own limit | "You can also set your own spend limit below your tier’s cap to control costs" | D7 |
+| Rate limits | "in requests per minute (RPM), input tokens per minute (ITPM), and output tokens per minute (OTPM) for each model class." Tab "Start tier": Claude Opus 5.5 4,000 RPM, 2,000,000 ITPM, 400,000 OTPM; "Claude Fable 5.1 and Claude Fable 5" 4,000, 500,000, 100,000 | D7 |
+| Growth | "A ramp limit caps how fast your organization’s token usage on a model can grow." | D7 |
+| Prepaid | "If you run out of credits, you can no longer call the API or use the playground until you add more." | D19 |
+| Prices | Claude Opus 5.5: "$4 / MTok" input, "$20 / MTok" output; Claude Fable 5.1: "$10 / MTok", "$50 / MTok" | D12 |
+| Maximum output | "Max output" "128K tokens" for Claude Fable 5.2, Opus 5.5, Sonnet 5.5 and Haiku 5.5; Claude Fable 5.1: "128K tokens" | D22 |
+
+**Changes since topic 2 (2026-11-22):** D3 now speaks of "Legacy ZDR" and names the six Covered Models; D6 was rewritten (the header name is unchanged) and parts moved to D14 (App Attest) and D15 (key handling); D1 adds that rate limits are shared across geographies. Unchanged: D1 (geographies, price), D2 (dated 1 July 2026), the D2/D3 contradiction, D4 (effective 17 June 2025) and D5 (effective 24 February 2025). Some topic 2 quotes use `'` where the pages use `’`, or leave out Markdown or a link inside the sentence; the wording itself is unchanged except in D3 and D6.
+
+#### EU AI Act (topic 4 read again)
+
+| Fact | Quote | Src |
+|---|---|---|
+| Consolidated text | "02024R1689 — EN — 27.07.2026 — 001.001"; "This text is meant purely as a documentation tool and has no legal effect." | E13 |
+| Omnibus | "REGULATION (EU) 2026/1744 OF THE EUROPEAN PARLIAMENT AND OF THE COUNCIL of 8 July 2026"; Art. 4: "This Regulation shall enter into force on the third day following that of its publication in the Official Journal of the European Union." | E14 |
+| Provider (Art. 3(3)) | "‘provider’ means a natural or legal person, public authority, agency or other body that develops an AI system" … "places it on the market or puts the AI system into service under its own name or trademark, whether for payment or free of charge;" | E13 |
+| Deployer (Art. 3(4)) | "‘deployer’ means a natural or legal person, public authority, agency or other body using an AI system under its authority except where the AI system is used in the course of a personal non-professional activity;" | E13 |
+| Putting into service (Art. 3(11)) | "‘putting into service’ means the supply of an AI system for first use directly to the deployer or for own use in the Union for its intended purpose;" | E13 |
+| Safety component (Art. 3(14), amended) | "for the purposes of this definition, a component fulfils a safety function where its intended purpose is to prevent or mitigate risks to health and safety of persons or property;" | E13 |
+| Art. 6(1a), new | "AI systems that are solely used for non-safety related aspects of user assistance, performance optimisation, service efficiency, automation or convenience or quality control shall not qualify as safety components." | E13 |
+| Art. 6(1b), new | "Notwithstanding paragraph 1a, AI systems the failure or malfunctioning of which would endanger health and safety shall qualify as safety components." | E13 |
+| Annex III point 2 | "Critical infrastructure: AI systems intended to be used as safety components in the management and operation of critical digital infrastructure, road traffic, or in the supply of water, gas, heating or electricity." | E13 |
+| Art. 6(3) | "an AI system referred to in Annex III shall not be considered to be high-risk where it does not pose a significant risk of harm to the health, safety or fundamental rights of natural persons" … "the AI system is intended to perform a preparatory task to an assessment relevant for the purposes of the use cases listed in Annex III." | E13 |
+| Draft guidelines, safety function | "The requirement that a safety component performs a safety function excludes from high-risk classification AI systems which are merely supportive, informational, organisational or optimisation-oriented" | E17 |
+| Draft guidelines, critical entities | "an AI system is classified as a safety component in critical infrastructure (hence as high-risk) only if used by an entity identified as a critical entity by a Member State under the CER Directive." | E17 |
+| Draft guidelines, tickets | "AI systems used for trouble tickets management;" … "Such AI systems should not be considered to have a direct safety function." | E17 |
+| Draft guidelines, heating | "This includes the provision of district heating or district cooling (operators of district heating or district cooling)." | E17 |
+| Draft guidelines, preparatory task | "Where the AI system is intended to produce a specific recommendation or evaluation of the case, it plays a decisive role in the assessment or the decision and can therefore not be considered to perform a preparatory task" | E17 |
+| Draft status | "Disclaimer: These Guidelines are still a draft document." Policy page (last update 1 December 2026): "Feedback received is going to be incorporated in the final version of the guidelines before adoption by the Commission." | E18, E22 |
+| Art. 50(1) | "Providers shall ensure that AI systems intended to interact directly with natural persons are designed and developed in such a way that the natural persons concerned are informed that they are interacting with an AI system, unless this is obvious from the point of view of a natural person who is reasonably well-informed, observant and circumspect, taking into account the circumstances and the context of use." | E13 |
+| Art. 50(2) | "Providers of AI systems, including general-purpose AI systems, generating synthetic audio, image, video or text content, shall ensure that the outputs of the AI system are marked in a machine-readable format and detectable as artificially generated or manipulated." | E13 |
+| Art. 50(5) | "The information referred to in paragraphs 1 to 4 shall be provided to the natural persons concerned in a clear and distinguishable manner at the latest at the time of the first interaction or exposure." | E13 |
+| Guidelines, status | "These Guidelines are non-binding." | E16 |
+| Guidelines, interaction | "The interaction may be a one-time exchange (e.g. single prompt followed with a single reply)" | E16 |
+| Guidelines, examples | In scope: "AI hotline for incidents, fraud or other reporting," Out of scope: "backend decision-support systems where the user only sees the AI output without possibility for direct interaction with the system;" | E16 |
+| Guidelines, label | "Prominent, plain-language labels or banners (e.g. “You are interacting with an AI system”)" | E16 |
+| Guidelines, Art. 50(2) out of scope | "Outputs generated in the form of a short sequence of numbers, symbols or letters (e.g. single words, image captions, alt-text, UI labels and icon-scale graphics, image captions and other data labels);" also "JavaScript Object Notation (JSON), configuration schemas, scripts, machine-readable specifications" | E16 |
+| Guidelines, B2B exception | Only "(excluding public and consumer-facing AI systems)" | E16 |
+| Art. 4(1), amended | "Providers and deployers of AI systems shall take measures to support the development of AI literacy of their staff and other persons dealing with the operation and use of AI systems on their behalf" … "This obligation does not require providers or deployers to guarantee any specific level of AI literacy of any individual." | E13 |
+| Art. 4, date | "Article 4 of the AI Act entered into application on 2 February 2025" | E20 |
+| Art. 2(8) | "This Regulation does not apply to any research, testing or development activity regarding AI systems or AI models prior to their being placed on the market or put into service." … "Testing in real world conditions shall not be covered by that exclusion." | E13 |
+| Art. 2(10) | "This Regulation does not apply to obligations of deployers who are natural persons using AI systems in the course of a purely personal non-professional activity." | E13 |
+| Dates (Art. 113) | "It shall apply from 2 August 2026."; "2 December 2027 as regards AI systems classified as high-risk pursuant to Article 6(2) and Annex III; and" | E13 |
+
+**Changes since topic 4 (2026-11-22):** Art. 3(14) ("safety component") was amended and Art. 6(1a) to (1c) added by the Omnibus; topic 4's heading "Definitions (Art. 3, not amended)" is true only for points (1), (3) and (4). The Art. 50 guidelines (E16) were adopted. The high-risk guidelines are still a draft (E17, E18, E22). E1 was updated on 27 November 2026 (prohibition 9 applies from 2 December 2026). Unchanged and confirmed: the four risk levels, Annex III points 2 and 4, Art. 6(2) and (3), Art. 50(1) and (2), Annex III rules from 2 December 2027, Art. 50 from 2 August 2026.
+
+#### § 25 TDDDG (storage on the user's device)
+
+| Fact | Quote (German) and our translation | Src |
+|---|---|---|
+| Name | „Telekommunikation-Digitale-Dienste-Datenschutz-Gesetz - TDDDG" | DE2 |
+| Consent | „Die Speicherung von Informationen in der Endeinrichtung des Endnutzers oder der Zugriff auf Informationen, die bereits in der Endeinrichtung gespeichert sind, sind nur zulässig, wenn der Endnutzer auf der Grundlage von klaren und umfassenden Informationen eingewilligt hat." (Storing or reading information on the end user's device is allowed only with consent based on clear and comprehensive information.) | DE1 |
+| Exception | „wenn die Speicherung von Informationen in der Endeinrichtung des Endnutzers oder der Zugriff auf bereits in der Endeinrichtung des Endnutzers gespeicherte Informationen unbedingt erforderlich ist, damit der Anbieter eines digitalen Dienstes einen vom Nutzer ausdrücklich gewünschten digitalen Dienst zur Verfügung stellen kann." (… if it is strictly necessary so that the provider can provide a digital service the user explicitly requested.) | DE1 |
+| Technologies | „Die Vorschrift ist diesbezüglich technikneutral formuliert" (The provision is technology-neutral); „z. B. auch durch Web-Storage-Objekte (Local- und Session-Storage-Objekte)" (also e.g. web storage objects) | DE4 |
+| Log-in | Add-on services include „Log-in Bereiche inkl. Authentifizierung" (log-in areas including authentication); users request them „erst, wenn sie diese explizit in Anspruch nehmen" (only when they explicitly use them) | DE4 |
+| Strictly necessary | „nur solche Zugriffe auf die Endeinrichtung von der Ausnahme umfasst sind, die technisch erforderlich sind, um gerade den gewünschten Dienst bereitzustellen." (Only technically necessary accesses for exactly the requested service are exempt.) | DE4 |
+| When | „Der Speicher- und Auslesevorgang von Informationen auf dem Endgerät darf erst dann beginnen, wenn die konkrete Funktion des digitalen Dienstes von Nutzenden tatsächlich in Anspruch genommen wird." (Storing and reading may begin only when users actually use the specific function.) | DE4 |
+| Session cookies | „Grundsätzlich sind Session-Cookies eher erforderlich als langlebige Cookies." (Session cookies are more likely to be necessary than long-lived ones.) | DE4 |
+| Security | „nutzerorientierte Sicherheitscookies" … „Umfasst werden auch andere ähnliche Mechanismen, die das LoginSystem vor Missbrauch schützen sollen." (User-oriented security cookies count, including mechanisms that protect the log-in system against abuse.) | DE4 |
+| No banner | „Daher sollten entsprechende Einwilligungsbanner nur eingesetzt werden, wenn tatsächlich eine Einwilligung notwendig ist." (Consent banners only where consent is actually needed.) | DE4 |
+| Page view | „Beispielsweise ist es grundsätzlich nicht notwendig, beim bloßen Aufrufen einer Webseite einen Cookie mit einer Session-ID zu setzen." (A session-ID cookie on a mere page view is in principle not necessary.) „Notwendige Sitzungsverwaltung (z.B. Login oder Warenkorb-Cookies, sobald ein_e Nutzer_in sich anmeldet" (Necessary session management, e.g. log-in cookies, once a user signs in) | DE5 |
+| Inform | „Webseitenbetreiber dürfen technisch notwendige Tracking-Technologien ohne eine Einwilligung der Nutzerinnen und Nutzer setzen. Über den Einsatz der Tracking-Technologien hat er die Nutzerinnen und Nutzer jedoch zu informieren." (Necessary technologies need no consent, but users must be informed.) „Der Betreiber der Internetseite muss die technische Notwendigkeit des Cookies nachweisen können." (The operator must be able to prove the technical necessity.) | DE6 |
+| Attacks | „Auch Cookies die zur Abwehr von Angriffen eingesetzt werden, sind als technisch notwendige Cookies zu werten" (Cookies used to defend against attacks count as technically necessary.) | DE6 |
+| Fine | Up to „dreihunderttausend Euro" (300,000 euros) for storing or reading contrary to § 25(1) | DE2 |
+
+#### § 5 DDG (legal notice)
+
+| Fact | Quote (German) and our translation | Src |
+|---|---|---|
+| Duty | „Diensteanbieter haben für geschäftsmäßige, in der Regel gegen Entgelt angebotene digitale Dienste folgende Informationen, die leicht erkennbar und unmittelbar erreichbar sein müssen, ständig verfügbar zu halten" (For digital services offered on a business basis and normally for remuneration, providers must keep the following information permanently available …): name and address, fast electronic contact including e-mail, and further items for registered or regulated providers | DE8 |
+| Fine | „mit einer Geldbuße bis zu fünfzigtausend Euro" (a fine of up to 50,000 euros) | DE9 |
+| Continuity | „Die Regelungen des bisherigen § 5 TMG werden weitergeführt" (The former § 5 TMG is continued.) | DE11 |
+| Payment rule dropped | „Für eine § 1 Absatz 1 Satz 2 TMG entsprechende Regelung verbleibt im DDG kein Raum mehr." (The TMG rule that it applied regardless of payment has no place in the DDG.) | DE11 |
+| Remuneration | „Das Merkmal der Entgeltlichkeit setzt eine wirtschaftliche Gegenleistung voraus. Damit unterliegen Telemedien, die ohne den Hintergrund einer Wirtschaftstätigkeit bereitgehalten werden (z. B. Homepages, die rein privaten Zwecken dienen" … „künftig nicht mehr den Informationspflichten des Telemediengesetzes." (Remuneration requires an economic consideration; offers without an economic background, e.g. purely private homepages, are no longer subject to the duties.) | DE12 |
+| Other duties | „die auch zukünftig noch staatsvertraglich auf Länderseite zu regelnden Informationspflichten für die nicht wirtschaftsbezogenen Telemedien." (Information duties for non-economic telemedia remain for the states to regulate by treaty.) | DE12 |
+| Business basis | „Geschäftsmäßig handelt ein Diensteanbieter, wenn er Teledienste aufgrund einer nachhaltigen Tätigkeit mit oder ohne Gewinnerzielungsabsicht erbringt." (A provider acts on a business basis if it provides the service as a sustained activity, with or without intent to make a profit; 2001, before the remuneration condition was added.) | DE13 |
+
+#### Measurements (2026-12-08, the live app, revision `fault-reports-00004-h6j`)
+
+| Fact | Measurement | Src |
+|---|---|---|
+| Cookies | `GET /privacy`, `/login` and `/register` without cookies: each response sets `XSRF-TOKEN` (`secure`, `samesite=lax`, readable by JavaScript) and the session cookie `fault-reports-app-session` (`secure`, `httponly`, `samesite=lax`), both with `Max-Age=7200` (2 hours); `/up` sets none; `/` redirects to `/login` | measurement |
+| Browser storage | Headless Chrome after opening `/login`: one IndexedDB database `firebase-heartbeat-database` with the store `firebase-heartbeat-store`, holding the date of the last heartbeat sent and entries of a date and the SDK versions (`fire-core/0.16.7 … fire-auth/1.13.11`), no user identifier; localStorage and sessionStorage empty | measurement |
+
+### Sources
+
+- D1 https://platform.claude.com/docs/en/manage-claude/data-residency (read again)
+- D2 https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data (read again)
+- D3 https://platform.claude.com/docs/en/manage-claude/api-and-data-retention (read again)
+- D4 https://www.anthropic.com/legal/commercial-terms (read again; effective date shown: Jun 17, 2025)
+- D5 https://www.anthropic.com/legal/data-processing-addendum (read again; effective date shown: Feb 24, 2025)
+- D6 https://platform.claude.com/docs/en/manage-claude/authentication (read again)
+- D7 https://platform.claude.com/docs/en/api/rate-limits (read again)
+- D12 https://platform.claude.com/docs/en/about-claude/pricing (read again)
+- D14 https://platform.claude.com/docs/en/manage-claude/app-attest
+- D15 https://platform.claude.com/docs/en/manage-claude/api-keys
+- D16 https://platform.claude.com/docs/en/cli-sdks-libraries/sdks/typescript (read, not quoted here)
+- D17 https://support.claude.com/en/articles/9767949-api-key-best-practices-keeping-your-keys-safe-and-secure (updated December 1, 2026)
+- D18 https://support.claude.com/en/articles/8243635-our-approach-to-rate-limits-for-the-claude-api (read, not quoted here)
+- D19 https://support.claude.com/en/articles/8977456-how-do-i-pay-for-my-claude-api-usage
+- D20 https://platform.claude.com/docs/en/release-notes/overview
+- D21 https://platform.claude.com/docs/en/build-with-claude/fast-mode (read, not quoted here)
+- D22 https://platform.claude.com/docs/en/models/overview
+- E1, E4–E12 as in topic 4 (read again)
+- E13 https://publications.europa.eu/resource/celex/02024R1689-20260727 (consolidated text, 27.07.2026)
+- E14 https://publications.europa.eu/resource/celex/32026R1744 (Regulation (EU) 2026/1744)
+- E15 https://publications.europa.eu/resource/celex/32024R1689 (original text of 2024, for comparison; not quoted here)
+- E16 https://ec.europa.eu/newsroom/dae/redirection/document/131215 (guidelines on the transparency obligations, C(2026) 7702 final, 5.11.2026)
+- E17 https://ec.europa.eu/newsroom/dae/redirection/document/128561 (draft high-risk guidelines, Annex III part)
+- E18 https://ec.europa.eu/newsroom/dae/redirection/document/128559 (draft high-risk guidelines, general principles)
+- E19 https://ec.europa.eu/newsroom/dae/redirection/document/128560 (draft high-risk guidelines, Annex I part; read, not quoted here)
+- E20 https://digital-strategy.ec.europa.eu/en/faqs/ai-literacy-questions-answers
+- E21 https://digital-strategy.ec.europa.eu/en/policies/guidelines-ai-transparency-obligations (read, not quoted here)
+- E22 https://digital-strategy.ec.europa.eu/en/policies/guidelines-ai-high-risk-systems
+- DE1 https://www.gesetze-im-internet.de/ttdsg/__25.html
+- DE2 https://www.gesetze-im-internet.de/ttdsg/BJNR198210021.html (last amended by the Act of 30.11.2026)
+- DE3 https://www.gesetze-im-internet.de/ttdsg/__2.html (read, not quoted here)
+- DE4 https://www.datenschutzkonferenz-online.de/media/oh/OH_Digitale_Dienste.pdf (DSK guidance for providers of digital services, version 1.2, November 2024)
+- DE5 https://www.baden-wuerttemberg.datenschutz.de/faq-zu-cookies-und-tracking-2/ (as of March 2022; still says TTDSG)
+- DE6 https://www.bfdi.bund.de/DE/Buerger/Inhalte/Telemedien/Cookies.html
+- DE7 https://www.bfdi.bund.de/DE/Buerger/Inhalte/Telemedien/Cookie-Banner.html (read, not quoted here)
+- DE8 https://www.gesetze-im-internet.de/ddg/__5.html
+- DE9 https://www.gesetze-im-internet.de/ddg/BJNR0950B0024.html (last amended by the Act of 12.5.2026)
+- DE10 https://www.gesetze-im-internet.de/ddg/__1.html (read, not quoted here)
+- DE11 https://dserver.bundestag.de/btd/20/100/2010031.pdf (government draft of the DDG, BT-Drs. 20/10031)
+- DE12 https://dserver.bundestag.de/btd/16/030/1603078.pdf (government draft of the TMG, BT-Drs. 16/3078, 2006)
+- DE13 https://dserver.bundestag.de/btd/14/060/1406098.pdf (government draft of the EGG, BT-Drs. 14/6098, 2001)
+
+### Contradictions in the official pages
+
+1. **Retention** (D2 against D3), as in topic 2.
+2. **AI Act pages behind the law:** an FAQ still describes the Omnibus proposal (a "transition period of 6 months"), another still quotes the old Art. 4 wording ("ensure, to their best extent"); the AI literacy Q&A says the Omnibus entered into force "in mid-July 2026" (the Official Journal metadata: 27 July 2026).
+3. **Security cookies** are judged with three levels of strictness: BfDI (cookies "zur Abwehr von Angriffen" are necessary), DSK (user-oriented security and log-in protection count, but not as a blanket label), LfDI BW 2022 (only "in sehr engen Ausnahmefällen").
+
+### Gaps
+
+- An EU option for Claude API processing or storage: not offered on any page read.
+- Anthropic's subprocessor list (the page shows only its title) and whether the EU–US Data Privacy Framework is used.
+- The Evaluation tier's limits and cap; fast mode rate limits.
+- The final high-risk guidelines (Art. 6(5) required them by 2 February 2026; still a draft).
+- Whether a priority with a one-sentence reason is "synthetic … text" under Art. 50(2), and whether a person filling in a form and asking for a suggestion "interacts directly" in the sense of Art. 50(1): not stated for this case; the nearest passages are in E16.
+- Whether a publicly reachable student project counts as "placing on the market" or "putting into service", or as "geschäftsmäßig" and "in der Regel gegen Entgelt": not stated.
+- IndexedDB, CSRF/XSRF tokens and third-party SDK storage such as Firebase's heartbeat: not named in any § 25 source; only the technology-neutral wording and the security passages apply.
+- The state-law information duty for non-economic offers (Medienstaatsvertrag) that DE12 refers to: not read.
+
+### Note
+
+Three research agents (one per subsection) saved every page and checked their quotes by script; the quotes above were then checked again by script against the saved pages: whitespace and line breaks normalised, soft hyphens and the pages' `**` bold markers removed, and words split by a hyphen at a PDF line end joined. The price and limit values that come from Markdown tables were checked against the table rows. The measurements used `curl` (response headers only) and headless Chrome through the Playwright MCP server on the `/login` page, without signing in. No page contained text addressed to AI agents; the support pages only show buttons such as "Send this article to an AI assistant".
