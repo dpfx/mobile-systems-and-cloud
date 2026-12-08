@@ -84,9 +84,10 @@
                     holds your session: it keeps you signed in and protects the forms against forged requests (part
                     of your account, Art. 6(1)(b) GDPR). The app sets it on every page, also before you sign in. On
                     the sign-in, registration and password-reset pages, the code of Firebase (Google) also keeps a
-                    small record in your browser's storage (IndexedDB, "firebase-heartbeat-database"): dates and the
-                    versions of Firebase's code, no account details. It stays in your browser, and Firebase's code sends it to
-                    Google with the sign-in, registration or password-reset request. The app's own code doesn't use it.
+                    small record in your browser's storage (IndexedDB, "firebase-heartbeat-database"): at most one entry
+                    a day, with the date and the versions of Firebase's code, no account details. Firebase's code sends the
+                    stored entries to Google with the next sign-in, registration or password-reset request and then
+                    deletes them; the database itself stays in your browser. The app's own code doesn't use it.
                 </li>
             </ul>
         </section>
