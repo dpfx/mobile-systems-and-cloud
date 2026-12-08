@@ -352,8 +352,8 @@ and `summary.md`; `--out` names another folder.
   `ANTHROPIC_BASE_URL` says.
 - If Claude fails, the person sees a short message ("try again" or "not available", e.g. when the monthly spend
   limit is reached) and can choose a priority themselves. The details go to the log, one line per failure
-  (case, HTTP status, error type and code, request ID, tokens), never the report text or the key; every
-  successful call logs its token usage. The log is written to stderr as
+  (case, for a refused answer the check it failed, HTTP status, error type and code, request ID, tokens), never
+  the report text, the answer's text or the key; every successful call logs its token usage. The log is written to stderr as
   JSON (one line per entry), which Cloud Run passes to Cloud Logging; locally it appears in the terminal
   running `php artisan serve`.
 - Rate limits against runaway costs and floods of requests (`config/limits.php`): "Suggest priority" 5 times

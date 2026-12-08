@@ -140,8 +140,10 @@ class PrioritySuggester
         }
 
         $answer = $this->validAnswer($message);
-        if ($answer === null) {
-            throw $this->failure('invalid_answer', AiSuggestionFailed::TRY_AGAIN, $model, message: $message);
+        if (is_string($answer)) {
+            // The name of the failed check goes to the log, the answer's text
+            // doesn't: it can repeat the report (review R1 of Part D).
+            throw $this->failure('invalid_answer', AiSuggestionFailed::TRY_AGAIN, $model, message: $message, check: $answer);
         }
 
         // The token usage of every call, for the cost estimate (Part E).
@@ -175,13 +177,14 @@ class PrioritySuggester
     }
 
     /**
-     * The answer, if it is exactly what was asked for; otherwise null
-     * (decision 5a, finding AI-A2). Structured output makes a bad answer rare,
-     * but it can't limit the length of a text.
+     * The answer, if it is exactly what was asked for; otherwise the name of
+     * the check it failed (decision 5a, finding AI-A2; review R1 of Part D).
+     * Structured output makes a bad answer rare, but it can't limit the
+     * length of a text.
      *
-     * @return array{priority: string, reason: string}|null
+     * @return array{priority: string, reason: string}|string
      */
-    private function validAnswer(Message $message): ?array
+    private function validAnswer(Message $message): array|string
     {
         // The answer is in the text block; thinking blocks may come before it.
         $text = null;
@@ -193,24 +196,33 @@ class PrioritySuggester
         }
 
         $answer = json_decode((string) $text, true);
+        if (! is_array($answer)) {
+            return 'not_json';
+        }
 
         // Exactly the two fields, both text.
-        if (! is_array($answer) || count($answer) !== 2
-            || ! is_string($answer['priority'] ?? null) || ! is_string($answer['reason'] ?? null)) {
-            return null;
+        if (count($answer) !== 2 || ! is_string($answer['priority'] ?? null) || ! is_string($answer['reason'] ?? null)) {
+            return 'fields';
         }
 
         $priority = Priority::tryFrom($answer['priority']);
+        if ($priority === null) {
+            return 'priority';
+        }
 
         // Spaces of any kind are removed at both ends (trim() knows only the
         // ASCII ones). A readable sentence has no control characters or
         // invisible formatting characters left: a NUL byte, for example, would
         // even cut the text when it is saved (review R5).
         $reason = (string) preg_replace('/^[\p{Z}\s]+|[\p{Z}\s]+$/u', '', $answer['reason']);
-        $unreadable = preg_match('/[\p{Cc}\p{Cf}]/u', $reason) === 1;
-
-        if ($priority === null || $reason === '' || $unreadable || mb_strlen($reason) > self::MAX_REASON_LENGTH) {
-            return null;
+        if ($reason === '') {
+            return 'reason_empty';
+        }
+        if (preg_match('/[\p{Cc}\p{Cf}]/u', $reason) === 1) {
+            return 'reason_unreadable';
+        }
+        if (mb_strlen($reason) > self::MAX_REASON_LENGTH) {
+            return 'reason_too_long';
         }
 
         return ['priority' => $priority->value, 'reason' => $reason];
@@ -229,9 +241,11 @@ class PrioritySuggester
         ?APIStatusException $apiError = null,
         ?Message $message = null,
         ?Throwable $previous = null,
+        ?string $check = null,
     ): AiSuggestionFailed {
         Log::warning('AI suggestion failed', [
             'case' => $case,
+            'check' => $check,
             'exception' => $previous === null ? null : $previous::class,
             'status' => $apiError?->status,
             'error_type' => $apiError?->getType(),
@@ -243,6 +257,6 @@ class PrioritySuggester
             'output_tokens' => $message?->usage->outputTokens,
         ]);
 
-        return new AiSuggestionFailed($case, $userMessage, $previous);
+        return new AiSuggestionFailed($case, $userMessage, $previous, answer: $message, check: $check);
     }
 }

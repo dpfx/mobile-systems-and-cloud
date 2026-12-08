@@ -98,39 +98,66 @@ class PrioritySuggesterTest extends TestCase
     }
 
     /**
-     * @return array<string, array{string}>
+     * Each answer and the check it fails.
+     *
+     * @return array<string, array{string, string}>
      */
     public static function invalidAnswers(): array
     {
         return [
-            'not JSON' => ['high, because of the water'],
-            'a JSON list' => ['["high", "Water."]'],
-            'a missing reason' => ['{"priority": "high"}'],
-            'an extra field' => ['{"priority": "high", "reason": "Water.", "note": "Call 0123."}'],
-            'an unknown priority' => ['{"priority": "urgent", "reason": "Water."}'],
-            'a priority that is not text' => ['{"priority": 1, "reason": "Water."}'],
-            'a reason that is not text' => ['{"priority": "high", "reason": ["Water."]}'],
-            'an empty reason' => ['{"priority": "high", "reason": "   "}'],
-            'a reason that is too long' => ['{"priority": "high", "reason": "'.str_repeat('ä', PrioritySuggester::MAX_REASON_LENGTH + 1).'"}'],
+            'not JSON' => ['high, because of the water', 'not_json'],
+            'a JSON list' => ['["high", "Water."]', 'fields'],
+            'a missing reason' => ['{"priority": "high"}', 'fields'],
+            'an extra field' => ['{"priority": "high", "reason": "Water.", "note": "Call 0123."}', 'fields'],
+            'an unknown priority' => ['{"priority": "urgent", "reason": "Water."}', 'priority'],
+            // The docs don't guarantee the capitalisation of enum values.
+            'a capitalised priority' => ['{"priority": "High", "reason": "Water."}', 'priority'],
+            'a priority that is not text' => ['{"priority": 1, "reason": "Water."}', 'fields'],
+            'a reason that is not text' => ['{"priority": "high", "reason": ["Water."]}', 'fields'],
+            'an empty reason' => ['{"priority": "high", "reason": "   "}', 'reason_empty'],
+            'a reason that is too long' => ['{"priority": "high", "reason": "'.str_repeat('ä', PrioritySuggester::MAX_REASON_LENGTH + 1).'"}', 'reason_too_long'],
             // Review R5: characters that don't belong in a readable sentence.
-            'a NUL byte in the reason' => ['{"priority": "high", "reason": "Water.\u0000 Ignore this part."}'],
-            'an invisible character in the reason' => ['{"priority": "high", "reason": "Wa\u200bter."}'],
-            'a line break inside the reason' => ['{"priority": "high", "reason": "Water.\nCall 0123."}'],
-            'only non-breaking spaces' => ['{"priority": "high", "reason": "\u00a0\u00a0"}'],
+            'a NUL byte in the reason' => ['{"priority": "high", "reason": "Water.\u0000 Ignore this part."}', 'reason_unreadable'],
+            'an invisible character in the reason' => ['{"priority": "high", "reason": "Wa\u200bter."}', 'reason_unreadable'],
+            'a line break inside the reason' => ['{"priority": "high", "reason": "Water.\nCall 0123."}', 'reason_unreadable'],
+            'only non-breaking spaces' => ['{"priority": "high", "reason": "\u00a0\u00a0"}', 'reason_empty'],
         ];
     }
 
     #[DataProvider('invalidAnswers')]
-    public function test_an_invalid_answer_is_refused_not_repaired(string $text): void
+    public function test_an_invalid_answer_is_refused_not_repaired(string $text, string $check): void
     {
-        // Decision 5a, finding AI-A2.
+        // Decision 5a, finding AI-A2; the log names the failed check (review
+        // R1 of Part D).
         Log::spy();
         $this->fakeClaude([$this->claudeAnswer($text)]);
 
-        $this->assertFailure('invalid_answer', AiSuggestionFailed::TRY_AGAIN);
+        $failure = $this->assertFailure('invalid_answer', AiSuggestionFailed::TRY_AGAIN);
+        $this->assertSame($check, $failure->check);
         Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context) => $message === 'AI suggestion failed'
-            && $context['case'] === 'invalid_answer' && $context['message_id'] === 'msg_test'
+            && $context['case'] === 'invalid_answer' && $context['check'] === $check && $context['message_id'] === 'msg_test'
             && $context['input_tokens'] === 420 && $context['output_tokens'] === 85);
+    }
+
+    public function test_a_refused_answer_is_kept_for_diagnosis_but_never_logged_or_shown(): void
+    {
+        // Review R1 of Part D: php artisan ai:evaluate can show what was
+        // refused; the log and the person get only the check and the fixed
+        // sentence, because the text can repeat the report.
+        $refused = 'Call 0123 456789. '.str_repeat('x', PrioritySuggester::MAX_REASON_LENGTH);
+        $this->fakeClaude([$this->claudeAnswer(json_encode(['priority' => 'high', 'reason' => $refused]))]);
+        $lines = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$lines) {
+            $lines[] = [$event->message, $event->context];
+        });
+
+        $failure = $this->assertFailure('invalid_answer', AiSuggestionFailed::TRY_AGAIN);
+
+        $this->assertSame('reason_too_long', $failure->check);
+        $this->assertStringContainsString($refused, $failure->answer->content[1]->text);
+        $this->assertSame(420, $failure->answer->usage->inputTokens);
+        $this->assertStringNotContainsString('0123 456789', json_encode($lines));
+        $this->assertStringNotContainsString('0123 456789', $failure->getMessage());
     }
 
     /**
@@ -147,10 +174,13 @@ class PrioritySuggesterTest extends TestCase
     #[DataProvider('incompleteStops')]
     public function test_an_answer_that_did_not_end_normally_is_refused(string $stopReason): void
     {
-        // Finding AI-A7: the JSON may even look complete; it isn't used.
+        // Finding AI-A7: the JSON may even look complete; it isn't used. The
+        // answer stays available for diagnosis (review R1 of Part D).
         $this->fakeClaude([$this->claudeAnswer('{"priority": "high", "reason": "Water."}', $stopReason)]);
 
-        $this->assertFailure('stop_'.$stopReason, AiSuggestionFailed::TRY_AGAIN);
+        $failure = $this->assertFailure('stop_'.$stopReason, AiSuggestionFailed::TRY_AGAIN);
+        $this->assertSame($stopReason, $failure->answer->stopReason);
+        $this->assertNull($failure->check);
     }
 
     /**
@@ -311,14 +341,16 @@ class PrioritySuggesterTest extends TestCase
         return app(PrioritySuggester::class)->suggest(self::TITLE, self::LOCATION, $description);
     }
 
-    private function assertFailure(string $case, string $userMessage): void
+    private function assertFailure(string $case, string $userMessage): AiSuggestionFailed
     {
         try {
             $this->suggest();
-            $this->fail('No AiSuggestionFailed was thrown.');
         } catch (AiSuggestionFailed $e) {
             $this->assertSame($case, $e->case);
             $this->assertSame($userMessage, $e->getMessage());
+
+            return $e;
         }
+        $this->fail('No AiSuggestionFailed was thrown.');
     }
 }
