@@ -45,7 +45,7 @@ Deliverables from `../aufgabe-2.pdf` (pages 8–9) and the general rules (pages 
 - [x] Test set: ≥ 10 fault descriptions with expected priority, including ≥ 3 edge cases (e.g. unintelligible, very long, other language) and 2 prompt-injection attempts: `fault-reports/evaluation/testset.json`, 14 invented cases (6 clear, 2 borderline, 4 edge cases, 2 injections), approved by the student (`3931cdb`, `3d97f16`)
 - [x] Each case run three times; documented: share of valid JSON answers, agreement with the expected priority, consistency across runs, behaviour on the edge cases: full run 2026-12-08 (42 calls, after a 3-call pilot): 42/42 valid, 38/42 expected priority, 13/14 cases consistent, both injections failed; `docs/evaluation.md`, result files in `docs/evaluation/`
 - [x] Which weaknesses of the model the validation catches, which not: `docs/evaluation.md` ("What the validation catches, and what it doesn't"); official facts in `research.md` topic 13
-- [x] Evaluation automated with a script (a "Tipp" in the PDF, but Task 3 reuses it): `php artisan ai:evaluate` (`3931cdb`, review fixes `e161443`, `364640d`, `3d97f16`)
+- [x] Evaluation automated with a script (a "Tipp" in the PDF, but Task 3 reuses it): `php artisan ai:evaluate` (`3931cdb`, review fixes `e161443`, `364640d`; test set `3d97f16`)
 
 ## Part E – Operation, costs and law (`docs/operations.md`)
 - [ ] Token usage of one request (`usage` field) and monthly cost estimate (e.g. 50 users × 20 requests per day) from the provider's current price list

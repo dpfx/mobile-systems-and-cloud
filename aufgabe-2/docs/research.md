@@ -1,6 +1,6 @@
 # Research – Task 2
 
-Facts collected for Part B (architecture comparison), Part C (implementation and deployment, topics 9–12) and Part E (operation, costs and law). This file is the evidence; `architecture.md`, `implementation.md` and `operations.md` cite it.
+Facts collected for Part B (architecture comparison), Part C (implementation and deployment, topics 9–12), Part D (evaluation of the AI answers, topic 13) and Part E (operation, costs and law). This file is the evidence; `architecture.md`, `implementation.md`, `evaluation.md` and `operations.md` cite it.
 
 **Method.** Only official pages of well-known providers (their own pricing, docs and terms pages; for law, the official text). The pages were fetched and excerpted with Claude Code's web fetch; quotes are verbatim from the fetched text, shortened with "…". Where the fetch tool returned only a page's title, the page was read with a plain HTTP GET instead; the topic's note says so. "Not stated" means the pages read don't say it; nothing is filled in from memory. Free tiers change often: every fact is only valid for the date it was read.
 
@@ -1936,7 +1936,7 @@ All pages in this section were read on **2026-12-08** with plain HTTP GET reques
 |---|---|---|
 | Guarantee | Structured output constrains Claude's decoding to the schema: the JSON is valid, and the field types and required fields are guaranteed. `claude-haiku-5-5` is on the page's list of supported models | D11 |
 | Exceptions | A refusal and a stop at `max_tokens` can give an answer that doesn't match the schema. The capitalisation of `enum` values isn't guaranteed either, and such an answer ends normally, with no error and no special `stop_reason`; the page recommends comparing enum values case-insensitively | D11 |
-| Length limits | `minLength` and `maxLength` aren't supported in the schema (an unsupported feature gives a 400 error); SDK helpers remove them from the schema they send and check them in the answer | D11 |
+| Length limits | `minLength` and `maxLength` aren't supported in the schema (an unsupported feature gives a 400 error); most SDK helpers remove them from the schema they send, and helpers that validate responses check them in the answer | D11 |
 | Price | Claude Haiku 5.5, prompts up to 100,000 tokens: $0.10 per million input tokens and $0.50 per million output tokens (USD); longer prompts pay more | D12 |
 | Thinking | The tokens Claude uses while thinking are billed as output tokens; the thinking part of `usage` is at most `output_tokens` | D13 |
 
@@ -1953,7 +1953,7 @@ All pages in this section were read on **2026-12-08** with plain HTTP GET reques
 | Stop at `max_tokens` | "The response has `stop_reason: "max_tokens"`." … "The output might be incomplete and not match your schema." | D11 |
 | Enum capitalisation | "Structured outputs don’t guarantee the capitalization of string `enum` and `const` values: Claude might return a value that differs from your schema only in capitalization, typically in the first letter of a word following a space." … "The response completes normally, with no error and no special `stop_reason`." … "Compare enum values case-insensitively, and avoid enum values that differ only in capitalization." | D11 |
 | Length limits | Listed under "Not supported": "String constraints (`minLength`, `maxLength`)" … "If you use an unsupported feature, you’ll receive a 400 error with details." | D11 |
-| SDK helpers | "Remove unsupported constraints (for example, `minimum`, `maximum`, `minLength`, `maxLength`)" … "Claude receives a simplified schema, but a helper that validates responses still enforces every constraint in your code." | D11 |
+| SDK helpers | "Most SDK helpers transform schemas that use unsupported features." … "Remove unsupported constraints (for example, `minimum`, `maximum`, `minLength`, `maxLength`)" … "Claude receives a simplified schema, but a helper that validates responses still enforces every constraint in your code." | D11 |
 
 #### Prices
 
