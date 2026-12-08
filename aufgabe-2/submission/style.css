@@ -1,0 +1,123 @@
+/* Stylesheet of the Task 2 submission PDF, rendered by WeasyPrint (taken over from Task 1). */
+
+@page {
+    size: A4;
+    margin: 2cm;
+    @bottom-center {
+        content: counter(page) " / " counter(pages);
+        font-family: "DejaVu Sans", sans-serif;
+        font-size: 8pt;
+        color: #555;
+    }
+}
+
+@page :first {
+    @bottom-center { content: none; }
+}
+
+body {
+    font-family: "DejaVu Sans", sans-serif;
+    font-size: 9.5pt;
+    line-height: 1.3;
+    color: #111;
+}
+
+h1 { font-size: 15pt; margin: 0 0 8pt; }
+h2 { font-size: 11.5pt; margin: 12pt 0 4pt; }
+h3 { font-size: 10pt; margin: 9pt 0 3pt; }
+h2, h3 { break-after: avoid; }
+p, ul, ol { margin: 4pt 0; }
+li { margin: 1pt 0; }
+a { color: #1a4d8f; text-decoration: none; }
+
+code { font-family: "DejaVu Sans Mono", monospace; font-size: 0.9em; }
+pre { font-size: 7pt; white-space: pre-wrap; background: #f4f4f4; padding: 4pt; margin: 4pt 0; }
+pre code { font-size: 1em; }
+
+table { border-collapse: collapse; width: 100%; font-size: 8pt; margin: 6pt 0; }
+th, td { border: 0.5pt solid #999; padding: 2pt 3pt; vertical-align: top; text-align: left; }
+th { background: #eee; }
+tr { break-inside: avoid; }
+/* Long file paths in narrow table cells may break anywhere instead of overflowing the cell. */
+td code { overflow-wrap: anywhere; }
+
+/* Screenshots and drawings: full text width at most, caption below. */
+figure { margin: 6pt 0; break-inside: avoid; }
+figure img { max-width: 100%; border: 0.5pt solid #ccc; }
+figcaption { font-size: 8pt; text-align: center; margin-top: 3pt; }
+
+/* Each part of the documentation starts on a new page (build.sh wraps every part in a .part div),
+   except the short environment info, which goes onto the title page. */
+.part { break-before: page; }
+#environment { break-before: auto; margin-top: 1.5cm; }
+#environment h1 { font-size: 12pt; }
+
+/* Title page */
+.titlepage { text-align: center; padding-top: 5cm; }
+.titlepage h1 { font-size: 28pt; margin: 10pt 0; }
+.titlepage .course { font-size: 10pt; color: #444; }
+.titlepage .subtitle { font-size: 16pt; }
+.titlepage .author { font-size: 11pt; margin-top: 3cm; }
+.titlepage .date { font-size: 10pt; color: #444; }
+.titlepage .repo { font-size: 9pt; margin-top: 2cm; }
+
+/* Fixed column widths for two kinds of table, so that all of them look the same whatever their
+   content. With table-layout: fixed the widths come from the header row, hence th as well as td. */
+.findings table, .comparison table { table-layout: fixed; }
+
+/* Part A: findings tables (findings.md wraps them in a .findings div). The first column holds
+   ID, severity, title and location; the other three share the rest. */
+.findings th:nth-child(1), .findings td:nth-child(1) { width: 28%; }
+.findings th:nth-child(n+2), .findings td:nth-child(n+2) { width: 24%; }
+
+/* Part B: the comparison table (architecture.md wraps it in a .comparison div), one cell per
+   variant and criterion. */
+.comparison th:nth-child(1), .comparison td:nth-child(1) { width: 13%; }
+.comparison th:nth-child(n+2), .comparison td:nth-child(n+2) { width: 29%; }
+
+/* Part B: the architecture drawing on a landscape page of its own (architecture.md wraps it in a
+   .drawing div), so its labels are large enough to read. */
+@page landscape { size: A4 landscape; }
+#architecture .drawing { page: landscape; }
+#architecture .drawing img { width: 100%; border: none; }
+
+/* Part C: the tables of implementation.md (wrapped in .evidence divs with three columns and a
+   .fixes div with four). Fixed widths, because with automatic widths the long test names would
+   widen the evidence column beyond the page. */
+.evidence table, .fixes table { table-layout: fixed; }
+.evidence th:nth-child(1), .evidence td:nth-child(1) { width: 17%; }
+.evidence th:nth-child(2), .evidence td:nth-child(2) { width: 43%; }
+.evidence th:nth-child(3), .evidence td:nth-child(3) { width: 40%; }
+.fixes th:nth-child(1), .fixes td:nth-child(1) { width: 17%; }
+.fixes th:nth-child(2), .fixes td:nth-child(2) { width: 7%; }
+.fixes th:nth-child(3), .fixes td:nth-child(3) { width: 43%; }
+.fixes th:nth-child(4), .fixes td:nth-child(4) { width: 33%; }
+
+/* Part C: the three phone-wide app screenshots side by side (implementation.md wraps them in a
+   .shots div), as in Task 1; WeasyPrint ignores gap, hence the margin. Each group of screenshots
+   stays on one page with its heading and intro (a .screens div around each group). */
+.shots { display: flex; align-items: flex-start; }
+.shots figure { flex: 1; min-width: 0; margin: 0; }
+.shots figure + figure { margin-left: 10pt; }
+.shots img { width: 100%; }
+.screens { break-inside: avoid; }
+
+/* Part D: the table of test cases and results (evaluation.md wraps it in a .testset div). Fixed
+   widths, because with automatic widths the case names in code get too narrow a column. */
+.testset table { table-layout: fixed; }
+.testset th:nth-child(1), .testset td:nth-child(1) { width: 16%; }
+.testset th:nth-child(2), .testset td:nth-child(2) { width: 30%; }
+.testset th:nth-child(3), .testset td:nth-child(3) { width: 10%; }
+.testset th:nth-child(n+4):nth-child(-n+6), .testset td:nth-child(n+4):nth-child(-n+6) { width: 9%; }
+.testset th:nth-child(7), .testset td:nth-child(7) { width: 10%; }
+.testset th:nth-child(8), .testset td:nth-child(8) { width: 7%; }
+
+/* The AI log must fit on one page (course rules, page 4) without changing its text, which is taken
+   unchanged from docs/ai-log.md: smaller type and fixed column widths for its table. */
+#ai-log { font-size: 8.5pt; line-height: 1.3; }
+#ai-log table { font-size: 7.5pt; table-layout: fixed; }
+#ai-log th:nth-child(1), #ai-log td:nth-child(1) { width: 15%; }
+#ai-log th:nth-child(2), #ai-log td:nth-child(2) { width: 15%; }
+#ai-log th:nth-child(3), #ai-log td:nth-child(3) { width: 24%; }
+#ai-log th:nth-child(4), #ai-log td:nth-child(4) { width: 20%; }
+#ai-log th:nth-child(5), #ai-log td:nth-child(5) { width: 26%; }

@@ -53,11 +53,12 @@ Assumptions:
 - **V2 +** The provider code sits in one class of the backend and the key in its configuration; a change doesn't touch the app. For Claude the native API is the robust choice (C1), so a switch means a second small adapter, not just a new URL (interpretation). The backend runs as a container on any PaaS or CaaS (interpretation).
 - **V3 −** Firebase AI Logic offers only Gemini (L11). The app depends on Firebase's SDK, App Check, Firebase Authentication and Cloud Firestore; leaving Gemini means leaving Firebase AI Logic and moving the AI call into an own backend (`research.md` topic 5, observations).
 
-### Latency (estimate, no measurement yet)
+### Latency (estimate)
 
 - **V1 +** Shortest path: browser to AI service.
 - **V2 o** One more hop: browser, backend, AI service. On some platforms also a cold start: Render's free web services spin down after 15 minutes without traffic and take "about one minute" to start (R1); Cloud Run can scale to zero (G4). With a running instance the extra hop is small against the model's answer time (estimate; to be checked with timings from the Part D runs).
 - **V3 o** One more hop through Firebase's proxy (L6); no cold start of own code (interpretation).
+- **Measured later** (Parts C and D; not part of the rating above): the seconds per call from the developer's machine in [`evaluation.md`](evaluation.md), one suggestion in production in [`research.md`](research.md) topic 12 ("Real AI calls").
 
 ### Development effort
 
@@ -106,7 +107,7 @@ Facts in `research.md` topics 7 and 8.
 | Secrets | Claude API key, Neon connection string, Laravel's `APP_KEY`: in Google Secret Manager, passed to the service as environment variables with pinned versions (G14) | `europe-west1` | Never in the repo or the image (finding A4); free up to 6 versions (G15) |
 | Logs | Cloud Logging: Cloud Run's request logs and the app's own log lines, in the project's own log bucket, kept 30 days; no exclusion filter (step 6c) | `europe-west1`; Google's default buckets are `global` (G33) | Logs with IP addresses stay in the EU (G34). Cloud Run can't switch its request logs off; an exclusion filter could drop them, and dropped entries cost nothing (G26, G92, G93), but Google advises keeping logs that help with supportability (G95). The first 50 GiB per month are free (G92); a request entry is about 1.2 KB (measured). The budget alert covers the whole billing account and so Logging too (`screenshots/gcp-budgets.png`); the spend cap doesn't (G3) |
 
-Before the first deployment: a Google Cloud billing account with a budget alert and the spend cap for Cloud Run (course rule; G2, G3). Firebase stays in a separate project, because a billing account would move it to the Blaze plan (F2).
+Before the first deployment: a Google Cloud billing account with a budget alert and the spend cap for Cloud Run (course rule; G2, G3); whether a spend cap works on a Free Trial billing account isn't stated (G3). Firebase stays in a separate project, because a billing account would move it to the Blaze plan (F2).
 
 Alternatives not chosen:
 

@@ -1,0 +1,9 @@
+# Title page of the submission PDF (see template.html).
+# For the hand-in copy, build.sh also reads title.local.yaml (gitignored), whose author lines
+# (name, matriculation number) replace the neutral line below; its 'surname:' line names the file.
+# Links point to main while the docs change; pin them to the submission tag before handing in.
+title: "Fault Reports"
+subtitle: "Task 2 – Cloud and AI service"
+course: "Praktikum Mobile Systeme und Cloud · winter semester 2026/27 · Hochschule Albstadt-Sigmaringen"
+author: "Name and matriculation number: on the submitted copy"
+repo: "https://github.com/dpfx/mobile-systems-and-cloud/tree/main/aufgabe-2"

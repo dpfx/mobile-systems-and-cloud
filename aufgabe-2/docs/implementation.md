@@ -71,10 +71,10 @@ Findings that only the AI review found (A.3), fixed or partly fixed:
 
 ## Screenshots
 
-**App** (2026-12-07, 20:10–20:13 UTC): the live service (revision `fault-reports-00003-r9t`), signed in as a test reporter account, in headless Chrome 390 px wide. The account's email address in the header was blurred in the browser before each screenshot. The reports are invented.
+**App** (2026-12-08, 21:25–21:26 UTC): the live service (revision `fault-reports-00006-jss`), signed in as a test reporter account, in headless Chrome 390 px wide. The account's email address in the header was blurred in the browser before each screenshot. The reports are invented.
 
 1. Entry form, with the emergency notice and the note on the AI: ![Entry form](screenshots/app-1-entry-form.png)
-2. AI suggestion (taken on 2026-12-07, before Part E added the label "AI suggestion" above it): "High" with its reason, preselected; the reporter can keep it or choose another priority: ![AI suggestion](screenshots/app-2-ai-suggestion.png)
+2. AI suggestion, with the label "AI suggestion": "High" with its reason, preselected; the reporter can keep it or choose another priority: ![AI suggestion](screenshots/app-2-ai-suggestion.png)
 3. The reporter's list: only the account's own 3 reports: ![List](screenshots/app-3-list.png)
 
 **Cloud consoles** (2026-12-07, taken by the student; the Firebase console shows German labels):
