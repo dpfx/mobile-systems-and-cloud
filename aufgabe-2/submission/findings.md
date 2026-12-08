@@ -159,7 +159,7 @@ Both reviews assume that the SDK enforces a timeout (600 s plus 2 retries) and p
 [envex]: https://github.com/dpfx/mobile-systems-and-cloud/commit/6ccd6c3
 [a1]: https://github.com/dpfx/mobile-systems-and-cloud/commit/c746c8f
 [ai-raw]: https://github.com/dpfx/mobile-systems-and-cloud/blob/d57e625/aufgabe-2/docs/ai-review-raw.md
-[full-findings]: https://github.com/dpfx/mobile-systems-and-cloud/blob/main/aufgabe-2/docs/findings.md
-[ev-s1]: https://github.com/dpfx/mobile-systems-and-cloud/blob/main/aufgabe-2/docs/evidence/a2-s1.txt
-[ev-s3]: https://github.com/dpfx/mobile-systems-and-cloud/blob/main/aufgabe-2/docs/evidence/a2-s3.txt
-[ai-errors]: https://github.com/dpfx/mobile-systems-and-cloud/blob/main/aufgabe-2/docs/ai-errors.md
+[full-findings]: https://github.com/dpfx/mobile-systems-and-cloud/blob/aufgabe-2-submission/aufgabe-2/docs/findings.md
+[ev-s1]: https://github.com/dpfx/mobile-systems-and-cloud/blob/aufgabe-2-submission/aufgabe-2/docs/evidence/a2-s1.txt
+[ev-s3]: https://github.com/dpfx/mobile-systems-and-cloud/blob/aufgabe-2-submission/aufgabe-2/docs/evidence/a2-s3.txt
+[ai-errors]: https://github.com/dpfx/mobile-systems-and-cloud/blob/aufgabe-2-submission/aufgabe-2/docs/ai-errors.md

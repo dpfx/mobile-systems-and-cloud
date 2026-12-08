@@ -84,11 +84,11 @@ Status: **fixed**, **partly** (what is missing is said), **open** (with the reas
 - No CI pipeline yet (Q1): Task 3 adds one.
 - Local development and production share one Firebase project, and `localhost` stays an authorized domain; no staging environment ([`docs/architecture.md`][c-architecture], "Environments").
 
-[c-full]: https://github.com/dpfx/mobile-systems-and-cloud/blob/main/aufgabe-2/docs/implementation.md
-[c-research]: https://github.com/dpfx/mobile-systems-and-cloud/blob/main/aufgabe-2/docs/research.md
-[c-architecture]: https://github.com/dpfx/mobile-systems-and-cloud/blob/main/aufgabe-2/docs/architecture.md
-[c-budgets]: https://github.com/dpfx/mobile-systems-and-cloud/blob/main/aufgabe-2/docs/screenshots/gcp-budgets.png
-[c-history]: https://github.com/dpfx/mobile-systems-and-cloud/commits/main/aufgabe-2
+[c-full]: https://github.com/dpfx/mobile-systems-and-cloud/blob/aufgabe-2-submission/aufgabe-2/docs/implementation.md
+[c-research]: https://github.com/dpfx/mobile-systems-and-cloud/blob/aufgabe-2-submission/aufgabe-2/docs/research.md
+[c-architecture]: https://github.com/dpfx/mobile-systems-and-cloud/blob/aufgabe-2-submission/aufgabe-2/docs/architecture.md
+[c-budgets]: https://github.com/dpfx/mobile-systems-and-cloud/blob/aufgabe-2-submission/aufgabe-2/docs/screenshots/gcp-budgets.png
+[c-history]: https://github.com/dpfx/mobile-systems-and-cloud/commits/aufgabe-2-submission/aufgabe-2
 [c-step0]: https://github.com/dpfx/mobile-systems-and-cloud/commit/93904f1
 [c-step1]: https://github.com/dpfx/mobile-systems-and-cloud/commit/72c2436
 [c-step2a]: https://github.com/dpfx/mobile-systems-and-cloud/commit/2006730

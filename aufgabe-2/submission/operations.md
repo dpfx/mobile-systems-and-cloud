@@ -135,10 +135,10 @@ Finding D2 of Part A also asked for a legal notice ("Impressum"):
 
 **Done ([`d9af874`][e-raw], [`627757d`][e-fix]):** a page "Legal notice (Impressum)" at `/legal-notice` shows the provider details from `PRIVACY_CONTROLLER`, the same setting as the privacy notice; every page links to it in its footer, the error pages included, also before signing in. The guide reads "Name und Anschrift" as the full surname, at least one first name written out, and an address where legal documents can be served (DE16); for this course project, the student kept the details set for the privacy notice (decision of 2026-12-08).
 
-[e-full]: https://github.com/dpfx/mobile-systems-and-cloud/blob/main/aufgabe-2/docs/operations.md
-[e-research]: https://github.com/dpfx/mobile-systems-and-cloud/blob/main/aufgabe-2/docs/research.md
-[e-evaluation]: https://github.com/dpfx/mobile-systems-and-cloud/blob/main/aufgabe-2/docs/evaluation.md
-[e-run]: https://github.com/dpfx/mobile-systems-and-cloud/tree/main/aufgabe-2/docs/evaluation/2026-12-08T172722Z
+[e-full]: https://github.com/dpfx/mobile-systems-and-cloud/blob/aufgabe-2-submission/aufgabe-2/docs/operations.md
+[e-research]: https://github.com/dpfx/mobile-systems-and-cloud/blob/aufgabe-2-submission/aufgabe-2/docs/research.md
+[e-evaluation]: https://github.com/dpfx/mobile-systems-and-cloud/blob/aufgabe-2-submission/aufgabe-2/docs/evaluation.md
+[e-run]: https://github.com/dpfx/mobile-systems-and-cloud/tree/aufgabe-2-submission/aufgabe-2/docs/evaluation/2026-12-08T172722Z
 [e-raw]: https://github.com/dpfx/mobile-systems-and-cloud/commit/d9af874
 [e-fix]: https://github.com/dpfx/mobile-systems-and-cloud/commit/627757d
 [e-f2]: https://github.com/dpfx/mobile-systems-and-cloud/commit/a8fa9b2

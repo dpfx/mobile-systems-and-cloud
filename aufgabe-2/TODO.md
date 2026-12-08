@@ -6,16 +6,16 @@ Deliverables from `../aufgabe-2.pdf` (pages 8–9) and the general rules (pages 
 - [x] Where is the vibe-coded prototype? **Not provided**: the student builds a prototype of any software, connects it to an AI service and evaluates it (lecturer, 2026-11-23)
 - [x] Is the domain fixed to fault reports? **No**, "any software" (lecturer, 2026-11-23)
 - [x] Which due date applies? **30.11.2026** (task text, page 9; confirmed 2026-11-23)
-- [ ] Where is the `firebase_example` from the lab ("aus dem Praktikum")?
-- [ ] Part A.1: the two values missing in the PDF ("mindestens … Befunden aus den … (Sicherheit, …)"): the minimum number of findings, and presumably the number of categories; must every category have findings?
-- [ ] Optional: is a backend stack other than the lab's (Laravel) fine? The lecturer's "any software" suggests yes
+- [ ] Where is the `firebase_example` from the lab ("aus dem Praktikum")? **Not answered** before the submission; not used (the app uses Firebase Authentication directly, Part C)
+- [ ] **Not answered** before the submission (the findings list has 20 findings in all five categories). Part A.1: the two values missing in the PDF ("mindestens … Befunden aus den … (Sicherheit, …)"): the minimum number of findings, and presumably the number of categories; must every category have findings?
+- [ ] Optional: is a backend stack other than the lab's (Laravel) fine? The lecturer's "any software" suggests yes. **Not asked**; Laravel was used
 
 ## Setup
 - [x] Domain chosen (2026-11-29): fault reports for buildings and facilities; the AI suggests a priority (high, medium, low). It offers what Parts C and D and the screenshots expect: an entry form, an AI suggestion with an expected value that a test set can check, and a list in which each person sees only their own entries
 - [x] Prototype decisions (2026-11-29): Laravel; the AI is called from the Laravel server; a separate Claude Code session in a separate project generates it from the student's prompt
 - [x] Prompt for the prototype written (drafted with Claude, agreed by the student 2026-11-29): `docs/prototype-prompt.md`; generating session runs Claude Opus 5.5, the app uses `claude-haiku-5-5`
 - [x] Prototype generated (Claude Opus 5.5, separate project), copied unchanged into `aufgabe-2/prototype/` (without `vendor/`, `node_modules/`, `.env`) and committed as "raw AI output: prototype" (`fdde36c`; `.env.example` added in `6ccd6c3`)
-- [ ] `firebase_example` in the repo (if used)
+- [x] `firebase_example` in the repo (if used): not used
 - [x] Prototype running locally (2026-11-29, for A.2): with its own defaults from `.env.example`, invented seed data, `php artisan serve` on 127.0.0.1:8000, no API key
 - [x] Claude API: a spend limit or cost alert for the key before the first call (PDF page 4): spend limit set by the student, confirmed on 2026-12-06 before the first call; the key is only in the local `.env` (gitignored)
 - [x] Model chosen (student, 2026-11-29): `claude-haiku-5-5`; prices at the time of writing (not yet verified on the official pricing page, Part E): Claude Haiku 5.5 $0.10 / $0.50, Claude Opus 5.5 $4 / $20 per million input / output tokens
@@ -57,8 +57,10 @@ Deliverables from `../aufgabe-2.pdf` (pages 8–9) and the general rules (pages 
 - [x] Template table (page 4 of the PDF) and answers: where the AI saved time; where it made errors and how they were noticed (source: `docs/ai-errors.md`): `docs/ai-log.md`, reviewed by the student on 2026-12-08
 
 ## Submission
-- [ ] Source code (client and backend, without keys) as a link to the Git repo (public, so the lecturer can read it) or as a ZIP without build folders, `node_modules` or virtual environments
-- [ ] PDF: findings list, evidence and comparison with the AI review, architecture comparison and drawing, screenshots (app: entry form, AI suggestion, list; cloud console: database, authentication), evaluation, Part E, AI log
-- [ ] Environment info (platform, cloud services, model)
-- [ ] Title page with name and matriculation number; file name `aufgabe_2_<surname>.pdf`
+- [x] Source code (client and backend, without keys) as a link to the Git repo (public, so the lecturer can read it) or as a ZIP without build folders, `node_modules` or virtual environments: the link to the public repo on the title page, pinned to the tag `aufgabe-2-submission` (page 9 allows a link instead of a ZIP)
+- [x] PDF: findings list, evidence and comparison with the AI review, architecture comparison and drawing, screenshots (app: entry form, AI suggestion, list; cloud console: database, authentication), evaluation, Part E, AI log: `submission/` (condensed from `docs/`; `build.sh`, pandoc + WeasyPrint), fact-checked (`446a790`), spell check (aspell)
+- [x] Links in the PDF pinned to the tag `aufgabe-2-submission`
+- [ ] Tag `aufgabe-2-submission` created and pushed (by the student)
+- [x] Environment info (platform, cloud services, model): on the title page (`submission/environment.md`)
+- [ ] Title page with name and matriculation number (student: `submission/title.local.yaml`, then `build.sh`); file name `aufgabe_2_<surname>.pdf` (set by `build.sh`)
 - [ ] Upload to Ilias

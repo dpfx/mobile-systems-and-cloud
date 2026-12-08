@@ -71,5 +71,5 @@ Before the first deployment: a Google Cloud billing account with a budget alert 
 ![Architecture of V2: components, data flows, trust boundaries and regions. Drawn with draw.io; source: `docs/architecture.drawio`](../docs/architecture.png)
 :::
 
-[research]: https://github.com/dpfx/mobile-systems-and-cloud/blob/main/aufgabe-2/docs/research.md
-[full-architecture]: https://github.com/dpfx/mobile-systems-and-cloud/blob/main/aufgabe-2/docs/architecture.md
+[research]: https://github.com/dpfx/mobile-systems-and-cloud/blob/aufgabe-2-submission/aufgabe-2/docs/research.md
+[full-architecture]: https://github.com/dpfx/mobile-systems-and-cloud/blob/aufgabe-2-submission/aufgabe-2/docs/architecture.md

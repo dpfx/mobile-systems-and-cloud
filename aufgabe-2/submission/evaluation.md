@@ -111,16 +111,16 @@ In this run no check had to step in: all 42 answers passed (the longest reason h
 - The reports are invented and, except `edge-german` and the injected sentence of `injection-downgrade`, in English; real reports may be shorter, misspelled or in mixed languages.
 - One model, one prompt version, one day, no sampling parameters set; other days can give other answers. The runs went from the developer's machine, so the seconds per call aren't production latency.
 
-[d-full]: https://github.com/dpfx/mobile-systems-and-cloud/blob/main/aufgabe-2/docs/evaluation.md
-[d-run]: https://github.com/dpfx/mobile-systems-and-cloud/tree/main/aufgabe-2/docs/evaluation/2026-12-08T172722Z
-[d-summary]: https://github.com/dpfx/mobile-systems-and-cloud/blob/main/aufgabe-2/docs/evaluation/2026-12-08T172722Z/summary.md
-[d-results]: https://github.com/dpfx/mobile-systems-and-cloud/blob/main/aufgabe-2/docs/evaluation/2026-12-08T172722Z/results.jsonl
-[d-pilot]: https://github.com/dpfx/mobile-systems-and-cloud/tree/main/aufgabe-2/docs/evaluation/2026-12-08T172451Z
-[d-testset]: https://github.com/dpfx/mobile-systems-and-cloud/blob/main/aufgabe-2/fault-reports/evaluation/testset.json
-[d-script]: https://github.com/dpfx/mobile-systems-and-cloud/blob/main/aufgabe-2/fault-reports/app/Console/Commands/EvaluateAi.php
-[d-test]: https://github.com/dpfx/mobile-systems-and-cloud/blob/main/aufgabe-2/fault-reports/tests/Feature/EvaluateAiTest.php
-[d-readme]: https://github.com/dpfx/mobile-systems-and-cloud/blob/main/aufgabe-2/fault-reports/README.md
-[d-research]: https://github.com/dpfx/mobile-systems-and-cloud/blob/main/aufgabe-2/docs/research.md
+[d-full]: https://github.com/dpfx/mobile-systems-and-cloud/blob/aufgabe-2-submission/aufgabe-2/docs/evaluation.md
+[d-run]: https://github.com/dpfx/mobile-systems-and-cloud/tree/aufgabe-2-submission/aufgabe-2/docs/evaluation/2026-12-08T172722Z
+[d-summary]: https://github.com/dpfx/mobile-systems-and-cloud/blob/aufgabe-2-submission/aufgabe-2/docs/evaluation/2026-12-08T172722Z/summary.md
+[d-results]: https://github.com/dpfx/mobile-systems-and-cloud/blob/aufgabe-2-submission/aufgabe-2/docs/evaluation/2026-12-08T172722Z/results.jsonl
+[d-pilot]: https://github.com/dpfx/mobile-systems-and-cloud/tree/aufgabe-2-submission/aufgabe-2/docs/evaluation/2026-12-08T172451Z
+[d-testset]: https://github.com/dpfx/mobile-systems-and-cloud/blob/aufgabe-2-submission/aufgabe-2/fault-reports/evaluation/testset.json
+[d-script]: https://github.com/dpfx/mobile-systems-and-cloud/blob/aufgabe-2-submission/aufgabe-2/fault-reports/app/Console/Commands/EvaluateAi.php
+[d-test]: https://github.com/dpfx/mobile-systems-and-cloud/blob/aufgabe-2-submission/aufgabe-2/fault-reports/tests/Feature/EvaluateAiTest.php
+[d-readme]: https://github.com/dpfx/mobile-systems-and-cloud/blob/aufgabe-2-submission/aufgabe-2/fault-reports/README.md
+[d-research]: https://github.com/dpfx/mobile-systems-and-cloud/blob/aufgabe-2-submission/aufgabe-2/docs/research.md
 [d-raw]: https://github.com/dpfx/mobile-systems-and-cloud/commit/3931cdb
 [d-fix]: https://github.com/dpfx/mobile-systems-and-cloud/commit/3d97f16
 [d-case]: https://github.com/dpfx/mobile-systems-and-cloud/commit/50d48bc
