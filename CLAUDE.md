@@ -16,6 +16,7 @@ University lab course, HS Albstadt-Sigmaringen. Done solo, although the PDF assu
 
 ## Git workflow
 - **Claude never commits or pushes.** Claude stages the relevant files (`git add`), shows what is staged, and presents only the drafted commit message as plain text in a code block (subject line, blank line, body), with no `git commit` command. The user pastes it into VS Code's commit box and commits.
+- For Task 3's pull-request workflow Claude may also create and switch local branches, open pull requests with `gh pr create`, watch their checks and pull `main`; committing, pushing and merging stay with the user (merge commits, no squash).
 - Raw AI-generated code is committed **unchanged** first ("raw AI output: …"), then each review fix separately, naming the finding it fixes. The diffs are the evidence for the code review.
 - Never commit `build/`, `.gradle/`, `local.properties`, `.env` or IDE files.
 

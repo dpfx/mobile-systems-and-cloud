@@ -3,8 +3,8 @@
 Deliverables from `../aufgabe-3.pdf` (pages 10–11) and the general rules (pages 4–5). Tick a box when the step is done and committed.
 
 ## Setup
-- [ ] Research from official sources (GitHub, Google Cloud, PHP tooling, Anthropic keys): `docs/research.md`
-- [ ] Decisions, one at a time: where Task 3's code lives; branching strategy; who pushes branches and opens pull requests; how CI signs in to Google Cloud; the Claude key and trigger for the evaluation run; the tools; the monitoring stack; Part C's code unit, specification and Suite B's author
+- [x] Research from official sources (GitHub, Google Cloud, PHP tooling, Anthropic keys): `docs/research.md` (2026-12-12, four parallel sub-agents, 586 quote fragments checked by script)
+- [x] Decisions, one at a time (2026-12-12): where Task 3's code lives; branching strategy; who pushes branches and opens pull requests; how CI signs in to Google Cloud; the Claude key and trigger for the evaluation run; the tools; the monitoring stack; Part C's code unit, specification and Suite B's author (table in `CLAUDE.md`)
 
 ## Part A – CI/CD pipeline (`docs/pipeline.md`)
 - [ ] Pipeline (e.g. GitHub Actions) with at least these steps:
