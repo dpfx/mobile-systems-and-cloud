@@ -1,0 +1,1113 @@
+# Research – Task 3
+
+Facts from official sources for Task 3 (pipeline, monitoring, experiment), read on 2026-12-12 by four research sub-agents working in parallel (Claude Opus 5.5; pages fetched with plain `curl` and saved). Each topic has its own source IDs: GH (GitHub), GC (Google Cloud), PT (PHP and frontend tooling), AN (Anthropic).
+
+Every quote was checked by script against the saved page: by each agent (counts at the end of each topic) and again by the author's own script over all four topics (586 quote fragments: 585 found verbatim after normalising whitespace, typographic quotes, HTML entities, Markdown and icon labels such as "[Supported]"; one Semgrep rule ID found in the saved rules file in a different YAML layout). "Not stated" means the official pages read don't say it; such gaps are not filled from memory. Statements an agent marked as its own reading or arithmetic are interpretations. Text addressed to AI agents on the pages is listed per topic; none of it was followed.
+
+
+## 1 · GitHub: Actions, environments, branch protection, Dependabot, secret and code scanning, OIDC, hardening (GH sources)
+
+Read 2026-12-12. Official GitHub pages only (docs.github.com, github.com/pricing). Every quote below is checked by `check_quotes.py` against the saved page (see "Quote check" at the end). docs.github.com pages were saved twice: Markdown via `https://docs.github.com/api/article/body?pathname=<path>` and the HTML page (the HTML carries the "Who can use this feature?" / plan-availability boxes that the Markdown export omits).
+
+### Summary
+
+1. **Actions cost and limits (public repo, standard runners).** Standard GitHub-hosted runners are "free and unlimited" in public repositories and do not reduce the plan's included compute usage (GH1, GH3). Larger runners are billed even for public repos (GH1). For context only (private repos): GitHub Free includes $12 USD compute per month, 500 MB artifact storage, 10 GB cache per repo (GH1, GH2); the pricing page states the same allowance as "2,000 CI/CD minutes/month" (GH4). Without a payment method on file, usage is blocked once the included amount is used up; with one, budgets can cap spend (GH1). Limits: 6 h per job on GitHub-hosted runners, 35 days per workflow run, 20 concurrent jobs (5 macOS) on Free (GH2). Public-repo `ubuntu-latest` = 4 CPU, 16 GB RAM, 14 GB SSD (GH3).
+2. **Environments (Free, public repo).** Environments, environment secrets and deployment protection rules are available in public repos on all current plans (GH6); on Free only in public repos (GH5, GH6). Only the repo owner can configure environments in a personal-account repo (GH6). Required reviewers: up to 6 users/teams, one approval suffices (GH5). "Prevent self-review" is an *optional* setting; when enabled, the person who triggered the run cannot approve it, even as a required reviewer (GH5, GH6, GH7). The docs do not state verbatim that a solo owner may approve their own deployment when the option is off; it follows only by implication (see Gaps). By default admins can bypass protection rules; this can be disallowed (GH5, GH7). Deployment branch/tag restrictions: "No restriction", "Protected branches only", "Selected branches and tags" (GH5). Environment secrets are only given to jobs that reference the environment, and only after required reviewers approve (GH5); same-name secrets: environment beats repository beats organization (GH8). Any user with write access has read access to all repository secrets (GH34).
+3. **Protecting `main` (Free, public repo).** Both classic branch protection and rulesets are available for public repos on Free (GH10, GH12); they layer, all applicable rules apply (GH12). Both support "require a pull request", "required approvals" and "required status checks" (GH10, GH13). Classic rules: admins are exempt by default unless "Do not allow bypassing the above settings" is set; bypass *lists* only for org-owned repos (GH10, GH11). Rulesets: a bypass list with roles such as repository admin (GH12, GH14). A PR author cannot approve their own PR (GH15), so with one person, "required approvals ≥ 1" can only be met by an admin merging without approval or bypassing ("Repository owners and administrators can merge a pull request even if it hasn't received an approving review", GH15). A ruleset PR rule can also require a PR without approvals ("doesn't necessarily have to be approved, but it must be opened", GH13). Required status checks need unique job names across workflows (GH10).
+4. **Dependabot.** Alerts are available for user-owned repos and are included in all plans (GH17, GH21); security updates and version updates are available for "All repositories on GitHub" (GH18, GH19) and listed in the Free plan (GH4). Version updates are switched on by committing `dependabot.yml` (GH19). Composer (v2) and npm (v7–v12) are supported for version updates and security updates (GH16); the dependency graph (basis for alerts) lists Composer with `composer.lock` / `composer.json` and npm with `package-lock.json` / `package.json` (GH20). Dependabot jobs run on free standard runners (GH1). Version updates wait a default 3-day cooldown (GH19). Dependabot-triggered workflows get a read-only token and no normal secrets (GH28, GH29).
+5. **Secret scanning and push protection.** Secret scanning "runs automatically for free" on public repositories (GH22) and covers the full Git history on all branches plus issues, PR titles/descriptions/comments, Discussions, wikis and secret gists (GH22); partner secrets go to the provider, not to repo alerts (GH22). Push protection is listed as free for public repositories (GH4, GH21 table); repository push protection is disabled by default and is switched on under Settings → Advanced Security (GH23, GH24); anyone with write access can bypass it with a reason (GH23). Push protection for users is on by default and blocks pushes of secrets to public repos (GH23). Generic patterns, custom patterns, validity checks and AI-detected secrets are "Not included" on Free (GH4).
+6. **Code scanning / CodeQL.** Code scanning is available for public repositories (GH25) and enabled by default for public repos without a paid product (GH21); CodeQL and third-party SARIF upload are listed as Free for public repos (GH4). Code scanning runs on Actions minutes (GH25), which are free on public repos (GH3). **CodeQL does not support PHP** (explicitly named, GH26); it supports C/C++, C#, Go, Java/Kotlin, JavaScript/TypeScript, Python, Ruby, Rust, Swift and GitHub Actions workflows (GH26). Third-party tools that emit SARIF can upload results via `github/codeql-action/upload-sarif` (needs `security-events: write`) or the REST API (GH25, GH27). Semgrep is not named on any page read (see Gaps).
+7. **Triggers.** `workflow_dispatch`: manual trigger; the workflow file must be on the default branch (GH28). `schedule`: POSIX cron, UTC by default, minimum every 5 minutes, runs only on the default branch, may be delayed or dropped at high load, and is auto-disabled in public repos after 60 days without activity (GH28). `pull_request`: by default on `opened`, `synchronize`, `reopened`; runs against the merge branch (GH28). Fork PRs: no secrets except `GITHUB_TOKEN`, which is read-only; first-time contributors may need approval (GH28). `pull_request_target` gets a read/write token even from forks and should be avoided unless needed (GH29, GH34). `push`: filterable by `branches` (GH28). Restricting a job to `main`: `jobs.<job_id>.if` with `github.ref == 'refs/heads/main'` (GH29, GH30), and/or environment deployment-branch rules (GH5).
+8. **OIDC.** The job or workflow must grant `id-token: write`; it only allows fetching the OIDC token and grants no write access to other resources (GH32, GH33). GitHub recommends OIDC for cloud deployments so that cloud credentials are not stored as long-lived secrets; tokens are short-lived and valid for a single job (GH31, GH34). For GCP: `google-github-actions/auth` with a Workload Identity Provider, and at least one trust condition is mandatory (GH33). Repos created after 2026-07-15 use an immutable default `sub` claim format with owner/repo IDs (GH31).
+9. **Hardening.** Strongest measure per GitHub: a workflow dependency lockfile (`.github/workflows/actions.lock`, generated by the `gh actions-lock` CLI extension), which "supersedes SHA pinning" for repos that adopt it (GH34, GH36); otherwise pin actions to a full-length commit SHA (verified to be from the action's repo, not a fork); tags only if you trust the creator; always audit the action's source (GH34). `GITHUB_TOKEN`: default to read-only contents, raise per job; once any permission is set, unspecified ones become `none` (GH34, GH35, GH29). Untrusted input: prefer an action that takes the value as an argument, or an intermediate environment variable for inline scripts (GH34). Avoid self-hosted runners on public repos (GH34).
+
+### Details
+
+| Fact | Quote | Src |
+|---|---|---|
+| Q1 public repo runners free | "Use of the standard GitHub-hosted runners is free and unlimited on public repositories." | GH3 |
+| Q1 does not reduce included usage | "The following usage remains free independently and does not reduce the included compute usage: Standard GitHub-hosted runners in public repositories." | GH1 |
+| Q1 free uses | "The use of standard GitHub-hosted runners is free: In public repositories For GitHub Pages For Dependabot" | GH1 |
+| Q1 larger runners billed | "Larger runners are billed for public repositories." | GH1 |
+| Q1 Free plan allowances (private repos) | "GitHub Free 500 MB $12 USD 10 GB Not applicable" | GH1 |
+| Q1 Linux rate | "As a guide, $300 USD covers 50,000 minutes on a standard Linux runner at $0.006 USD per minute." | GH1 |
+| Q1 cache allowance | "Cache storage: Actions cache storage is a separate allowance of 10 GB per repository." | GH1 |
+| Q1 storage measured for private repos | "For private repositories, usage is measured against two parts of your plan:" | GH1 |
+| Q1 no payment method = blocked | "If your account does not have a valid payment method on file, usage is blocked once you consume the included compute usage." | GH1 |
+| Q1 budgets | "If you have a valid payment method on file, spending may be limited by one or more budgets." | GH1 |
+| Q1 pricing: minutes free for public | "Minutes are free for public repositories." | GH4 |
+| Q1 pricing: Free plan card (check icons rendered as [Includes]) | "Includes: [Includes] Unlimited public/private repositories [Includes] Dependabot security and version updates [Includes] 2,000 CI/CD minutes/month" | GH4 |
+| Q1 job limit | "Each job in a workflow can run for up to 6 hours of execution time. If a job reaches this limit, the job is terminated and fails." | GH2 |
+| Q1 workflow run limit | "Workflow run time 35 days / workflow run If a workflow run reaches this limit, the workflow run is cancelled." | GH2 |
+| Q1 concurrency on Free | "Standard GitHub-hosted runner Free 20 5 Not applicable" | GH2 |
+| Q1 public runner spec | "Linux 4 16 GB 14 GB x64 ubuntu-latest" | GH3 |
+| Q2 environments on all plans (public) | "Environments, environment secrets, and deployment protection rules are available in public repositories for all current GitHub plans." | GH6 |
+| Q2 Free: public only | "Users with GitHub Free plans can only configure environments for public repositories." | GH6 |
+| Q2 who configures | "To configure an environment in a personal account repository, you must be the repository owner." | GH6 |
+| Q2 required reviewers plan note | "If you are on a GitHub Free, GitHub Pro, or GitHub Team plan, required reviewers are only available for public repositories." | GH5 |
+| Q2 required reviewers rules | "You can list up to six users or teams as reviewers. The reviewers must have at least read access to the repository. Only one of the required reviewers needs to approve the job for it to proceed." | GH5 |
+| Q2 prevent self-review | "You also have the option to prevent self-reviews for deployments to protected environments. If you enable this setting, users who initiate a deployment cannot approve the deployment job, even if they are a required reviewer. This ensures that deployments to protected environments are always reviewed by more than one person." | GH5 |
+| Q2 prevent self-review is optional | "Optionally, to prevent users from approving workflows runs that they triggered, select Prevent self-review." | GH6 |
+| Q2 self-approval blocked only if configured | "If the targeted environment is configured to prevent self-approvals for deployments, you will not be able to approve a deployment from a workflow run you initiated." | GH7 |
+| Q2 admin bypass default | "By default, administrators can bypass the protection rules and force deployments to specific environments." | GH5 |
+| Q2 bypass can be disallowed | "Alternatively, you can configure environments to disallow bypassing the protection rules for all deployments to the environment." | GH5 |
+| Q2 bypass setting plan note | "Allowing administrators to bypass protection rules is only available for public repositories for users on GitHub Free, GitHub Pro, and GitHub Team plans." | GH5 |
+| Q2 wait timer plan note | "If you are on a GitHub Free, GitHub Pro, or GitHub Team plan, wait timers are only available for public repositories." | GH5 |
+| Q2 deployment branches purpose | "Use deployment branches and tags to restrict which branches and tags can deploy to the environment." | GH5 |
+| Q2 protected branches only | "Protected branches only: Only branches with branch protection rules enabled can deploy to the environment. If no branch protection rules are defined for any branch in the repository, then all branches can deploy." | GH5 |
+| Q2 selected branches | "Selected branches and tags: Only branches and tags that match your specified name patterns can deploy to the environment." | GH5 |
+| Q2 deployment branches availability | "Deployment branches and tags are available for all public repositories." | GH5 |
+| Q2 rules gate the runner | "All deployment protection rules must pass before a job referencing the environment is sent to a runner." | GH29 |
+| Q2 environment secrets scope | "Secrets stored in an environment are only available to workflow jobs that reference the environment. If the environment requires approval, a job cannot access environment secrets until one of the required reviewers approves it." | GH5 |
+| Q2 environment secrets on Free | "If you are using GitHub Free, environment secrets are only available in public repositories." | GH5 |
+| Q2 secret precedence | "Similarly, if an organization, repository, and environment all have a secret with the same name, the environment-level secret takes precedence." | GH8 |
+| Q2 secret limits | "You can store up to 1,000 organization secrets, 100 repository secrets, and 100 environment secrets." | GH8 |
+| Q2 repo secrets readable by writers | "Any user with write access to your repository has read access to all secrets configured in your repository." | GH34 |
+| Q2 pricing: protection rules | "Environment protection rules When a workflow job references an environment, the job won't start until all of the environment's protection rules pass. Free Public repositories" | GH4 |
+| Q2 pricing: branches and secrets | "Environment deployment branches and secrets A job cannot access secrets that are defined in an environment unless it is running on the specified branch. Free Public repositories" | GH4 |
+| Q3 protected branches on Free | "Protected branches are available in public repositories with GitHub Free and GitHub Free for organizations." | GH10 |
+| Q3 rulesets on Free | "Rulesets are available in public repositories with GitHub Free and GitHub Free for organizations, and in public and private repositories with GitHub Pro, GitHub Team, and GitHub Enterprise Cloud." | GH12 |
+| Q3 admins exempt by default | "By default, the restrictions of a branch protection rule don't apply to people with admin permissions to the repository or custom roles with the "bypass branch protections" permission. You can optionally apply the restrictions to administrators and roles with the "bypass branch protections" permission, too." | GH10 |
+| Q3 bypass lists org-only (classic) | "Actors may only be added to bypass lists when the repository belongs to an organization." | GH11 |
+| Q3 required reviews | "If you enable required reviews, collaborators can only push changes to a protected branch via a pull request that is approved by the required number of reviewers with write permissions." | GH10 |
+| Q3 last-push approval | "Optionally, you can require that the most recent reviewable push must be approved by someone other than the person who pushed it." | GH10 |
+| Q3 required status checks | "After enabling required status checks, all required status checks must pass before collaborators can merge changes into the protected branch." | GH10 |
+| Q3 status values | "Required status checks must have a successful, skipped, or neutral status before collaborators can make changes to a protected branch." | GH10 |
+| Q3 unique job names | "If you use branch protection rules that require specific status checks, make sure that job names are unique across all workflows." | GH10 |
+| Q3 ruleset: PR without approval | "You can require that all changes to the target branch be associated with a pull request. The pull request doesn't necessarily have to be approved, but it must be opened." | GH13 |
+| Q3 ruleset: status checks | "After enabling required status checks, all required status checks must pass before collaborators can merge changes into the branch or tag." | GH13 |
+| Q3 ruleset bypass | "When you create a ruleset, you can allow certain users to bypass the rules in the ruleset. This can be users with a certain role, such as repository administrator, or it can be specific teams or GitHub Apps." | GH12 |
+| Q3 ruleset bypass eligible | "The following are eligible for bypass access: Repository admins, organization owners, and enterprise owners" | GH14 |
+| Q3 layering | "Rulesets and branch protection rules can both protect branches in a repository. They work alongside each other, and all applicable rules are enforced." | GH12 |
+| Q3 no self-approval of PRs | "Pull request authors cannot approve their own pull requests." | GH15 |
+| Q3 owner can merge without approval | "Repository owners and administrators can merge a pull request even if it hasn't received an approving review, or if a reviewer who requested changes has left the organization or is unavailable." | GH15 |
+| Q3 pricing: repository rules | "Repository rules Enforce restrictions on how code branches are merged, including requiring reviews by selected collaborators, or allowing only specific contributors to work on a particular branch. Free Public repositories" | GH4 |
+| Q4 alerts availability | "Dependabot alerts are available for organization-owned and user-owned repositories." | GH17 |
+| Q4 alerts ecosystems = dependency graph | "For supported ecosystems, see Dependency graph supported package ecosystems." | GH17 |
+| Q4 alerts in all plans | "Some of these are included in all plans, such as dependency graph and Dependabot alerts." | GH21 |
+| Q4 security updates availability | "Dependabot security updates is available for the following repositories: All repositories on GitHub" | GH18 |
+| Q4 version updates availability | "Dependabot version updates is available for the following repositories: All repositories on GitHub" | GH19 |
+| Q4 version updates via file | "You enable Dependabot version updates by checking a dependabot.yml configuration file into your repository." | GH19 |
+| Q4 ecosystem table header | "Package manager YAML value Supported versions Version updates Security updates Private repositories Private registries Vendoring" | GH16 |
+| Q4 Composer row | "Composer composer v2 [Supported] [Supported] [Supported] [Supported] [Not supported]" | GH16 |
+| Q4 npm row | "npm npm v7, v8, v9, v10, v11, v12 [Supported] [Supported] [Supported] [Supported] [Not supported]" | GH16 |
+| Q4 dependency graph Composer | "Composer PHP [Not supported] [Not supported] [Not supported] composer.lock composer.json" | GH20 |
+| Q4 dependency graph npm | "npm JavaScript [Supported] [Not supported] [Not supported] package-lock.json package.json" | GH20 |
+| Q4 cooldown | "By default, Dependabot applies a cooldown period of 3 days to version updates, so a new version is not considered for a version update until 3 days after its release." | GH19 |
+| Q4 Dependabot PRs like forks | "Workflows triggered by Dependabot pull requests are treated as though they are from a forked repository, and are also subject to these restrictions." | GH28 |
+| Q4 Dependabot token | "By default, workflow runs triggered by Dependabot pull requests use a read-only GITHUB_TOKEN and cannot access secrets other than Dependabot secrets." | GH29 |
+| Q5 secret scanning free on public | "Public repositories: Secret scanning runs automatically for free." | GH22 |
+| Q5 history coverage | "Secret scanning scans your entire Git history on all branches of your repository for hardcoded credentials, including API keys, passwords, tokens, and other known secret types." | GH22 |
+| Q5 PR coverage | "Titles, descriptions, and comments in pull requests" | GH22 |
+| Q5 partner secrets | "When a partner secret is detected, we notify the provider so they can take action, such as revoking the credential. Partner secrets are reported directly to the provider and aren't displayed in your repository alerts." | GH22 |
+| Q5/Q6 enabled by default on public | "Some of these features, such as code scanning and secret scanning, are enabled for public repositories by default. To run the feature on your private or internal repositories, you must purchase the relevant GitHub Advanced Security product." | GH21 |
+| Q5/Q6 paid products need Team+ | "You must be on a GitHub Team or GitHub Enterprise plan in order to purchase GitHub Code Security or GitHub Secret Protection." | GH21 |
+| Q5 availability table header (Secret Protection) | "Public repository without GitHub Secret Protection Private repository without GitHub Secret Protection Public or private repository with GitHub Secret Protection" | GH21 |
+| Q5 table row, icons rendered as [label] | "Secret scanning [Yes] [No] [Yes]" | GH21 |
+| Q5 table row, icons rendered as [label] | "Push protection [Yes] [No] [Yes]" | GH21 |
+| Q6 availability table header (Code Security) | "Public repository without GitHub Code Security Private repository without GitHub Code Security Public or private repository with GitHub Code Security" | GH21 |
+| Q6 table row, icons rendered as [label] | "Code scanning [Yes] [No] [Yes]" | GH21 |
+| Q5 push protection definition | "Push protection is a secret scanning feature designed to prevent hardcoded credentials, such as secrets or tokens, from ever being pushed to your repository." | GH23 |
+| Q5 repo push protection | "This form of push protection: Requires GitHub Secret Protection to be enabled Is disabled by default, and can be enabled by a repository administrator, organization owner, security manager, or enterprise owner" | GH23 |
+| Q5 user push protection | "Push protection for users is only available on GitHub.com, and is specific to your GitHub account. This form of push protection: Is enabled by default Stops you from pushing secrets to public repositories on GitHub" | GH23 |
+| Q5 bypass | "For push protection for repositories, by default, anyone with write access to the repository can bypass push protection by specifying a bypass reason." | GH23 |
+| Q5 enable steps | "If you have not already enabled Secret Protection, to the right of "Secret Protection", click Enable." | GH24 |
+| Q5 who can enable | "Repository owners, organization owners, security managers, and users with the admin role" | GH24 |
+| Q5 pricing: push protection | "Push protection Prevent secret exposures by proactively blocking secrets before they reach your code. Free Public repositories" | GH4 |
+| Q5 pricing: generic patterns | "Generic patterns Detect tokens from unknown providers, including HTTP authentication headers, connection strings, and private keys. Free Not included" | GH4 |
+| Q5 pricing: custom patterns | "Custom patterns Create your own patterns and find organization-specific secrets. Free Not included" | GH4 |
+| Q5 pricing: validity checks | "Validity checks Prioritize active secrets with validity checks for provider patterns. Free Not included" | GH4 |
+| Q6 code scanning availability | "Code scanning is available for the following repository types: Public repositories on GitHub.com" | GH25 |
+| Q6 uses Actions minutes | "Code scanning uses GitHub Actions, with each workflow run consuming GitHub Actions minutes. If you want to use code scanning on private repositories, you need a GitHub Code Security license." | GH25 |
+| Q6 SARIF interoperability | "Code scanning is interoperable with third-party code scanning tools that output Static Analysis Results Interchange Format (SARIF) data. SARIF is an open standard." | GH25 |
+| Q6 CodeQL languages | "CodeQL supports the following languages: C/C++ C# Go Java/Kotlin JavaScript/TypeScript Python Ruby Rust Swift GitHub Actions workflows" | GH26 |
+| Q6 PHP not supported | "CodeQL does not support languages that are not listed above. This includes, but is not limited to, PHP, Scala, and others." | GH26 |
+| Q6 pricing: CodeQL | "CodeQL Uncover vulnerabilities in your code with our industry-leading semantic code analysis. Free Public repositories" | GH4 |
+| Q6 pricing: SARIF upload | "Third party extensibility for code scanning alerts Centralize your findings across all your scanning tools via SARIF upload to GitHub. Free Public repositories" | GH4 |
+| Q6 third-party SARIF upload | "If you use a third-party analysis tool or CI/CD system to scan code for vulnerabilities, you can generate SARIF file and upload it to GitHub." | GH27 |
+| Q6 upload-sarif action | "Your workflow will need to use the upload-sarif action, which is part of the github/codeql-action repository." | GH27 |
+| Q6 upload permission | "required for this workflow security-events: write" | GH27 |
+| Q6 AI Scan is a Code Security feature | "AI Scan: Find vulnerabilities in languages and frameworks not covered by CodeQL with an AI-based scanning engine that runs during pull request review." | GH21 |
+| Q7 workflow_dispatch | "To enable a workflow to be triggered manually, you need to configure the workflow_dispatch event." | GH28 |
+| Q7 default-branch requirement | "This event will only trigger a workflow run if the workflow file exists on the default branch." | GH28 |
+| Q7 schedule default branch | "Scheduled workflows will only run on the default branch." | GH28 |
+| Q7 schedule 60-day disable | "In a public repository, scheduled workflows are automatically disabled when no repository activity has occurred in 60 days." | GH28 |
+| Q7 schedule delays | "The schedule event can be delayed during periods of high loads of GitHub Actions workflow runs." | GH28 |
+| Q7 schedule UTC | "By default, scheduled workflows run in UTC." | GH28 |
+| Q7 schedule minimum | "The shortest interval you can run scheduled workflows is once every 5 minutes." | GH28 |
+| Q7 pull_request default types | "By default, a workflow only runs when a pull_request event's activity type is opened, synchronize, or reopened." | GH28 |
+| Q7 merge branch | "For open, mergeable pull requests, workflows triggered by the pull_request event set GITHUB_REF to the merge branch." | GH28 |
+| Q7 fork secrets | "With the exception of GITHUB_TOKEN, secrets are not passed to the runner when a workflow is triggered from a forked repository. The GITHUB_TOKEN has read-only permissions in pull requests from forked repositories." | GH28 |
+| Q7 first-time contributors | "When a first-time contributor submits a pull request to a public repository, a maintainer with write access may need to approve running workflows on the pull request." | GH28 |
+| Q7 pull_request_target token | "When a workflow is triggered by the pull_request_target event, the GITHUB_TOKEN is granted read/write repository permission, even when it is triggered from a public fork." | GH29 |
+| Q7 push | "Runs your workflow when you push a commit or tag, or when you create a repository from a template." | GH28 |
+| Q7 push branch filter | "For example, this workflow will run when someone pushes to main or to a branch that starts with releases/." | GH28 |
+| Q7 job if | "You can use the `jobs.<job_id>.if` conditional to prevent a job from running unless a condition is met." | GH29 |
+| Q7 main-only example | "In this example, the if statement checks the github.ref context to determine the current branch name; if the name is refs/heads/main, then the subsequent steps are executed." | GH30 |
+| Q7 if evaluated before runner | "The if check is processed by GitHub Actions, and the job is only sent to the runner if the result is true." | GH30 |
+| Q8 id-token required | "The job or workflow must grant the id-token: write permission to allow GitHub's OIDC provider to create a JSON Web Token (JWT):" | GH32 |
+| Q8 id-token scope | "Without id-token: write, the OIDC JWT ID token cannot be requested. This setting only enables fetching and setting the OIDC token; it does not grant write access to other resources." | GH32 |
+| Q8 no cloud secrets | "No cloud secrets: You won't need to duplicate your cloud credentials as long-lived GitHub secrets." | GH31 |
+| Q8 short-lived | "Rotating credentials: With OIDC, your cloud provider issues a short-lived access token that is only valid for a single job, and then automatically expires." | GH31 |
+| Q8 recommendation | "If you are using GitHub Actions to deploy to a cloud provider, or intend to use HashiCorp Vault for secret management, then it's recommended that you consider using OpenID Connect to create short-lived, well-scoped access tokens for your workflow runs." | GH34 |
+| Q8 stop storing secrets | "This will let you stop storing these credentials as long-lived secrets and provide other security benefits." | GH34 |
+| Q8 GCP overview | "OpenID Connect (OIDC) allows your GitHub Actions workflows to access resources in Google Cloud Platform (GCP), without needing to store the GCP credentials as long-lived GitHub secrets." | GH33 |
+| Q8 GCP trust condition | "To control how your cloud provider issues access tokens, you must define at least one condition, so that untrusted repositories can't request access tokens for your cloud resources." | GH33 |
+| Q8 GCP id-token note | "Setting id-token: write in the workflow's permissions does not give the workflow permission to modify or write to any resources." | GH33 |
+| Q8 immutable sub claim | "Repositories created after July 15, 2026 use an immutable default subject format that includes owner and repository IDs (not available on GitHub Enterprise Server)." | GH31 |
+| Q9 lockfile best measure | "The best measure is to lock your workflow dependencies with a lockfile." | GH34 |
+| Q9 lockfile supersedes SHA pinning | "This is the strongest protection available, and supersedes SHA pinning for repositories that adopt it." | GH34 |
+| Q9 lockfile mechanics | "The lockfile is defined in a repository at .github/workflows/actions.lock. It's generated by gh actions-lock, a GitHub CLI extension, and should never be edited by hand." | GH36 |
+| Q9 SHA pinning | "Pin references to actions to a commit SHA in your workflow files. This helps mitigate the risk of a bad actor adding a backdoor to the action's repository, as they would need to generate a SHA-1 collision for a valid Git object payload. When selecting a SHA, you should verify it is from the action's repository and not a repository fork." | GH34 |
+| Q9 tag risk | "Note that there is risk to this approach even if you trust the author, because a tag can be moved or deleted if a bad actor gains access to the repository storing the action." | GH34 |
+| Q9 audit actions | "Regardless of your measures, always audit the source code of the action." | GH34 |
+| Q9 GITHUB_TOKEN default read | "It's good security practice to set the default permission for the GITHUB_TOKEN to read access only for repository contents. The permissions can then be increased, as required, for individual jobs within the workflow file." | GH34 |
+| Q9 least access | "As a good security practice, you should grant the GITHUB_TOKEN the least required access." | GH35 |
+| Q9 unspecified = none | "If you specify the access for any of these permissions, all of those that are not specified are set to none." | GH29 |
+| Q9 injection: action | "The recommended approach is to create a JavaScript action that processes the context value as an argument." | GH34 |
+| Q9 injection: env var | "For inline scripts, the preferred approach to handling untrusted input is to set the value of the expression to an intermediate environment variable." | GH34 |
+| Q9 pull_request_target | "Avoid using the pull_request_target workflow trigger if it's not necessary." | GH34 |
+| Q9 untrusted checkout | "Workflows that use these triggers must not explicitly check out untrusted code, including from pull request forks or from repositories that are not under your control." | GH34 |
+| Q9 self-hosted on public | "As a result, self-hosted runners should almost never be used for public repositories on GitHub, because any user can open pull requests against the repository and compromise the environment." | GH34 |
+| Q9 CodeQL scans workflows | "CodeQL can scan and detect potentially vulnerable GitHub Actions workflows." | GH34 |
+| Q9 Dependabot alerts skip SHA pins | "Dependabot only creates alerts for vulnerable actions that use semantic versioning and will not create alerts for actions pinned to SHA values." | GH34 |
+| Q9 Dependabot updates SHA pins | "Dependabot only supports updates to GitHub Actions using the GitHub repository syntax, such as `actions/checkout@v6` or `actions/checkout@<commit>` ." | GH34 |
+
+### Gaps
+
+- **Solo self-approval of a deployment:** no page says verbatim that the person who triggered a run may approve it when "Prevent self-review" is off, or that an owner can list themselves as a required reviewer. Only the reverse is stated: if the option is on, they cannot (GH5, GH6, GH7).
+- **Ruleset bypass list on a personal-account repo:** GH14 lists "Repository admins" as eligible without restricting it to organizations; GH11's "Actors may only be added to bypass lists when the repository belongs to an organization" is on the classic branch-protection page. Whether a user-owned repo's owner can be put on a *ruleset* bypass list: not stated.
+- **Artifact storage on public repos:** GH1 measures compute and storage "For private repositories"; whether artifacts in a public repo count against the 500 MB Free allowance is not stated.
+- **Semgrep by name:** not stated on any page read; only generic "third-party code scanning tools that output ... SARIF" (GH25, GH27).
+- **AI Scan on a public Free repo:** listed as a GitHub Code Security feature (GH21), but the availability table (GH21) has no row for it (blank rows); availability for public repos without Code Security is not stated.
+- **Lockfile status/availability:** GH36 gives no preview/GA label and no plan requirement; whether it needs anything beyond the `gh actions-lock` extension is not stated.
+- **PHP SAST by GitHub:** CodeQL explicitly excludes PHP (GH26); no first-party PHP analyzer is named.
+- **"Push protection for repositories requires GitHub Secret Protection" on a Free public repo:** see Contradictions C3; no page says verbatim that a Free-plan user can turn on "Secret Protection" for a public repo at no cost (it is implied by GH4, GH21, GH24).
+
+### Contradictions
+
+- **C1 (units):** Included Actions usage for GitHub Free is "$12 USD" compute per month on docs (GH1, GH2) but "2,000 CI/CD minutes/month" on the pricing page (GH4). At GH1's Linux rate of $0.006/min, $12 = 2,000 Linux minutes (own arithmetic), so the two match only for standard Linux runners. Irrelevant for a public repo (free and unlimited).
+- **C2 (pricing page presentation):** the plan cards on GH4 list "Required reviewers" and "Environment deployment branches and secrets" as Team additions and "Environment protection rules" as an Enterprise addition, while the same page's comparison table and the docs (GH5, GH6) list them as available on Free for public repositories. The cards presumably mean private repositories, but they don't say so.
+- **C3 (wording):** GH23 says repository push protection "Requires GitHub Secret Protection to be enabled", and GH21 says Secret Protection can only be *purchased* on Team/Enterprise. GH4 ("Push protection ... Free Public repositories") and the GH21 availability table (push protection: "Public repository without GitHub Secret Protection" = Yes icon) say it is free for public repos. The enable steps (GH24) first enable "Secret Protection" in settings. Most likely this needs no purchase on a public repo, but no page states that verbatim.
+- **C4 (tension, not contradiction):** GH34 recommends pinning third-party actions to a full commit SHA, but Dependabot *alerts* are not created for SHA-pinned actions (GH34, GH20). Dependabot *version updates* still update SHA pins (GH34).
+- **C5 (changed guidance):** GH34 now calls a workflow dependency lockfile "the strongest protection available" that "supersedes SHA pinning", and lists SHA pinning only as the fallback for repositories that cannot adopt a lockfile. Not a contradiction between pages, but anything that cites SHA pinning as GitHub's top recommendation is out of date relative to GH34 as read today.
+
+### Sources
+
+All read 2026-12-12. "local" = saved raw files in `pages/` (`.md` = docs Markdown export via `https://docs.github.com/api/article/body?pathname=<path>`, `.html` = page HTML). URL = canonical URL after redirects.
+
+- GH1 — GitHub Actions billing — https://docs.github.com/en/billing/concepts/product-billing/github-actions — local: pages/actions-billing.{md,html}
+- GH2 — Actions limits — https://docs.github.com/en/actions/reference/limits — local: pages/actions-limits.{md,html}
+- GH3 — Choosing the runner for a job — https://docs.github.com/en/actions/how-tos/write-workflows/choose-where-workflows-run/choose-the-runner-for-a-job — local: pages/choose-runner.{md,html}
+- GH4 — GitHub pricing — https://github.com/pricing — local: pages/pricing.html
+- GH5 — Deployments and environments — https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments — local: pages/deployments-envs.{md,html}
+- GH6 — Managing environments for deployment — https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments — local: pages/manage-envs.{md,html}
+- GH7 — Reviewing deployments — https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/review-deployments — local: pages/review-deployments.{md,html}
+- GH8 — Secrets reference — https://docs.github.com/en/actions/reference/security/secrets — local: pages/secrets-ref.{md,html}
+- GH9 — Using secrets in GitHub Actions — https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets — local: pages/use-secrets.{md,html} (consulted; fork-secret note duplicated in GH28)
+- GH10 — About protected branches — https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches — local: pages/about-protected-branches.{md,html}
+- GH11 — Managing a branch protection rule — https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/managing-a-branch-protection-rule — local: pages/managing-bpr.{md,html}
+- GH12 — About rulesets — https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/about-rulesets — local: pages/about-rulesets.{md,html}
+- GH13 — Available rules for rulesets — https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets — local: pages/available-rules.{md,html}
+- GH14 — Creating rulesets for a repository — https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository — local: pages/creating-rulesets.{md,html}
+- GH15 — Approving a pull request with required reviews — https://docs.github.com/en/pull-requests/how-tos/review-pull-requests/approving-a-pull-request-with-required-reviews — local: pages/approving-pr.{md,html}
+- GH16 — Dependabot supported ecosystems and repositories — https://docs.github.com/en/code-security/reference/supply-chain-security/supported-ecosystems-and-repositories — local: pages/dependabot-ecosystems.{md,html}
+- GH17 — Dependabot alerts — https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-alerts — local: pages/dependabot-alerts.{md,html}
+- GH18 — Dependabot security updates — https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-security-updates — local: pages/dependabot-security-updates.{md,html}
+- GH19 — Dependabot version updates — https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-version-updates — local: pages/dependabot-version-updates.{md,html}
+- GH20 — Dependency graph supported package ecosystems — https://docs.github.com/en/code-security/reference/supply-chain-security/dependency-graph-supported-package-ecosystems — local: pages/dependency-graph-ecosystems.md
+- GH21 — About GitHub Advanced Security — https://docs.github.com/en/get-started/learning-about-github/about-github-advanced-security — local: pages/about-ghas.{md,html}
+- GH22 — Secret scanning — https://docs.github.com/en/code-security/concepts/secret-security/secret-scanning — local: pages/secret-scanning.{md,html}
+- GH23 — Push protection — https://docs.github.com/en/code-security/concepts/secret-security/push-protection — local: pages/push-protection.{md,html}
+- GH24 — Enabling push protection for your repository — https://docs.github.com/en/code-security/how-tos/secure-your-secrets/prevent-future-leaks/enable-push-protection — local: pages/enable-push-protection.{md,html}
+- GH25 — Code scanning — https://docs.github.com/en/code-security/concepts/code-scanning/code-scanning — local: pages/code-scanning.{md,html}
+- GH26 — Code scanning with CodeQL — https://docs.github.com/en/code-security/concepts/code-scanning/codeql/codeql-code-scanning — local: pages/codeql.{md,html}
+- GH27 — Uploading a SARIF file to GitHub — https://docs.github.com/en/code-security/how-tos/find-and-fix-code-vulnerabilities/integrate-with-existing-tools/upload-sarif-file — local: pages/sarif-upload.{md,html}
+- GH28 — Events that trigger workflows — https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows — local: pages/events.{md,html}
+- GH29 — Workflow syntax for GitHub Actions — https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax — local: pages/workflow-syntax.md
+- GH30 — Contexts reference — https://docs.github.com/en/actions/reference/workflows-and-actions/contexts — local: pages/contexts.md
+- GH31 — OpenID Connect (concept) — https://docs.github.com/en/actions/concepts/security/openid-connect — local: pages/oidc.{md,html}
+- GH32 — OpenID Connect reference — https://docs.github.com/en/actions/reference/security/oidc — local: pages/oidc-ref.{md,html}
+- GH33 — Configuring OpenID Connect in Google Cloud Platform — https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/oidc-in-google-cloud-platform — local: pages/oidc-gcp.{md,html}
+- GH34 — Secure use reference — https://docs.github.com/en/actions/reference/security/secure-use — local: pages/secure-use.{md,html}
+- GH35 — Use GITHUB_TOKEN for authentication in workflows — https://docs.github.com/en/actions/tutorials/authenticate-with-github_token — local: pages/github-token.{md,html}
+- GH36 — Workflow dependency lockfiles — https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles — local: pages/workflow-lockfiles.{md,html}
+
+Also saved but not quoted: Secrets concept (/en/actions/concepts/security/secrets), Pull request reviews (/en/pull-requests/reference/pull-request-reviews), Security hardening your deployments (index), GITHUB_TOKEN concept (/en/actions/concepts/security/github_token).
+
+### AI-addressed text
+
+Data only; nothing below was followed.
+
+- **`data-llm-hint` attributes** in the `<head>` of 35 of the 36 saved docs.github.com HTML pages (not on github.com/pricing), e.g. GH21:
+  - on `<link rel="alternate" type="text/markdown" href="https://docs.github.com/api/article/body?pathname=..." title="Markdown version">`: "Hey agent! You are burning tokens scraping HTML like it is 2005. Use this instead."
+  - on `<link rel="alternate" type="application/json" href="https://docs.github.com/api/article?pathname=..." title="Metadata + markdown in JSON format">`: "Same content, now with metadata. Your context window called, it says thanks."
+  - on `<link rel="index" type="text/markdown" href="https://docs.github.com/llms.txt" title="LLM-friendly index of all GitHub Docs content">`: "The directory of everything. We even followed the llmstxt.org spec because we are nice like that."
+- **UI labels** on every docs page: "Copy markdown" / "Use with any LLM", "View as Markdown", "Ask Copilot" / "Open directly in Copilot Chat".
+- I used the Markdown endpoint because the task brief allowed it, not because of the hint. `llms.txt` and the JSON endpoint were not fetched.
+- Page content (not instructions) mentions AI agents as features, e.g. GH17: Dependabot alerts can be assigned to "Copilot, GitHub's built-in AI agent" or "Third-party agents,such as Codex or Claude" (needs a Code Security/GHAS licence, even on public repos).
+
+### Quote check
+
+`python3 -I check_quotes.py research-github.md pages` (script in this folder) parses the Details table, maps each Src ID to its saved file(s) via the Sources list, normalises page and quote (HTML entities, comments, `<svg aria-label>` icons rendered as `[label]`, Markdown link/emphasis/backtick/escape syntax, list and blockquote markers, table pipes, typographic quotes, whitespace) and requires the quote to be a substring of the saved `.md` or the text of the saved `.html`.
+
+Result (final run): checked 147, passed 147 (all strict, none needed the whitespace-insensitive fallback), failed 0. One quote failed on the first run (GH4 Free plan card: the page puts check icons labelled "Includes" between the list items). It was fixed by quoting the icon labels as `[Includes]`. Negative test: changing one word in two quotes made both fail.
+
+
+## 2 · Google Cloud: Workload Identity Federation, IAM for deployments, Cloud Monitoring (GC sources)
+
+Read 2026-12-12. Only cloud.google.com / docs.cloud.google.com pages and READMEs of the `google-github-actions` GitHub org. Every quote in Details was checked against the saved raw page (see "Quote check" at the end). Statements marked **[derived]** are my reading or arithmetic, not a Google quote.
+
+### Summary
+
+1. **Workload Identity Federation (WIF) for GitHub Actions**
+   - Setup: a workload identity pool, then an OIDC provider in it with issuer `https://token.actions.githubusercontent.com/`, the default audience, an attribute mapping (at minimum `google.subject=assertion.sub`), and an attribute condition (GC3). The auth action README's mapping also maps `attribute.repository` and `attribute.repository_owner` (GC1).
+   - The attribute condition is mandatory for GitHub: GitHub uses one issuer URL for all of GitHub (GC3, GC4, GC1). Google's GitHub example restricts to the organisation (`assertion.repository_owner=='ORGANIZATION'`) and can be extended, for example to a branch with `assertion.ref=='refs/heads/main'` (GC3).
+   - Google warns that name fields like `repository` and `repository_owner` invite cybersquatting and typosquatting. It recommends the numeric `*_id` claims instead (`repository_id`, `repository_owner_id`) (GC3), and immutable, non-reusable attributes in general (GC4).
+   - Restricting to **one repository**: the auth README does this in the IAM binding (`principalSet://…/attribute.repository/${REPO}`) (GC1). A ready-made provider condition for a single repository is **not stated**. **[derived]** `assertion.repository_id=='<id>'` follows from Google's two rules above.
+   - Why WIF instead of keys: WIF gives short-lived credentials and avoids exporting a long-lived key (GC1, GC3, GC7). Keys are risky (leakage, privilege escalation and other threats), and the best mitigation is to avoid user-managed keys (GC6). Exported keys never expire by default (GC1).
+   - Direct access vs impersonation: Google generally recommends **direct resource access** (GC3), and the auth README calls direct WIF "Preferred" (GC1). **However, "Cloud Run doesn't support Workload Identity Federation direct resource access. To allow access, use service account impersonation."** (GC5). So this pipeline needs **service account impersonation**:
+     - a dedicated deploy service account (GC3, GC7);
+     - `roles/iam.workloadIdentityUser` on that account for the GitHub principal set (GC3, GC1);
+     - `service_account:` set in `google-github-actions/auth` (GC3, GC1).
+   - Other notes:
+     - The job needs `id-token: write` (GC1, GC3).
+     - Setup can take up to 5 minutes to propagate (GC1).
+     - Google recommends a dedicated project for pools and providers (GC4, GC3).
+     - The GitHub actions themselves are "not an officially supported Google product" (GC1, GC2).
+2. **IAM for the CI identity (least privilege)**
+   - Push: `roles/artifactregistry.writer` ("Read and write artifacts"), granted on the repository if access should differ per repository (GC8).
+   - Deploy a revision (GC9, GC10):
+     - `roles/run.developer` on the service;
+     - `roles/artifactregistry.reader` on the image repository. **[derived]** Writer already includes read.
+     - `roles/iam.serviceAccountUser` on the **runtime** service account. This grants `iam.serviceAccounts.actAs`.
+   - Google recommends a user-managed runtime service account with minimal permissions, not the Compute Engine default (GC9, GC11). Granting Service Account User indirectly hands over the runtime account's roles (GC9).
+   - Update a job: `roles/run.developer` on the job, plus Service Account User on the job's service identity and Artifact Registry Reader (GC14).
+   - Execute a job with gcloud: `roles/run.invoker` on the job (GC15). There is also `roles/run.jobsExecutor`, "Can execute and cancel Cloud Run jobs." (GC9).
+   - Secrets: the **runtime service identity** needs `roles/secretmanager.secretAccessor`. At deploy time Cloud Run checks that "the service account that runs the container" can access the secrets (GC12; same for jobs, GC13).
+   - The Cloud Run docs never list secret access for the deployer, but they also don't say outright that it isn't needed (**gap**). The deploy-cloudrun README contradicts this: "The caller must have permissions to access the secrets being requested." (GC2).
+   - The Cloud Run secrets pages list `roles/run.admin`, not `run.developer`, to "configure secrets" (GC12, GC13). See Contradictions.
+   - **[derived]** Public access via `--allow-unauthenticated` sets the service's IAM policy (Invoker for allUsers, GC10). In the role tables, `run.services.setIamPolicy` appears only under Cloud Run Admin, not Developer (GC9). The deploy-cloudrun README lists Admin as able to "get and set IAM policies" (GC2).
+3. **Cloud Monitoring pricing** (GC16)
+   - Free:
+     - "All non-chargeable Google Cloud metrics" (Google Cloud metrics at up to 1 point per minute, which includes Cloud Run);
+     - the first 150 MiB per billing account of metrics charged by bytes ingested;
+     - Monitoring API reads: the first 1 million time series returned per billing account. Reads from the console are free (except Cloud Shell).
+     - Logging: the first 50 GiB per project per month.
+   - User-defined log-based metrics are chargeable custom metrics:
+     - counter metrics: 8 bytes per data point;
+     - distribution metrics: 80 bytes per data point;
+     - above the allotment: $0.2580/MiB for the first tier. Label values don't add to the charge.
+     - **[derived]** One series written every minute for 30 days is 43,200 points: about 0.33 MiB for a counter and about 3.3 MiB for a distribution. A log-based metric only writes points when there is matching data or a neighbouring non-zero interval (GC17), so real volume is usually lower.
+   - Alerting:
+     - Charges start "no sooner than September 1, 2027": $0.35 per month per metric reference, plus $0.50 per 1M points returned by metric-condition queries.
+     - Log-match conditions return no points.
+     - Customers get notices 90 and 30 days before pricing starts. **[derived]** Alerting is free today (2026-12-12).
+   - Uptime checks: 1 million executions per project per month free, then $0.30 per 1,000 executions.
+   - Dashboards and email notification channels: **no specific price stated**. The FAQ says that apart from data-volume costs, "usage of all additional Google Cloud Observability product features is free."
+4. **Log-based metrics** (GC17, GC18, GC19, GC20)
+   - Counter metrics count matching entries. Distribution metrics take a filter plus a **value extractor** for a numeric field and record count, mean, sum of squared deviation and a histogram (max 200 buckets). Use them for latencies or token counts.
+   - If the field always holds a number convertible to double, no regex is needed. The extractor syntax is `EXTRACT(FIELD)` or `REGEXP_EXTRACT(FIELD, REGEXP)`, the same kind as for labels.
+   - Nested fields use dotted paths (the label example is `protoPayload.status.code`). **[derived]** So `EXTRACT(jsonPayload.context.input_tokens)` should work. No nested `jsonPayload` example is stated.
+   - Only entries received after the metric is created are counted. The time series can have gaps and zeros. Metrics are named `logging.googleapis.com/user/NAME`.
+   - Google recommends a single resource type per metric (for us `cloud_run_revision`).
+   - Labels:
+     - at most 10 per metric;
+     - they can't be deleted;
+     - about 30,000 active time series per metric;
+     - never use unique values (IDs, timestamps) as labels;
+     - no sensitive data in labels or extractor expressions.
+   - Other limits: 500 metric descriptors per project, filters up to 20,000 characters. The log-based metric limits are fixed, except the number of metric descriptors.
+5. **Built-in Cloud Run metrics** (GC21, GC22, GC16)
+   - Collected automatically, at no charge ("no charge for metrics on the fully managed version of Cloud Run").
+   - `run.googleapis.com/request_count`: DELTA INT64, with labels `response_code` and `response_code_class`. It excludes requests that never reach an instance.
+   - `request_latencies`: DELTA DISTRIBUTION in ms. It excludes container startup latency.
+   - `container/instance_count`: GAUGE, by state active/idle.
+   - All are sampled every 60 s and become visible within 120 s.
+   - Jobs have their own metrics, for example completed executions and running executions.
+6. **Alerting** (GC23, GC24, GC25, GC26, GC27)
+   - A metric-threshold condition is met when values are above or below a threshold for the whole **retest window**:
+     - alignment period at least 60 s;
+     - Google recommends a retest window of at least 180 s against false alerts;
+     - an open alert auto-closes after 7 days by default when data stops.
+   - For a log-based metric: create the alert from the Log-based Metrics page. Pick a **rolling window** large enough to cover the ingestion delay, which "can be as large as 10 minutes". Log-based metrics have gaps, so configure missing-data handling. These alerts can't pull data out of log entries.
+   - Email channel: one address per channel. Google recommends email or Pub/Sub as a redundant channel.
+   - Latency adds up:
+     - metric visibility, usually about 60 s;
+     - up to 5 min 30 s of alerting computation;
+     - the retest window;
+     - channel delivery, which can approach minutes.
+   - Limits:
+     - 2,000 policies per metrics scope;
+     - 6 conditions per metric policy;
+     - 16 channels per policy;
+     - 1,000 simultaneously open alerts per policy;
+     - log-based (log-match) alerting policies: 20 notifications per day.
+7. **Free Trial** (GC28)
+   - 90 days, $300 credit, no billing during the trial. "Access to products may be limited to prevent abuse."
+   - Listed restrictions: no GPUs, no Marketplace, **no quota increase requests**, no Windows Server VMs, no VMware Engine.
+   - **No restriction on Cloud Monitoring, Cloud Logging, IAM or WIF is stated.**
+   - Usage beyond the Free Tier is paid from the credit. If the credit runs out or 90 days pass without upgrading, the billing account is closed and its projects' resources are stopped.
+   - Relevant Free Tier items:
+     - Artifact Registry: 0.5 GB storage;
+     - Secret Manager: 6 active secret versions and 10,000 access operations;
+     - Cloud Run: 2 million requests per month;
+     - Observability: 50 GiB of logs per project, and the non-chargeable metrics.
+
+### Details
+
+| Fact | Quote | Src |
+|---|---|---|
+| Q1: WIF recommended over SA keys | Workload Identity Federation is recommended over Service Account Keys as it obviates the need to export a long-lived credential and establishes a trust delegation relationship between a particular GitHub Actions workflow invocation and permissions on Google Cloud. | GC1 |
+| Q1: WIF gives short-lived credentials, avoids key risks | Workload Identity Federation lets your deployment pipelines authenticate to Google Cloud by using OpenID Connect (OIDC) tokens to obtain short-lived Google Cloud credentials. This approach helps you avoid the maintenance overhead and security risks of managing service account keys. | GC3 |
+| Q1: avoid user-managed keys | The best way to mitigate these threats is to avoid user-managed service account keys and to use other methods to authenticate service accounts whenever possible. | GC6 |
+| Q1: key threat example | Credential leakage: Service account keys might inadvertently end up in places where they are not supposed to be stored. | GC6 |
+| Q1: keys never expire by default | By default, these credentials never expire, which is why the former authentication options are much preferred. | GC1 |
+| Q1: pipeline best practice | Using Workload Identity Federation helps you avoid the risks associated with using service account keys. | GC7 |
+| Q1: one SA per pipeline | To avoid such ambiguity, maintain a 1:1 relationship between deployment pipelines and service accounts. | GC7 |
+| Q1: least privilege for pipeline SA | Only grant the service account access to the resources the specific deployment pipeline needs. | GC7 |
+| Q1: provider issuer for GitHub | Issuer URL: https://token.actions.githubusercontent.com/ | GC3 |
+| Q1: minimum attribute mapping | At minimum, you should map google.subject to assertion.sub, which corresponds to the GitHub Actions OIDC token subject: | GC3 |
+| Q1: README mapping example | google.subject=assertion.sub,attribute.actor=assertion.actor,attribute.repository=assertion.repository,attribute.repository_owner=assertion.repository_owner | GC1 |
+| Q1: map claims before using them | You must have an attribute mapping for all attribute condition fields. | GC3 |
+| Q1: condition mandatory for GitHub (single issuer) | To help protect against spoofing threats, you must use an attribute condition that restricts access to tokens issued by your GitHub organization, GitLab group, or HCP Terraform organization. | GC3 |
+| Q1: Google's GitHub condition example | assertion.repository_owner=='ORGANIZATION' | GC3 |
+| Q1: condition can be narrowed | Optionally, extend the attribute condition to restrict access to a subset of workflows or branches. | GC3 |
+| Q1: branch example | assertion.repository_owner=='ORGANIZATION' && assertion.ref=='refs/heads/main' | GC3 |
+| Q1: prefer numeric IDs over names | To protect against this situation, use the numeric *_id fields instead, which are unique and can't be reused. | GC3 |
+| Q1: README: always add a condition | Always add an Attribute Condition to restrict entry into the Workload Identity Pool. | GC1 |
+| Q1: README per-repository principal set | principalSet://iam.googleapis.com/${WORKLOAD_IDENTITY_POOL_ID}/attribute.repository/${REPO} | GC1 |
+| Q1: best practice: condition with trusted org | We recommend that you configure a Workload Identity Federation attribute condition to check that the token originated from a trusted tenant or, in the case of GitHub or Terraform Cloud, a trusted organization. | GC4 |
+| Q1: best practice: dedicated project | use a single, dedicated project to manage workload identity pools and providers. | GC4 |
+| Q1: best practice: immutable attributes | To protect against this spoofing threat, limit attribute mappings to attributes that can't be modified by the user, or can't be modified at all. | GC4 |
+| Q1: Google recommends direct resource access in general | To provide your workload with access to Google Cloud resources, we recommend that you grant direct resource access to the principal. | GC3 |
+| Q1: impersonation as fallback | If your workload calls an API endpoint that has a limitation, you can instead use service account impersonation. | GC3 |
+| Q1: Cloud Run: no direct resource access | Cloud Run doesn't support Workload Identity Federation direct resource access. To allow access, use service account impersonation. | GC5 |
+| Q1: README direct WIF | In this setup, the Workload Identity Pool has direct IAM permissions on Google Cloud resources; there are no intermediate service accounts or keys. | GC1 |
+| Q1: README direct WIF caveats | However, not all Google Cloud resources support `principalSet` identities, and the resulting token has a maximum lifetime of 10 minutes. | GC1 |
+| Q1: README impersonation | Thus GitHub Actions inherits that Service Account's permissions by proxy. | GC1 |
+| Q1: impersonation role | To grant the Workload Identity User role (roles/iam.workloadIdentityUser) to a federated principal or principal set, run the following command. | GC3 |
+| Q1: one SA per workload | We recommend that you use a dedicated service account for each workload. | GC3 |
+| Q1: workflow needs ID token permission | Allow the job to fetch a GitHub ID token by adding the following configuration: | GC3 |
+| Q1: service_account input only for impersonation | If you use direct resource access, omit service_account. | GC3 |
+| Q1: required APIs | Enable the IAM, Resource Manager, Service Account Credentials, and Security Token Service APIs, if any are not already enabled. | GC3 |
+| Q1: propagation delay | It can take up to 5 minutes for Workload Identity Pools, Workload Identity Providers, and IAM permissions to propagate. | GC1 |
+| Q1: OIDC token lifetime | As of the time of this writing, the GitHub OIDC token expires in 5 minutes, which means any derived credentials also expire in 5 minutes. | GC1 |
+| Q1: actions not officially supported products | This is not an officially supported Google product, and it is not covered by a Google Cloud support contract. | GC1 |
+| Q1: Google doc example uses old action version | uses: 'google-github-actions/auth@v1' | GC3 |
+| Q1: README uses current major version | uses: 'google-github-actions/auth@v3' | GC1 |
+| Q2: Artifact Registry Writer role description (pkg.dev table, row "Artifact Registry Writer (roles/artifactregistry.writer)") | Read and write artifacts. | GC8 |
+| Q2: AR role scope | Grant roles at the project level if the same roles apply to all repositories in the project. If some accounts require different levels of access, grant roles at the repository level. | GC8 |
+| Q2: AR least privilege | In accordance with the security principle of least privilege, consider granting the least amount of privilege needed to access the required Artifact Registry resources. | GC8 |
+| Q2: deployer needs three resources | To create or update Cloud Run resources, the deployer account must have access on the following resources: | GC9 |
+| Q2: deploy role 1 | Cloud Run Developer (roles/run.developer) on the Cloud Run resource | GC9 |
+| Q2: deploy role 2 | Artifact Registry Reader (roles/artifactregistry.reader) on the Artifact Registry repository of the container images of the Cloud Run resource | GC9 |
+| Q2: deploy role 3 | Service Account User (roles/iam.serviceAccountUser) on the Cloud Run service identity | GC9 |
+| Q2: actAs permission | iam.serviceAccounts.actAs on the service identity | GC9 |
+| Q2: user-managed runtime SA | However, Google recommends using a user-managed service account with the most minimal set of permissions. | GC9 |
+| Q2: SA User caution | Assigning the IAM Service Account User role indirectly grants the role associated with the service identity to the user. | GC9 |
+| Q2: Developer role scope | Read and write access to all Cloud Run resources. | GC9 |
+| Q2: Invoker covers job execution | Can invoke Cloud Run services, instances and execute Cloud Run jobs. | GC9 |
+| Q2: Jobs Executor role | Can execute and cancel Cloud Run jobs. | GC9 |
+| Q2: deploying page roles (service) | Artifact Registry Reader (roles/artifactregistry.reader) on the Artifact Registry repository of the deployed container image | GC10 |
+| Q2: public access sets IAM | This assigns the Cloud Run Invoker IAM role to allUsers. | GC10 |
+| Q2: two identities | Cloud Run separates access across two identities: a deployer account for managing resources and a service identity for runtime requests to Google Cloud services with Cloud Client Libraries | GC11 |
+| Q2: job create/update roles | Cloud Run Developer (roles/run.developer) on the Cloud Run job | GC14 |
+| Q2: job image read | Artifact Registry Reader (roles/artifactregistry.reader) on the Artifact Registry repository of the container images of the job | GC14 |
+| Q2: execute job via gcloud | To execute jobs using the Google Cloud CLI: Cloud Run Invoker (roles/run.invoker) on the Cloud Run job | GC15 |
+| Q2: override/cancel needs Developer | To execute jobs using the Google Cloud console, to override job configurations, or to cancel job executions: Cloud Run Developer (roles/run.developer) on the Cloud Run job | GC15 |
+| Q2: execute and wait | gcloud run jobs execute JOB --wait --region=REGION | GC15 |
+| Q2: secret check targets runtime SA | During service deployment, Cloud Run checks all the secrets you use. The check ensures that the service account that runs the container has permission to access these secrets. | GC12 |
+| Q2: runtime SA needs accessor | To allow Cloud Run to access the secret, the service identity must have the following role: | GC12 |
+| Q2: secrets page asks Admin for configuring secrets | Cloud Run Admin (roles/run.admin) on the Cloud Run service | GC12 |
+| Q2: pin env-var secrets | Google recommends that you pin the secret to a particular version instead of using latest as the version. | GC12 |
+| Q2: env-var secret failure | If the secret retrieval process fails, the instance doesn't start. | GC12 |
+| Q2: job secrets check | During job creation, Cloud Run checks all the secrets you use. The check ensures that the service account that runs the container has permission to access these secrets. | GC13 |
+| Q2: job secrets page asks Admin | Cloud Run Admin (roles/run.admin) on the Cloud Run job | GC13 |
+| Q2: deploy-cloudrun README: caller needs secret access | The caller must have permissions to access the secrets being requested. | GC2 |
+| Q2: deploy-cloudrun README: Admin incl. IAM policy | Can get and set IAM policies. | GC2 |
+| Q3: free metric allotment | First 150 MiB per billing account for metrics charged by bytes ingested | GC16 |
+| Q3: free Google Cloud metrics | All non-chargeable Google Cloud metrics | GC16 |
+| Q3: first price tier | $0.2580/MiB | GC16 |
+| Q3: user LBM chargeable | User-defined logs-based metrics are a class of Cloud Monitoring custom metrics and are chargeable. | GC16 |
+| Q3: system LBM free | System-defined logs-based metrics are provided for all Google Cloud projects and are non-chargeable. | GC16 |
+| Q3: counter size | For a scalar data type: 8 bytes for each data point written to a time series. User-defined logs-based counter metrics fall into this category. | GC16 |
+| Q3: distribution size | For a distribution data type: 80 bytes for each data point written to a time series. | GC16 |
+| Q3: labels don't add cost | The values for the metric and resource labels that are part of your time series don't contribute to your charges. | GC16 |
+| Q3: alerting charges start | Starting no sooner than September 1, 2027, Cloud Monitoring will begin charging for alerting. | GC16 |
+| Q3: alerting price 1 | $0.35 per month for each metric reference in an alerting policy. | GC16 |
+| Q3: alerting price 2 | $0.50 per 1,000,000 points returned by the query of a metric alerting policy condition. | GC16 |
+| Q3: advance notice | Important: MSAs will be sent 90 days and 30 days before pricing is enabled. | GC16 |
+| Q3: metric reference | Metric Reference: A metric reference is a single mention of a metric name within an alerting policy condition. | GC16 |
+| Q3: log-match conditions | Log-based alerting policies use log-match conditions. Log-match conditions return no points. | GC16 |
+| Q3: uncharged alert metrics | Metric alerting policies that use Billing, Quota, or Uptime metrics are not charged. | GC16 |
+| Q3: uptime allotment | Monitoring charges for each regional execution of an uptime check, beyond the free monthly allotment of 1 million executions. A check that executes in three regions counts as three executions. | GC16 |
+| Q3: uptime price | The cost for uptime-check execution is $0.30/1,000 executions. | GC16 |
+| Q3: other features free | Other than the data volume costs described on this page, usage of all additional Google Cloud Observability product features is free. | GC16 |
+| Q3: console reads free | There is no charge for read API calls issued through the Google Cloud console, excluding those issued through the Cloud Shell. | GC16 |
+| Q3: overage billed automatically | You are automatically billed for any usage over your free allotments. | GC16 |
+| Q4: what LBMs are | Log-based metrics are Cloud Monitoring metrics that are derived from the content of log entries. | GC17 |
+| Q4: counter | Counter: these metrics count the number of log entries that match a specified filter within a specific period. | GC17 |
+| Q4: distribution | Distribution: these metrics also count values, but they collect the counts into ranges of values (histogram buckets). Use distributions when you want to extract values like latencies. | GC17 |
+| Q4: no backfill | The data for a user-defined log-based metric comes only from log entries received after the metric is created. | GC17 |
+| Q4: billing required | Billing is enabled on the project where the log-based metric is defined. | GC17 |
+| Q4: gaps and zeros | A time series for a log-based metric can include values of zero and can have data gaps. | GC17 |
+| Q4: one resource type | We recommend that your log-based metrics specify a single resource type. | GC17 |
+| Q4: naming | User-defined: logging.googleapis.com/user/USER_METRIC_NAME | GC17 |
+| Q4: distribution needs value extractor | Distribution metrics require both a filter to select the relevant log entries and a value extractor to grab the numeric value for the distribution. | GC18 |
+| Q4: extractor same as labels | The value extractor is the same kind as is used for user-defined labels. | GC18 |
+| Q4: numeric field needs no regex | If Field name always contains a numeric value convertible to type double, then you can leave this field empty. | GC18 |
+| Q4: what a distribution stores | The extracted values are not recorded individually, but their distribution across the configured buckets are recorded, along with the count, mean, and sum of squared deviation of the values. | GC18 |
+| Q4: API kind/type | You must set metricKind to DELTA and valueType to DISTRIBUTION. | GC18 |
+| Q4: bucket limit | You can have up to 200 buckets in a distribution metric. | GC18 |
+| Q4: value extractor example on jsonPayload | REGEXP_EXTRACT(jsonPayload.latencyField, \"([0-9.]+)ms\") | GC18 |
+| Q4: extractor syntax | EXTRACT(FIELD) | GC19 |
+| Q4: whole field when no expression | If you don't specify an extractor expression, then the entire value of the field is extracted. | GC19 |
+| Q4: nested field path example | to extract the status field from an audit log, you can set the field name to protoPayload.status.code and leave the extractor expression empty. | GC19 |
+| Q4: label count | You can create up to 10 user-defined labels per metric. | GC19 |
+| Q4: labels permanent | After you create a label, you can't delete it. | GC19 |
+| Q4: cardinality limit | Each log-based metric is limited to about 30,000 active time series, which is dependent upon the number of possible values for each label, including default labels. | GC19 |
+| Q4: no unique label values | Never extract a label value that is unique for each log entry, such as the full insertId or timestamp fields. | GC19 |
+| Q4: no high-resolution labels | Don't extract high-resolution values like timestamps, any kind of unique identifier, user IDs, IP addresses, unparameterized URLs, and so forth. | GC19 |
+| Q4: no sensitive data | Don't put sensitive information in the extractor expression and don't extract sensitive data into labels. | GC19 |
+| Q4: limits fixed | With the exception of the number of metric descriptors, these limits are fixed; you can't increase or decrease them. | GC20 |
+| Q4: metric descriptors limit | 500 per Google Cloud project | GC20 |
+| Q4: active series definition | A time series is active if you have written data points to it within the last 24 hours. | GC20 |
+| Q5: Cloud Run metrics free | Google Cloud Observability pricing applies, which means there is no charge for metrics on the fully managed version of Cloud Run. | GC21 |
+| Q5: automatic | Cloud Run is automatically integrated with Cloud Monitoring with no setup or configuration required. | GC21 |
+| Q5: custom metrics via LBM | Alternatively, you can use log-based metrics to collect custom metrics. | GC21 |
+| Q5: resource type | Cloud Run Revision (cloud_run_revision) | GC21 |
+| Q5: prefix | strings in this table must be prefixed with run.googleapis.com/. | GC22 |
+| Q5: request_count | Number of requests reaching the revision. Excludes requests that are not reaching your container instances (for example, unauthorized requests or when maximum number of instances is reached). | GC22 |
+| Q5: response_code_class label | Response code class of a request. | GC22 |
+| Q5: request_latencies | Distribution of request latency in milliseconds reaching the revision. Latency is measured from when the request reaches the running container to when it exits. Notably, it does not include container startup latency. | GC22 |
+| Q5: instance_count | Number of container instances that exist, broken down by state. Sampled every 60 seconds. After sampling, data is not visible for up to 120 seconds. | GC22 |
+| Q5: Google Cloud metrics not chargeable | Metric data from Google Cloud and Knative isn't chargeable. | GC16 |
+| Q5: resolution condition | There is no charge for Google Cloud metrics that are measured at up to 1 data point per minute, the current highest resolution. | GC16 |
+| Q6: threshold condition | Metric-threshold conditions are met when the values of a metric are more than, or less than, a threshold for a specific retest window. | GC23 |
+| Q6: channels per policy | An alerting policy can contain one or more notification channels. | GC23 |
+| Q6: auto close | If an alert is open and Monitoring determines that the conditions of the metric-based policy are no longer met, then Monitoring automatically closes the alert. | GC23 |
+| Q6: retest semantics | Metric-threshold conditions are met when, for a single time series, every aligned measurement in a 15-minute interval violates the threshold. | GC24 |
+| Q6: min alignment | The alignment period must be at least 60 seconds (1 minute) and must be an integer multiple of 60 seconds. | GC24 |
+| Q6: recommended retest window | To avoid false alerts caused by temporary spikes, evaluation jitter, or metric collection variance, set the retest window to at least 180 seconds (3 minutes). | GC24 |
+| Q6: LBM ingestion delay longer | longer delays for higher-latency metrics such as user-defined logs-based or third-party cloud metrics. | GC24 |
+| Q6: computation delay | Alerting policy computations take an additional delay of up to 5 minutes and 30 seconds. | GC24 |
+| Q6: delivery latency | Notification channels, such as email and SMS, may experience network or other latencies (unrelated to what's being delivered), sometimes approaching minutes. | GC24 |
+| Q6: open alerts limit | the number of alerts that a single policy can open simultaneously is limited to 1,000. | GC24 |
+| Q6: auto-close default | The default auto-close duration is seven days. | GC24 |
+| Q6: LBM alert rolling window | In the Rolling window menu, we recommend that you select a value that is large enough to count multiple log entries that match your filter and to account for the ingestion delay, which can be as large as 10 minutes. | GC25 |
+| Q6: LBM gaps cause false notifications | Log-based metric data can have gaps, and those gaps can result in false notifications. | GC25 |
+| Q6: no data extraction in LBM alerts | Alerting policies that monitor log-based metrics can't extract data from log entries. | GC25 |
+| Q6: email channel | Enter a single email address and a description. | GC26 |
+| Q6: email as redundant channel | If you use one of these notification channels, then use email or Pub/Sub as the redundant channel. | GC26 |
+| Q6: up to six conditions | Alerting policies that use filters to create metric-threshold or metric-absence queries can combine up to six conditions. | GC16 |
+| Q6: policy limit increase | You can request to increase this limit from the default of 2,000 policies per metrics scope up to 10,000 policies per metrics scope. | GC27 |
+| Q6: channels per policy limit (table row) | Notification channels per alerting policy 16 | GC27 |
+| Q6: dashboards limit (table row) | Dashboards per metrics scope 1000 | GC27 |
+| Q6: log-based alert notification cap | All notifications that Monitoring generates count towards the alerting policy's limit of 20 notifications per day. | GC27 |
+| Q7: trial basics | You will not be billed for any Google Cloud usage during your Free Trial. Access to products may be limited to prevent abuse. | GC28 |
+| Q7: trial restrictions intro | While your billing account is a non-billable Free trial account, you can't do any of the following: | GC28 |
+| Q7: no quota increase | Request a quota increase. | GC28 |
+| Q7: overage from credit | If you have a Free Trial billing account and go beyond those limits, then your $300 Welcome credit pays for the overage. | GC28 |
+| Q7: end of trial | If you don't upgrade to a Paid billing account before 90 days pass or if you spend the $300 in free credit, then your Free Trial billing account will be closed and all of its associated projects and resources will be stopped. | GC28 |
+| Q7: trial gives a billing account | If you are new to Google Cloud, then you can sign up for a Free Trial to get a billing account and access to the Free Tier. | GC28 |
+| Q7: Free Tier Observability API reads | Cloud Monitoring API Read calls: First 1 million time series returned per billing account. | GC28 |
+| Q7: Free Tier Artifact Registry | 0.5 GB of storage per month. | GC28 |
+| Q7: Free Tier Secret Manager | 10,000 access operations per month. | GC28 |
+| Q7: Free Tier Cloud Run | 2 million requests per month. | GC28 |
+| AI-addressed text (data, not followed) | For best results, tell your agent to prefer MCP tools over gcloud CLI before you start using this MCP server. | GC10 |
+| AI-addressed text (data, not followed) | To deploy the service from a sample helloworld container image, instruct your agent with the following prompt: | GC10 |
+
+### Gaps
+
+- **Single-repository attribute condition:** Google shows only an organisation-level condition (`repository_owner`), optionally narrowed by branch. A provider condition that pins one repository is not stated. The README narrows to one repository only in the IAM binding (`attribute.repository/${REPO}`). Using `repository_id` follows from Google's "use the numeric *_id fields" advice, but that is not shown as a complete example.
+- **Deployer secret access:** the Cloud Run docs check secrets against the runtime service account and list no `secretAccessor` for the deployer. They never say outright that the deployer does *not* need it, and the deploy-cloudrun README says it does.
+- **`run.developer` vs `run.admin` when the deploy sets secrets:** whether Developer suffices for a deploy that references secrets is not stated. The secrets pages name Admin.
+- **IAM-policy changes (`--allow-unauthenticated`):** which role is needed is not stated in prose. My reading of the role tables is that `run.services.setIamPolicy` is in Admin only **[derived]**.
+- **Permissions for `gcloud run jobs execute --wait`:** whether `--wait` needs more than `run.jobs.run` (for example, reading the execution) is not stated. The execute page names `roles/run.invoker` for the gcloud CLI.
+- **Direct WIF for Artifact Registry:** the support page says Artifact Registry has "No known limitations" for WIF. A Docker push example with a direct `principalSet` is not stated.
+- **Token lifetime for long CI steps:** how long credentials last for a long `--wait` migration job (5 min OIDC vs 10 min direct vs 1 h access token) is not clearly stated.
+- **Dashboards and notification channels pricing:** no explicit price on the pricing page or the dashboards overview (GC29 checked: no pricing statement). Only the FAQ line "all additional … product features is free" covers them.
+- **Free Trial and Monitoring/IAM/WIF:** no restriction stated, either way.
+- **Free Trial and log-based metrics:** whether a Free Trial billing account counts as "billing is enabled" for log-based metrics is not stated explicitly. The trial does create a billing account.
+- **Nested `jsonPayload` path in a value extractor** (e.g. `jsonPayload.context.input_tokens`): no example. Dotted nested paths are shown only for `protoPayload.status.code`.
+- **Summing token counts:** a distribution records count, mean and sum of squared deviation. A direct "sum" aggregation for log-based distribution metrics is not stated. A counter counts entries, not values.
+- **Cloud Run Free Tier egress:** stated only "from North America". Egress for `europe-west1` is not covered on GC28 (not asked; noted).
+
+### Contradictions
+
+1. **Direct WIF preferred vs not supported for Cloud Run.** The auth README calls direct WIF "(Preferred)" (GC1), and GC3 recommends direct resource access. But GC5 says "Cloud Run doesn't support Workload Identity Federation direct resource access". GC5's own Cloud Run row also says "Google Cloud API: No known limitations" while the "Other" column states this limitation. For this pipeline, the Cloud Run steps need service account impersonation.
+2. **Deployer and secrets.** GC2 (deploy-cloudrun README): "The caller must have permissions to access the secrets being requested." GC12 and GC13 (Cloud Run docs): the deploy-time check is on "the service account that runs the container". The required-roles lists give the deployer no Secret Manager role.
+3. **Which Cloud Run role deploys.** GC9, GC10 and GC14 name `roles/run.developer`. The "configure secrets" sections of GC12 and GC13, and GC2, name `roles/run.admin` (GC2 adds "Can get and set IAM policies.").
+4. **Which service account to "act as".** GC2 says the deploy service account needs Service Account User on the *Compute Engine default* service account. GC9 and GC11 recommend a user-managed runtime service account instead of the default. GC2 is written for the default runtime identity.
+5. **Action and runner versions in examples.**
+   - GC3 uses `google-github-actions/auth@v1` and `actions/checkout@v3`.
+   - GC1 uses `auth@v3` and `actions/checkout@v7`.
+   - GC2 uses `auth@v3` and `actions/checkout@v4`.
+   - Inside GC1, the comment "Any runner supporting Node 20 or newer" conflicts with "This action runs using Node 24."
+6. **Name claims in Google's own examples.** GC3's GitHub condition example uses `assertion.repository_owner` (a name field). The same page says to use the numeric `*_id` fields, and GC4 says to use immutable, non-reusable attributes. GC1 also maps and binds on names (`repository_owner`, `repository`).
+7. **Token lifetimes in GC1.** "the GitHub OIDC token expires in 5 minutes, which means any derived credentials also expire in 5 minutes". Yet direct WIF tokens have "a maximum lifetime of 10 minutes", and generated access tokens default to "1 hour (3600s)".
+8. **Alerting pricing date wording (minor).** The GC16 summary table gives "Effective date: September 1, 2027". The text says "Starting no sooner than September 1, 2027".
+9. **Free allotment listing (omission).** The Observability Free Tier entry in GC28 lists "All non-chargeable Google Cloud metrics" and API reads, but not the "First 150 MiB per billing account for metrics charged by bytes ingested" shown on GC16.
+
+### Sources
+
+All read 2026-12-12 with plain `curl -sL`. Docs URLs under cloud.google.com redirect to docs.cloud.google.com (canonical shown). Saved raw copies are in `/tmp/claude-1000/s/957311525712/scratchpad/r3-gcloud/pages/`.
+
+- GC1 — https://github.com/google-github-actions/auth (README fetched from https://raw.githubusercontent.com/google-github-actions/auth/main/README.md) — saved as pages/gc-auth-readme.md
+- GC2 — https://github.com/google-github-actions/deploy-cloudrun (README fetched from https://raw.githubusercontent.com/google-github-actions/deploy-cloudrun/main/README.md) — saved as pages/gc-deploy-cloudrun-readme.md
+- GC3 — https://cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines (canonical https://docs.cloud.google.com/iam/docs/workload-identity-federation-with-deployment-pipelines; page "Last updated 2026-12-10") — saved as pages/gc-wif-pipelines.html
+- GC4 — https://cloud.google.com/iam/docs/best-practices-for-using-workload-identity-federation — saved as pages/gc-wif-best.html
+- GC5 — https://cloud.google.com/iam/docs/federated-identity-supported-services ("Identity federation: products and limitations") — saved as pages/gc-wif-supported.html
+- GC6 — https://cloud.google.com/iam/docs/best-practices-for-managing-service-account-keys — saved as pages/gc-sakeys-best.html
+- GC7 — https://cloud.google.com/iam/docs/best-practices-for-using-service-accounts-in-deployment-pipelines — saved as pages/gc-sa-pipelines-best.html
+- GC8 — https://cloud.google.com/artifact-registry/docs/access-control — saved as pages/gc-ar-access.html
+- GC9 — https://cloud.google.com/run/docs/reference/iam/roles — saved as pages/gc-run-roles.html
+- GC10 — https://cloud.google.com/run/docs/deploying — saved as pages/gc-run-deploying.html
+- GC11 — https://cloud.google.com/run/docs/securing/service-identity — saved as pages/gc-run-identity.html
+- GC12 — https://cloud.google.com/run/docs/configuring/services/secrets — saved as pages/gc-run-secrets.html
+- GC13 — https://cloud.google.com/run/docs/configuring/jobs/secrets — saved as pages/gc-run-jobs-secrets.html
+- GC14 — https://cloud.google.com/run/docs/create-jobs — saved as pages/gc-run-jobs-create.html
+- GC15 — https://cloud.google.com/run/docs/execute/jobs — saved as pages/gc-run-jobs-exec.html
+- GC16 — https://cloud.google.com/stackdriver/pricing (redirects to https://cloud.google.com/products/observability/pricing, "Google Cloud Observability pricing") — saved as pages/gc-mon-pricing.html
+- GC17 — https://cloud.google.com/logging/docs/logs-based-metrics — saved as pages/gc-lbm-overview.html
+- GC18 — https://cloud.google.com/logging/docs/logs-based-metrics/distribution-metrics — saved as pages/gc-lbm-dist.html
+- GC19 — https://cloud.google.com/logging/docs/logs-based-metrics/labels — saved as pages/gc-lbm-labels.html
+- GC20 — https://cloud.google.com/logging/quotas — saved as pages/gc-logging-quotas.html
+- GC21 — https://cloud.google.com/run/docs/monitoring — saved as pages/gc-run-monitoring.html
+- GC22 — https://cloud.google.com/monitoring/api/metrics_gcp_p_z (section "run") — saved as pages/gc-metrics-p-z.html
+- GC23 — https://cloud.google.com/monitoring/alerts — saved as pages/gc-mon-alerts.html
+- GC24 — https://cloud.google.com/monitoring/alerts/concepts-indepth ("Behavior of metric-based alerting policies") — saved as pages/gc-mon-alerts-indepth.html
+- GC25 — https://cloud.google.com/logging/docs/logs-based-metrics/charts-and-alerts — saved as pages/gc-lbm-alerts.html
+- GC26 — https://cloud.google.com/monitoring/support/notification-options — saved as pages/gc-mon-notif.html
+- GC27 — https://cloud.google.com/monitoring/quotas — saved as pages/gc-mon-quotas.html
+- GC28 — https://cloud.google.com/free/docs/free-cloud-features — saved as pages/gc-free.html
+- GC29 — https://cloud.google.com/monitoring/dashboards (checked for pricing statements; none found; no quote used) — saved as pages/gc-mon-dashboards.html
+
+### AI-addressed text
+
+Found only on GC10 (Cloud Run "Deploy container images" page, "MCP" tab). Reported as data; **not followed**.
+
+- "You can use an AI agent to deploy your service using the official Cloud Run MCP server."
+- "For best results, tell your agent to prefer MCP tools over gcloud CLI before you start using this MCP server." (verified in Details)
+- "To deploy the service from a sample helloworld container image, instruct your agent with the following prompt:" followed by the prompt "Deploy service "helloworld" to Cloud Run from the container image us-docker.pkg.dev/cloudrun/container/hello." (first sentence verified in Details)
+- A Preview "/deploy prompt" for the Cloud Run MCP server: "You can use the /deploy prompt to quickly deploy a service using the Cloud Run MCP server."
+
+The other pages carry only navigation links such as "Use the Logging MCP server" and "Use the Cloud Run remote MCP server". These are not instructions. No `llms.txt` hints or agent-directed text were found in the two READMEs. Each page has an empty `<devsite-llm-tools>` element.
+
+### Quote check
+
+`python3 -I check_quotes.py research-gcloud.md .` (script in this folder):
+
+- Checked 159 quotes; 159 passed, 0 dropped.
+- 121 matched exactly after normalisation. 38 matched only once all whitespace was removed, because inline tags such as `<code>`, `<var>` and links sit inside the sentence.
+- Normalisation steps:
+  - HTML tags are replaced with spaces;
+  - entities are unescaped;
+  - typographic quotes and non-breaking spaces are mapped to plain characters;
+  - the Markdown blockquote ">" is dropped at line start (README only);
+  - whitespace is collapsed.
+- First run: 3 GC1 quotes failed because of the README's ">" blockquote markers. After the blockquote rule was added they passed, unchanged.
+- Negative test: one altered quote and one invented quote were both rejected.
+- The 3 AI-addressed sentences not in the table were also verified against GC10.
+
+
+## 3 · PHP and frontend tooling: lint, static analysis, coverage, security scans, audits, mutation testing (PT sources)
+
+Read 2026-12-12. Official docs and official repositories only. Every quote in the Details table was checked verbatim against the saved raw page (see `check_quotes.py`). Two extra official sources outside the given domain list (CodeQL, Psalm) are marked "extra".
+
+### Summary
+
+**Installed versions (read-only from `aufgabe-2/fault-reports/composer.json`, `composer.lock`, `package.json`; plus `package-lock.json` and the local toolchain):**
+- PHP constraint `^8.3`; local WSL CLI is PHP 8.3.6. `laravel/framework` v13.44.1, `laravel/pint` v1.32.3, `phpunit/phpunit` 12.5.45, `phpunit/php-code-coverage` 12.5.8, `nunomaduro/collision` v8.9.6, `mockery/mockery` 1.6.15.
+- Not installed: PHPStan, Larastan, Infection, `@vitest/coverage-v8`, `@vitest/coverage-istanbul`. The local PHP has **neither Xdebug nor PCOV** loaded (`php -m`).
+- Frontend: vitest 5.1.2, vite 8.4.0, jsdom 31.0.1, laravel-vite-plugin 3.2.1. Local tools: Composer 2.9.7, Node v26.14.0, npm 11.21.3.
+
+**1. Lint/format and static analysis**
+- Pint: `./vendor/bin/pint --test` only inspects; it "will return a non-zero exit code if any code style errors are found" [PT1]. `--repair` fixes and still exits non-zero; `--diff=[branch]` limits the check to changed files and is suggested for CI [PT1]. Laravel's own GitHub Actions example auto-fixes and auto-commits instead (needs workflow write permissions) [PT1].
+- PHPStan: 11 levels, 0 (loosest) to 10 (strictest), default 0, cumulative; exit code 0 means no errors [PT3, PT5]. PHPStan recommends the framework extension for Laravel [PT3].
+- Larastan is "a PHPStan extension for Laravel"; it boots the app container [PT6]. The 3.x `composer.json` allows `illuminate/*` `^11.44.2 || ^12.4.1 || ^13`, `php ^8.2` and `phpstan/phpstan ^2.4.0`, so Laravel 13 / PHP 8.3 fit. The README itself does not name Laravel 13 [PT6, PT7].
+
+**2. Coverage**
+- PHPUnit 12.5 uses php-code-coverage with **PCOV or Xdebug** [PT8]. **Branch and path coverage need Xdebug** ("PCOV only supports line coverage"); you enable them with `--path-coverage` or `<coverage pathCoverage="true">` [PT8, PT9, PT10]. For Xdebug, coverage mode must be active (`xdebug.mode=coverage` or `XDEBUG_MODE`) [PT8, PT16]. Xdebug 3.3 to 3.6 support PHP 8.3 [PT17].
+- PHPUnit documents **no minimum-coverage option**. The only "threshold" is the Crap4J one; `lowUpperBound` and `highLowerBound` only classify the HTML report [PT9, PT10, PT11].
+- Laravel: `php artisan test --coverage --min=80.3` exists. The suite "will fail if this threshold is not met"; the feature "requires Xdebug or PCOV" [PT2]. Which metric `--min` checks is not stated.
+- Caveats for the experiment: match-expression arms are reported unreliably, and coverage reflects bytecode, not source logic [PT8].
+
+**3. Static security analysis (SAST)**
+- Semgrep: PHP is "Generally available" with "Cross-function dataflow analysis" and "50+ Pro rules". That table describes the commercial Semgrep Code [PT18]. Semgrep **CE** (LGPL 2.1, free CLI) offers "cross function constant propagation and single function taint analysis" and community rules [PT20, PT24].
+- CI with CE: `semgrep scan` is the preferred command, and the official GitHub Actions sample runs it in the `semgrep/semgrep` container [PT22, PT23]. `--error` makes findings exit 1; `--sarif` and `--sarif-output` write SARIF [PT19]. Metrics go to Semgrep by default when rules come from the registry (`--metrics=off` disables this) [PT19].
+- Rulesets: `p/php` exists (24 rules; 3 of them `php.laravel.*`). **`p/laravel` does not exist** (404) [PT25, PT26]. All `p/php` rules carry the "Semgrep Rules License v1.0", which allows internal use only [PT20, PT25].
+- Cost: the CE CLI is free and "not subject to the usage limits of Semgrep AppSec Platform" [PT22]. Semgrep Code and Supply Chain "are free for up to 10 contributors" [PT24].
+- PHP-specific alternative (extra sources): Psalm runs taint analysis by default and can output SARIF [PT28]. CodeQL's language table has **no PHP** [PT27], so the PDF's CodeQL suggestion does not carry over.
+
+**4. Secret scanning**
+- gitleaks (MIT): use `gitleaks git` (scans `git log -p`) or `gitleaks dir`. `detect` and `protect` are deprecated since v8.19.0 but still work [PT29]. Exit codes: 0 no leaks, 1 leaks or error, 126 unknown flag; `--exit-code` overrides them. `--report-format sarif` writes SARIF [PT29].
+- gitleaks-action v3 needs `GITLEAKS_LICENSE` only for **organization** repos, not personal accounts. The free key needs a sign-up with name, email and company [PT30]. Since v2 it is under a proprietary EULA [PT30, PT31]. It uploads a SARIF artifact by default [PT30].
+
+**5. Dependency audits**
+- `composer audit` checks Packagist security advisories plus abandoned packages; the current docs add malware and other dependency policies [PT32]. **Exit codes depend on the version:** the installed 2.9.7 docs give 0 none, 1 vulnerable, 2 abandoned, 3 both [PT34]. The current docs (latest release 2.11.4) give 0 no issues, 1 found [PT32, PT48]. Abandoned packages fail by default (`fail` since 2.7) [PT33, PT35]. Useful flags: `--locked`, `--no-dev`, `--abandoned`, `--format` [PT32].
+- `npm audit` exits 0 with no vulnerabilities and non-zero on any finding by default. `--audit-level` (info, low, moderate, high, critical, none) sets the minimum severity that fails the run without filtering the report. It needs a lockfile [PT36].
+
+**6. Mutation testing: Infection**
+- Requires PHP 8.3+ (from 0.32.7) and one of Xdebug, phpdbg, pcov or turbocov; turbocov needs PHP 8.4+ and PHPUnit 13.3+, so it is out [PT37, PT38, PT39]. Latest release 0.35.15 (2026-12-01) [PT49].
+- PHPUnit 12 compatibility: **not stated** in the docs. Indirect evidence: Infection's own `require-dev` uses `phpunit/phpunit ^12.5.29`, and the docs' sample config uses `phpunit-12.phar` [PT39, PT45].
+- Metrics [PT37]:
+  - MSI = (Killed + TimedOut + Error) / all mutants.
+  - Mutation Code Coverage = (all − NotCovered) / all.
+  - Covered Code MSI = (Killed + TimedOut + Error) / (all − NotCovered).
+- `--min-msi` and `--min-covered-msi` fail the build below the threshold; they can be combined [PT40, PT42]. Timeouts count as killed unless `--with-timeouts` is set [PT40].
+- Subset of files: **`--filter` is deprecated since 0.34.0**; you now pass source paths as positional arguments (`infection src/Service/Mailer.php`) [PT40, PT41]. Either way, the initial test run is unchanged [PT40].
+- Uncovered code: `--with-uncovered` (0.31.0+) "Allow[s] mutation of code not covered by tests" [PT40]. The docs do not say outright that uncovered code is skipped by default (see Gaps).
+- Reporting: the `summary` log counts Killed, Errored, Escaped, Timed Out, Skipped and Not Covered. The logs list undetected (escaped) mutants as diffs; the `text` log adds killed and errored ones only with `--log-verbosity=all`. There are also `json` (per mutant: original and mutated code, diff, test output), `html` (Stryker), `perMutator` (markdown), `summaryJson`, GitHub annotations and a GitLab code-quality log [PT37, PT39, PT40, PT43].
+
+**7. Vitest (brief)**
+- The v8 provider is the default and istanbul is optional; each needs its package (`@vitest/coverage-v8` or `@vitest/coverage-istanbul`). Since v3.2.0, V8 reports match Istanbul [PT46].
+- `coverage.thresholds` exists for lines, functions, branches and statements. Positive values are minimum percentages; `perFile` and `autoUpdate` are also available [PT47]. The docs read are for v5.1.2, the installed version [PT46].
+
+### Details
+
+| Fact | Quote | Src |
+|---|---|---|
+| Pint check mode for CI | If you would like Pint to simply inspect your code for style errors without actually changing the files, you may use the --test option. Pint will return a non-zero exit code if any code style errors are found: | PT1 |
+| Pint repair mode | If you would like Pint to fix any files with code style errors but also exit with a non-zero exit code if any errors were fixed, you may use the --repair option: | PT1 |
+| Pint changed-files mode | This can be effectively used in your CI environment (like GitHub actions) to save time by only inspecting new or modified files: | PT1 |
+| Laravel's Pint CI example writes to the repo | First, be sure to grant "Read and write permissions" to workflows within GitHub at Settings > Actions > General > Workflow permissions. | PT1 |
+| Laravel coverage needs a driver | This feature requires Xdebug or PCOV. | PT2 |
+| Laravel minimum-coverage option exists | You may use the --min option to define a minimum test coverage threshold for your application. The test suite will fail if this threshold is not met: | PT2 |
+| Laravel example command | php artisan test --coverage --min=80.3 | PT2 |
+| PHPStan levels | you can currently choose from 11 levels (0 is the loosest and 10 is the strictest) | PT3 |
+| PHPStan default level | The default level is 0. Once you specify a configuration file, you also have to specify the level to run. | PT3 |
+| PHPStan levels are cumulative | Levels are cumulative - for example running level 5 also gives you all the checks from levels 0-4. | PT3 |
+| PHPStan recommends framework extensions | If you use a popular framework like Symfony, Doctrine or Laravel etc., make sure you install a corresponding extension. | PT3 |
+| PHPStan PHP requirement | PHPStan requires PHP >= 7.4. | PT4 |
+| PHPStan exit code | To analyse your code, run the analyse command. Exit code 0 means there are no errors. | PT5 |
+| Larastan is the Laravel extension | is a PHPStan extension for Laravel | PT6 |
+| Larastan boots the app | Larastan boots your application's container, so it can resolve types that are only possible to compute at runtime. | PT6 |
+| Larastan README requirements | Requires: - PHP 8.2+ - Laravel 11.15+ | PT6 |
+| Larastan README version table | 11.16+ \| 3.0+ | PT6 |
+| Larastan README example level | level: 5 | PT6 |
+| Larastan 3.x allows Laravel 13 components | "illuminate/support": "^11.44.2 \|\| ^12.4.1 \|\| ^13" | PT7 |
+| Larastan 3.x PHP constraint | "php": "^8.2" | PT7 |
+| Larastan 3.x needs PHPStan 2 | "phpstan/phpstan": "^2.4.0" | PT7 |
+| PHPUnit 12 PHP requirement | PHPUnit 12 requires PHP 8.3; using the latest version of PHP is highly recommended. | PT13 |
+| PHPUnit coverage drivers | It makes use of the php-code-coverage library, which in turn leverages the code coverage functionality provided by the PCOV or Xdebug extensions for PHP. | PT8 |
+| Xdebug needs coverage mode | When you want to use Xdebug for the collection of code coverage data then you have to activate Xdebug's coverage mode. | PT8 |
+| Branch/path coverage needs Xdebug | To report branch coverage and path coverage, code coverage data has to be collected using Xdebug as PCOV only supports line coverage. | PT8 |
+| Line coverage definition | The Line Coverage software metric measures whether each executable line was executed. | PT8 |
+| Branch coverage definition | The Branch Coverage software metric measures whether the boolean expression of each control structure evaluated to both true and false while running the test suite. | PT8 |
+| php-code-coverage supports all listed metrics | The library used by PHPUnit supports all code coverage software metrics listed above. | PT8 |
+| Coverage caveat: match expressions | Code coverage of match expression arms is unreliable. | PT8 |
+| Coverage caveat: bytecode level | The code coverage reports are thus a representation of bytecode execution, not of source code logic. | PT8 |
+| pathCoverage attribute | When set to true, line coverage, branch coverage, and path coverage data will be collected, processed, and reported. This requires a code coverage driver that supports path coverage. Path Coverage is currently only implemented by Xdebug. | PT9 |
+| HTML bounds are report colouring only | The upper bound of what should be considered “low coverage”. | PT9 |
+| Only "threshold" in coverage config is Crap4J | threshold attribute on <coverage><report><crap4j> (default: 30) | PT11 |
+| CLI flag for path coverage | Enables path coverage reporting in addition to line coverage. | PT10 |
+| Clover report for CI | Writes the code coverage report in Clover XML format to the specified file. | PT10 |
+| PHPUnit exit code 1 | At least one test failed, or the test run is considered unsuccessful for another reason (see below) | PT12 |
+| PHPUnit issues don't fail by default | By default, issues such as deprecations, notices, warnings, and risky tests do not affect the exit code. | PT12 |
+| PCOV is a php-code-coverage driver | A self contained CodeCoverage compatible driver for PHP | PT14 |
+| PCOV has no path coverage | it has path coverage and PCOV does not, although path coverage is not yet implemented (and probably won't be) by CodeCoverage. | PT14 |
+| PCOV excludes Xdebug when enabled | interoperability with Xdebug is not possible | PT14 |
+| PCOV auto-detects the app/ directory | When pcov.directory is left unset, PCOV will attempt to find src, lib or, app in the current working directory, in that order | PT14 |
+| Xdebug overhead | Xdebug is first and foremost a debugging extension, and when you load it, you incur the overhead of a debugger even when it's disabled. | PT14 |
+| PCOV requirement (INSTALL.md) | PHP 7.1+ | PT15 |
+| Xdebug coverage mode | Enables Code Coverage Analysis to generate code coverage reports, mainly in combination with PHPUnit. | PT16 |
+| Xdebug branch/path instrumentation costs extra | But the code coverage functionality can also, with an additional performance impact, analyse which lines of code have executable code on it, which lines of code can actually be hit (dead code analysis), and also can it do instrumentation to find out which branches and paths in functions and methods have been followed. | PT16 |
+| Xdebug mode via env var | You can also set Xdebug's mode by setting the XDEBUG_MODE environment variable on the command-line | PT16 |
+| Xdebug compat page (table row "PHP 8.3" ticks Xdebug 3.6, 3.5, 3.4, 3.3) | This page lists which versions of Xdebug are still supported, and with which versions of PHP they can be used. | PT17 |
+| Semgrep language table is for the commercial products | The following table lists all Generally available (GA) and Beta languages for Semgrep Code (SAST) and Semgrep Supply Chain (SCA). | PT18 |
+| Semgrep PHP maturity | PHP Generally available • Cross-function dataflow analysis • 50+ Pro rules | PT18 |
+| Semgrep CE analysis depth | Semgrep CE provides cross function constant propagation and single function taint analysis. | PT24 |
+| Semgrep CE scope | Includes an open source, lightweight SAST scanner and rules in the Semgrep Registry with open source licenses. | PT24 |
+| Semgrep CE language count | 30+ Community supported languages | PT24 |
+| Semgrep CE audience | The Community Edition is best for small teams or personal projects. | PT24 |
+| Semgrep paid products free tier | Semgrep Code and Semgrep Supply Chain are free for up to 10 contributors. | PT24 |
+| Semgrep CE licence | The Semgrep CE engine is an open source project licensed under LGPL 2.1. | PT20 |
+| Semgrep registry rules licence | All rules, which includes both Community and Pro rules, listed in the semgrep-rules repository are licensed under Semgrep Rules License v.1.0. They are available only for internal business use. | PT20 |
+| Internal use of rules allowed | Individuals, security consultants, and companies are welcome to use the rules internally. | PT20 |
+| Semgrep CE is the open source version | Semgrep CE is the open source version of Semgrep Code, a commercial offering recommended for enterprise use cases. | PT21 |
+| Semgrep CE install | pipx install semgrep | PT21 |
+| Semgrep CE in CI: preferred command | The preferred Semgrep CE command is semgrep scan. | PT22 |
+| Semgrep CE in CI: no platform limits | This setup uses only the LGPL 2.1 Semgrep CLI tool. It is not subject to the usage limits of Semgrep AppSec Platform. | PT22 |
+| Strictly open source needs OSS-licensed rules | In order to remain strictly open source, you must ensure that the rules you run use open source licenses or are your own custom Semgrep rules. | PT22 |
+| CE GitHub Actions sample | The following configuration creates a CI job that runs Semgrep Community Edition (CE) scans using rules configured for your programming language. | PT23 |
+| CE sample uses the Docker image | image: semgrep/semgrep | PT23 |
+| CE sample command | - run: semgrep scan --config auto | PT23 |
+| semgrep scan needs no account | The semgrep scan command is primarily used for local scans and is suitable if you want to scan your codebase for security issues without requiring a Semgrep account. | PT19 |
+| semgrep scan with a registry ruleset | For example, to use the default ruleset, the command would be semgrep scan --config "p/default". | PT19 |
+| semgrep scan doesn't fail on findings by default | By default, these scans don’t return failing error codes on findings for further handling. | PT19 |
+| --error flag | Exit 1 if there are findings. Useful for CI and scripts. | PT19 |
+| SARIF output | Output results in SARIF format. | PT19 |
+| SARIF to file | Write a copy of the SARIF output to a file or post to URL. | PT19 |
+| Metrics default | If 'auto', metrics are sent whenever the --config value pulls from the Semgrep server or if the user is logged in. | PT19 |
+| --config auto sends project URL | NOTE: Using --config auto will log in to the Semgrep Registry with your project URL. | PT19 |
+| Exit code 1 (prose list) | 1: Semgrep ran successfully and found issues in your code (while using the --error flag). | PT19 |
+| Exit code 1 (embedded --help text) | 1 some findings | PT19 |
+| p/php ruleset exists and includes Laravel rules | id: php.laravel.security.laravel-sql-injection.laravel-sql-injection | PT25 |
+| p/php rules licence | license: Semgrep Rules License v1.0. For more details, visit semgrep.dev/legal/rules-license | PT25 |
+| p/laravel does not exist | The requested URL was not found on the server. | PT26 |
+| CodeQL language list (table: C/C++, C#, GitHub Actions, Go, Java, Kotlin, JavaScript, Python, Ruby, Rust, Swift, TypeScript; no PHP) | View the languages, libraries, and frameworks supported in the latest version of CodeQL. | PT27 |
+| Psalm taint analysis (PHP-specific SAST) | Psalm tracks untrusted input as it moves through your code — through assignments, function calls, arrays, and properties — and reports whenever it reaches a dangerous operation. | PT28 |
+| Psalm taint analysis on by default | Taint analysis runs by default alongside type checking. | PT28 |
+| Psalm SARIF | Security issues in reports — CWE IDs, SARIF, GitHub code scanning, and plugin API | PT28 |
+| gitleaks git subcommand | git scan git repositories for secrets | PT29 |
+| gitleaks git uses git log -p | Under the hood, gitleaks uses the git log -p command to scan patches. | PT29 |
+| detect/protect deprecated | v8.19.0 introduced a change that deprecated detect and protect. Those commands are still available but are hidden in the --help menu. | PT29 |
+| gitleaks report formats | -f, --report-format string output format (json, csv, junit, sarif, template) | PT29 |
+| gitleaks exit-code flag | --exit-code int exit code when leaks have been encountered (default 1) | PT29 |
+| gitleaks default exit codes | 0 - no leaks present 1 - leaks or error encountered 126 - unknown flag | PT29 |
+| gitleaks licence (GitHub repo metadata) | "spdx_id": "MIT" | PT50 |
+| gitleaks-action licence key only for orgs | # Only required for Organizations, not personal accounts. | PT30 |
+| gitleaks-action: personal accounts | If you are scanning repos that belong to a personal account, then no license key is required. | PT30 |
+| gitleaks-action: organizations | If you are scanning repos that belong to an organization account, you will need to obtain a free license key | PT30 |
+| gitleaks-action key sign-up needs personal data | Clicking "Sign Up" will take you to a google form where you will need to supply name, email, and company. | PT30 |
+| gitleaks-action v3 runtime | v3 migrates the GitHub Actions runtime from Node 20 to Node 24. | PT30 |
+| gitleaks-action SARIF artifact | (optional): Boolean value that turns on or off uploading a sarif artifact when gitleaks detects secrets. Defaults to true. | PT30 |
+| gitleaks-action not recommended for code scanning | You _can_ but it is not recommended because it gives a false sense of security. | PT30 |
+| gitleaks-action licence change | Since v2.0.0 of Gitleaks-Action, the license has changed from MIT to a license. | PT30 |
+| gitleaks-action EULA: personal account | If you are using the Software to scan repositories owned by a Personal Account, as defined here https://docs.github.com/en/get-started/learning-about-github/types-of-github-accounts#personal-accounts, then no License Key is required. | PT31 |
+| gitleaks-action EULA: paid tiers exist | There are various license tiers available for purchase. | PT31 |
+| composer audit: what it checks (current docs) | It checks for and lists security vulnerability advisories using the Packagist.org API by default | PT32 |
+| composer audit: abandoned/malware (current docs) | The command also detects abandoned packages and packages flagged as malware, or packages matched by other dependency policies. | PT32 |
+| composer audit exit 0 (current docs) | 0 No issues; | PT32 |
+| composer audit exit 1 (current docs) | 1 Found packages matching dependency policies or failed due to missing required packages. | PT32 |
+| composer audit --locked | --locked: Audit packages from the lock file, regardless of what is currently in vendor dir. | PT32 |
+| composer audit --no-dev | --no-dev: Disables auditing of require-dev packages. | PT32 |
+| composer audit --abandoned | --abandoned: Behavior on abandoned packages. Must be "ignore", "report", or "fail". | PT32 |
+| composer audit formats | --format (-f): Audit output format. Must be "table" (default), "plain", "json", or "summary". | PT32 |
+| abandoned default (current docs) | Defaults to fail. How composer audit treats abandoned packages. | PT33 |
+| abandoned report mode (current docs) | report — abandoned packages are reported but do not cause a non-zero exit code | PT33 |
+| composer audit exit codes in 2.9.7 (installed) | 1 Vulnerable packages; * 2 Abandoned packages; * 3 Vulnerable and abandoned packages. | PT34 |
+| abandoned default in 2.9.7 | Defaults to fail since Composer 2.7 (defaulted to report in Composer 2.6 that added the option). | PT35 |
+| latest Composer release | "tag_name": "2.11.4" | PT48 |
+| npm audit default exit | By default, the audit command will exit with a non-zero code if any vulnerability is found. It may be useful in CI environments to include the --audit-level parameter to specify the minimum vulnerability level that will cause the command to fail. | PT36 |
+| --audit-level does not filter | This option does not filter the report output, it simply changes the command's failure threshold. | PT36 |
+| --audit-level values | Type: null, "info", "low", "moderate", "high", "critical", or "none" | PT36 |
+| --audit-level meaning | The minimum level of vulnerability for npm audit to exit with a non-zero exit code. | PT36 |
+| npm audit exit 0 | The npm audit command will exit with a 0 exit code if no vulnerabilities were found. | PT36 |
+| npm audit needs a lockfile | By default npm requires a package-lock or shrinkwrap in order to run the audit. | PT36 |
+| npm docs version read | Version 11.21.3 (Legacy) | PT36 |
+| Infection requirements | Infection currently supports PHPUnit, PhpSpec, Codeception and Testo test frameworks, requires PHP 8.3+ and Xdebug/phpdbg/pcov/turbocov installed. | PT37 |
+| Infection driver requirement | Infection requires a recent version of PHP, and Xdebug, phpdbg, pcov or turbocov enabled. | PT38 |
+| Infection version for PHP 8.3 | 8.3.0 >= 0.32.7 | PT38 |
+| turbocov not usable on PHPUnit 12 | turbocov is a fast line coverage driver. It requires PHP 8.4+ and PHPUnit 13.3+, and cannot be loaded together with Xdebug or PCOV. | PT39 |
+| Composer package bundles PHPUnit adapter | If you are using infection/infection package, only PHPUnit is bundled. | PT44 |
+| Indirect PHPUnit 12 evidence: docs sample config | "customPath": "devTools/phpunit-12.phar" | PT39 |
+| Indirect PHPUnit 12 evidence: own dev dependency (0.35.15) | "phpunit/phpunit": "^12.5.29" | PT45 |
+| Infection 0.35.15 PHP constraint | "php": "^8.3" | PT45 |
+| latest Infection release | "tag_name": "0.35.15" | PT49 |
+| Killed mutant | If mutated program produces failing tests, this is called a killed mutant. | PT37 |
+| Escaped mutant | If tests are green with mutated code, then we have an escaped mutant. | PT37 |
+| Defeated mutants | TotalDefeatedMutants = KilledCount + TimedOutCount + ErrorCount; | PT37 |
+| MSI formula | MSI = (TotalDefeatedMutants / TotalMutantsCount) * 100; | PT37 |
+| Covered mutants | TotalCoveredByTestsMutants = TotalMutantsCount - NotCoveredByTestsCount; | PT37 |
+| Mutation Code Coverage formula | CoveredRate = (TotalCoveredByTestsMutants / TotalMutantsCount) * 100; | PT37 |
+| Covered Code MSI formula | CoveredCodeMSI = (TotalDefeatedMutants / TotalCoveredByTestsMutants) * 100; | PT37 |
+| Covered Code MSI meaning | MSI for code that is actually covered by tests was 70% (ignoring not tested code). This shows you how effective the tests really are. | PT37 |
+| MCC meaning | MCC is 67%. On average it should be within the same ballpark as your normal code coverage. | PT37 |
+| Logs list undetected mutants as diffs | The logs will list all undetected mutations as diffs against the original source code. | PT37 |
+| --min-msi | This is a minimum threshold of Mutation Score Indicator (MSI) in percentage. Can be used with CI server to automatically control tests quality. | PT40 |
+| --min-covered-msi | This is a minimum threshold of Covered Code Mutation Score Indicator (MSI) in percentage. | PT40 |
+| min-msi fails the build | As soon as the actual MSI value is below than the value you provided by this option your build will fail. | PT42 |
+| both thresholds combined | Both these options can be used together. As soon as one of them is failed - the build will also be failed. | PT42 |
+| ignore MSI if no mutations | This will force Infection to return a zero exit code even when the required MSI is not reached. | PT40 |
+| timeouts count as killed by default | By default, timed-out mutants are counted as “killed” because the mutation was detected (the test didn’t pass). | PT40 |
+| --filter deprecated | Deprecated since Infection 0.34.0 | PT40 |
+| positional source paths replace --filter | Since Infection 0.34.0, positional arguments select source paths without this option. | PT40 |
+| --filter semantics | The deprecated option remains available for existing commands. It selects source files whose paths contain any of its comma-separated values: | PT40 |
+| source filter does not narrow tests | Source filtering leaves the initial test selection unchanged. | PT40 |
+| positional arguments | Infection accepts file paths and symbol names after the command name, without an option such as --filter. | PT41 |
+| positional arguments availability | Source and test paths are supported from Infection 0.34. Source symbol selectors require Infection 0.35.12 or later. | PT41 |
+| --only-covered removed | This option was removed in Infection 0.31.0, use --with-uncovered instead | PT40 |
+| --with-uncovered | Available in Infection 0.31.0+ Allow mutation of code not covered by tests. | PT40 |
+| summary log categories | summary - summary log file, which will only display the amount of mutants per category, (Killed, Errored, Escaped, Timed Out, Skipped, and Not Covered) | PT39 |
+| text log | text - human-readable text log file. Must see to understand what is going on during mutation process. | PT39 |
+| html log | html - human-readable report, similar to PHPUnit HTML report. Based on Stryker Elements. | PT39 |
+| json log | json - machine-readable file in JSON format. Can be programmatically analyzed. In addition to general stats, contains original, mutated code, diff and test framework output for each Mutant. | PT39 |
+| perMutator log | perMutator - a markdown file which will give a break-down of the effectiveness of each mutator. | PT39 |
+| github log | github - prints GitHub Annotation warnings right in the Pull Request. | PT39 |
+| log verbosity | default - normal mode will skip “Killed mutants” section in the log file | PT40 |
+| verbosity all adds killed/errored | When --log-verbosity=all is used, additionally killed and errored mutants will be added to the log file. | PT43 |
+| tests must pass first | Ensure that your tests are all in a passing state (incomplete and skipped tests are allowed). Infection will quit if any of your tests are failing. | PT39 |
+| threads vs database tests | Please note that if your tests somehow depends on each other or use database, this option can lead to failing tests which give many false-positives results. | PT40 |
+| Xdebug only for the initial run | Run Initial Tests process with additional php options. For example with -d zend_extension=xdebug.so which will run Xdebug only for code coverage. | PT40 |
+| reusing existing coverage | Infection requires both thexml and junit reports to work | PT40 |
+| static analysis integration changes kill count | Mark escaped mutants as “Killed by SA” if the static analysis tool detects errors | PT40 |
+| Vitest providers | Vitest supports Native code coverage via v8 and instrumented code coverage via istanbul. | PT46 |
+| Vitest default provider | Both v8 and istanbul support are optional. By default, v8 will be used. | PT46 |
+| Vitest v8 package | npm i -D @vitest/coverage-v8 | PT46 |
+| V8 accuracy | Since v3.2.0 Vitest has used AST based coverage remapping for V8 coverage, which produces identical coverage reports to Istanbul. | PT46 |
+| Vitest docs version read | v5.1.2 | PT46 |
+| Vitest thresholds | If a threshold is set to a positive number, it will be interpreted as the minimum percentage of coverage required. | PT47 |
+| Vitest branch threshold CLI | CLI: --coverage.thresholds.branches=<number> | PT47 |
+
+### Gaps
+
+- **PHPUnit minimum coverage:** none documented. The CLI options, configuration and XML chapters for 12.5 list no fail-under or minimum-coverage option [PT9, PT10, PT11]. A threshold gate needs `artisan test --min` or a custom step (e.g. parsing Clover). How to build that custom step is not covered by these sources.
+- **Laravel `--min`:** the docs do not say which metric it checks (lines? statements?), which package implements it, or whether it works with `--parallel` or branch coverage [PT2].
+- **Larastan and Laravel 13:** the README never names Laravel 13 or PHP 8.3. Compatibility is only inferred from the 3.x `composer.json` constraints [PT6, PT7]. The README recommends no level for Laravel; its example uses 5.
+- **Infection and PHPUnit 12:** not stated in the docs. Only indirect evidence exists (own dev dependency, sample `phpunit-12.phar`). The CHANGELOG.md on master stops at 0.33.0, while the latest release is 0.35.15 [PT49], so it cannot settle the question.
+- **Infection and uncovered code:** the docs don't say outright that uncovered code is skipped by default. The removal of `--only-covered` and the new `--with-uncovered` (0.31.0+) imply it. *Inference, not stated:* without `--with-uncovered`, "Not Covered" may stay at 0, making MSI equal Covered Code MSI. For the experiment, run with `--with-uncovered` if MSI vs Covered MSI matters.
+- **Infection with PCOV:** listed as supported, but the usage page has sections only for Xdebug, phpdbg, turbocov and running without a debugger. No PCOV-specific instructions.
+- **Semgrep CE and PHP:** no maturity level is given for CE specifically. The GA table is for Semgrep Code (Pro), and CE only gets "30+ Community supported languages" and single-function taint analysis [PT18, PT24].
+- **Semgrep registry:** the human-facing pages `semgrep.dev/p/php` and `/p/laravel` are JavaScript shells (no content in raw HTML). I used the `semgrep.dev/c/p/<name>` config endpoint instead. That this is what the CLI downloads for `--config p/php` is my assumption, not stated in the docs I saved.
+- **npm audit:** only zero vs non-zero is documented, not specific non-zero values [PT36].
+- **Vitest thresholds:** the saved pages don't state explicitly that an unmet threshold makes `vitest run` exit non-zero; only "minimum percentage of coverage required" [PT47].
+- **Xdebug branch-coverage overhead:** described only as "an additional performance impact", not quantified [PT16].
+- **Pint exit code:** only "non-zero" is stated, not the exact value [PT1].
+- **Laravel docs redirect:** `laravel.com/docs/13.x/...` redirects to `laravel.com/php/docs/13.x/...`; cite the final URL.
+
+### Contradictions
+
+1. **PCOV README vs PHPUnit docs on path coverage.** PCOV says path coverage "is not yet implemented (and probably won't be) by CodeCoverage" [PT14]. PHPUnit 12.5 says "The library used by PHPUnit supports all code coverage software metrics listed above" and that path coverage is "currently only implemented by Xdebug" [PT8, PT9]. The PCOV README is outdated; the PHPUnit docs describe the installed library.
+2. **Infection intro example numbers.** The same example first says "Given the code coverage of 67%, there is a 20% difference". It then says "the MSI of 47% is 18 points lower than the reported Code Coverage at 65%" [PT37]. Quote MCC as 67% (it appears in the metrics output).
+3. **Composer audit exit codes by version.** Installed 2.9.7: 0 none, 1 vulnerable, 2 abandoned, 3 both [PT34]. Current docs (2.11.x): 0 no issues, 1 found [PT32]. A CI gate should treat any non-zero as a failure, and the write-up should name the Composer version used.
+4. **Semgrep scan exit code on findings.** The prose says "By default, these scans don’t return failing error codes on findings", and code 1 applies only "while using the --error flag" [PT19]. The `--help` text on the same page lists "1 some findings" [PT19]. The CE-in-CI page shows visibly rendered, commented-out markdown that says "By default, a Semgrep CI job exits with exit code 1 if the scan returns any findings" [PT22]. Pass `--error` explicitly to be safe.
+5. **"Open source licensed" registry rules.** pro-vs-oss says CE includes "rules in the Semgrep Registry with open source licenses" [PT24]. The licensing page says all semgrep-rules are under the Semgrep Rules License v1.0, "available only for internal business use" [PT20]. All 24 `p/php` rules carry that licence [PT25]. Coursework use is internal use, but the setup is not "strictly open source" in Semgrep's own terms [PT22].
+6. **Larastan minimum Laravel version.** The README says "Requires: … Laravel 11.15+", its table says "11.16+ → 3.0+", and `composer.json` requires `illuminate/*` `^11.44.2` [PT6, PT7]. This doesn't matter for Laravel 13.
+7. **gitleaks-action licence wording.** The README calls the org key "free" [PT30]; the EULA also has "various license tiers available for purchase" [PT31]. Probably not a real contradiction (free tier plus paid tiers), and irrelevant for a personal-account repo.
+
+### Sources
+
+All read 2026-12-12. Raw copies in `pages/` (file name after the URL).
+
+- PT1: https://laravel.com/docs/13.x/pint (redirects to https://laravel.com/php/docs/13.x/pint) — file pages/laravel-pint.html
+- PT2: https://laravel.com/docs/13.x/testing (redirects to https://laravel.com/php/docs/13.x/testing) — file pages/laravel-testing.html
+- PT3: https://phpstan.org/user-guide/rule-levels — file pages/phpstan-rule-levels.html
+- PT4: https://phpstan.org/user-guide/getting-started — file pages/phpstan-getting-started.html
+- PT5: https://phpstan.org/user-guide/command-line-usage — file pages/phpstan-command-line-usage.html
+- PT6: https://raw.githubusercontent.com/larastan/larastan/3.x/README.md (official repo, default branch 3.x) — file pages/larastan-README.md
+- PT7: https://raw.githubusercontent.com/larastan/larastan/3.x/composer.json — file pages/larastan-composer.json
+- PT8: https://docs.phpunit.de/en/12.5/code-coverage.html — file pages/phpunit-code-coverage.html
+- PT9: https://docs.phpunit.de/en/12.5/xml-configuration-file.html — file pages/phpunit-xml-configuration-file.html
+- PT10: https://docs.phpunit.de/en/12.5/cli-options.html — file pages/phpunit-cli-options.html
+- PT11: https://docs.phpunit.de/en/12.5/configuration.html — file pages/phpunit-configuration.html
+- PT12: https://docs.phpunit.de/en/12.5/textui.html — file pages/phpunit-textui.html
+- PT13: https://docs.phpunit.de/en/12.5/installation.html — file pages/phpunit-installation.html
+- PT14: https://raw.githubusercontent.com/krakjoe/pcov/develop/README.md (official repo, default branch develop) — file pages/pcov-README.md
+- PT15: https://raw.githubusercontent.com/krakjoe/pcov/develop/INSTALL.md — file pages/pcov-INSTALL.md
+- PT16: https://xdebug.org/docs/code_coverage — file pages/xdebug-code-coverage.html
+- PT17: https://xdebug.org/docs/compat — file pages/xdebug-compat.html
+- PT18: https://semgrep.dev/docs/supported-languages (redirects to https://docs.semgrep.dev/supported-languages) — file pages/semgrep-supported-languages.html
+- PT19: https://semgrep.dev/docs/cli-reference (redirects to https://docs.semgrep.dev/cli-reference) — file pages/semgrep-cli-reference.html
+- PT20: https://semgrep.dev/docs/licensing (redirects to https://docs.semgrep.dev/licensing) — file pages/semgrep-licensing.html
+- PT21: https://semgrep.dev/docs/getting-started/quickstart-ce (redirects to https://docs.semgrep.dev/getting-started/quickstart-ce) — file pages/semgrep-quickstart.html
+- PT22: https://semgrep.dev/docs/deployment/oss-deployment (redirects to https://docs.semgrep.dev/deployment/oss-deployment) — file pages/semgrep-oss-deployment.html
+- PT23: https://semgrep.dev/docs/semgrep-ci/sample-ci-configs (redirects to https://docs.semgrep.dev/semgrep-ci/sample-ci-configs) — file pages/semgrep-sample-ci-configs.html
+- PT24: https://semgrep.dev/docs/semgrep-pro-vs-oss (redirects to https://docs.semgrep.dev/semgrep-pro-vs-oss) — file pages/semgrep-pro-vs-oss.html
+- PT25: https://semgrep.dev/c/p/php (registry ruleset config, YAML) — file pages/semgrep-c-p-php.yaml
+- PT26: https://semgrep.dev/c/p/laravel (HTTP 404) — file pages/semgrep-c-p-laravel.yaml
+- PT27 (extra, outside given domain list): https://codeql.github.com/docs/codeql-overview/supported-languages-and-frameworks/ — file pages/codeql-supported-languages.html
+- PT28 (extra, outside given domain list): https://psalm.dev/docs/security_analysis/ — file pages/psalm-security-analysis.html
+- PT29: https://raw.githubusercontent.com/gitleaks/gitleaks/master/README.md — file pages/gitleaks-README.md
+- PT30: https://raw.githubusercontent.com/gitleaks/gitleaks-action/master/README.md — file pages/gitleaks-action-README.md
+- PT31: https://raw.githubusercontent.com/gitleaks/gitleaks-action/master/LICENSE.txt — file pages/gitleaks-action-LICENSE.txt
+- PT32: https://getcomposer.org/doc/03-cli.md — file pages/composer-cli.html
+- PT33: https://getcomposer.org/doc/06-config.md — file pages/composer-config.html
+- PT34: https://raw.githubusercontent.com/composer/composer/2.9.7/doc/03-cli.md (official repo, tag of the installed version) — file pages/composer-2.9.7-03-cli.md
+- PT35: https://raw.githubusercontent.com/composer/composer/2.9.7/doc/06-config.md — file pages/composer-2.9.7-06-config.md
+- PT36: https://docs.npmjs.com/cli/v11/commands/npm-audit (redirects to .../npm-audit/) — file pages/npm-audit.html
+- PT37: https://infection.github.io/guide/ — file pages/infection-guide-index.html
+- PT38: https://infection.github.io/guide/installation.html — file pages/infection-installation.html
+- PT39: https://infection.github.io/guide/usage.html — file pages/infection-usage.html
+- PT40: https://infection.github.io/guide/command-line-options.html — file pages/infection-command-line-options.html
+- PT41: https://infection.github.io/guide/arguments.html — file pages/infection-arguments.html
+- PT42: https://infection.github.io/guide/using-with-ci.html — file pages/infection-using-with-ci.html
+- PT43: https://infection.github.io/guide/how-to.html — file pages/infection-how-to.html
+- PT44: https://infection.github.io/guide/supported-test-frameworks.html — file pages/infection-supported-test-frameworks.html
+- PT45: https://raw.githubusercontent.com/infection/infection/0.35.15/composer.json — file pages/infection-composer-0.35.15.json
+- PT46: https://vitest.dev/guide/coverage — file pages/vitest-guide-coverage.html
+- PT47: https://vitest.dev/config/coverage — file pages/vitest-config-coverage.html
+- PT48: https://api.github.com/repos/composer/composer/releases/latest — file pages/gh-api-composer-release-latest.json
+- PT49: https://api.github.com/repos/infection/infection/releases/latest — file pages/gh-api-infection-release-latest.json
+- PT50: https://api.github.com/repos/gitleaks/gitleaks — file pages/gh-api-gitleaks-repo.json
+
+Also saved but not quoted: pages/infection-CHANGELOG.md, pages/infection-README.md, pages/semgrep-p-php.html and pages/semgrep-p-laravel.html (JS shells).
+
+### AI-addressed text
+
+Recorded as data only. None of it was followed: no Markdown variants or `llms.txt` were requested, and no search endpoint was used.
+
+- **Semgrep docs (PT18–PT24), HTML comment in each page**, e.g. PT19: `AI agents: this page is available as Markdown at /cli-reference.md. Request it directly or send "Accept: text/markdown". The site index is at /llms.txt.` Same wording on the other Semgrep pages, with their own paths.
+- **Semgrep docs, hidden block** (`data-agent-docs-index="true"`, `aria-hidden`): `Documentation Index Fetch the complete documentation index at: /llms.txt Use this file to discover all available pages before exploring further.`
+- **Semgrep docs and Laravel docs (PT1, PT2), meta tags**: `<meta name="agent:instructions" content="Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown.">`, plus `agent:endpoint` (`https://laravel.com/.well-known/search?q={query}` or `https://docs.semgrep.dev/.well-known/search?q={query}`), `agent:method` GET and `agent:documentation` (a Cloudflare page).
+- **Semgrep docs, "Copy page" menu config**: `"contextual":{"options":["copy","view","chatgpt","claude","perplexity","mcp","cursor","vscode"]}`; the navigation links to "Connect Claude Code" MCP pages.
+- **Vitest (PT46, PT47), link tags**: `<link href="/guide/coverage.md" rel="alternate" type="text/markdown">` and `<link href="/llms.txt" rel="describedby">`.
+- **Psalm (PT28)**: a navigation link "AI agents" (title "Using Psalm with AI agents"); page not fetched.
+- **Infection 0.35.15 composer.json (PT45)**: the runtime dependency `"ergebnis/agent-detector": "^3"`. Not addressed to agents, but it suggests Infection detects AI-agent environments; its effect isn't documented in the pages read.
+- None found in: PHPUnit, PHPStan, Xdebug, PCOV, Composer, npm, gitleaks, gitleaks-action, CodeQL pages.
+
+
+## 4 · Anthropic: workspaces, API keys and limits for a key used in CI (AN sources)
+
+Read on 2026-12-12. Every quote below is verbatim from the saved copy in `pages/` (checked by `scripts/check_quotes.py`). In table cells, `\|` stands for a literal `|` of a source table row, and ` … ` separates two verbatim fragments of the same source.
+
+Quote check (`python3 -I scripts/check_quotes.py research-anthropic.md .`, 2026-12-12): 96 quotes checked (93 in Details, 3 in AI-addressed text), 96 passed, 0 dropped. A negative test with 3 altered quotes failed exactly those 3.
+
+### Summary
+
+1. **Workspaces.** A workspace separates projects, environments or teams inside one organization with central billing (AN1). A Developer API key is scoped either to one workspace (it then works only there) or to the whole organization (each request must then name a workspace) (AN1, AN2). A workspace can have its own **monthly spend limit** (Console > Spend limits, optional email notification if Anthropic bills the organization directly) and its own **rate limits** (requests, input tokens, output tokens per minute, per model; Console > Rate limits, or the Rate Limits API) (AN1, AN3). Workspace limits can only be lower than the organization's limits, never higher (AN1, AN17). Who may set them in the Console is **not stated explicitly**: only organization admins can create workspaces; organization admins are Workspace Admins everywhere; the Workspace Admin role "Manage[s] workspace settings and members"; the Billing role can *view* limit values; the Rate Limits API needs an Admin API key or `org:admin` token, which only admins can obtain, and an individual Console account cannot create an Admin API key (AN1, AN10, AN11, AN18).
+2. **API key restrictions.** Stated: expiry chosen at creation (3 h, 1 day, 7 days, 30 days, custom date, or Never), cannot be changed later; Anthropic emails before expiry for keys of 3+ days; expired keys return 401 (AN2). Scope = one workspace or organization (AN2). IP allowlisting (beta) exists but is **organization-wide**, set by an organization admin; it limits *where* a key works, not for how long (AN5). **No per-key permission scopes (endpoints/models), per-key spend limit or per-key IP list are stated.** Revocation: Disable (reversible) or Delete (permanent) on the API keys page (AN2); rotate on a schedule, e.g. every 90 days (AN15). Storage: "Store API keys in a secrets manager" (AN2); on CI/CD platforms add the key "as an encrypted secret" and be aware the platform gets access to your Console account (AN15). Leaks: Anthropic is in GitHub's secret scanning partner program; keys found in **public** GitHub repositories are deactivated automatically and the user is emailed (AN15). Anthropic's documented alternative to a stored key in CI is **Workload Identity Federation (WIF)** with GitHub Actions OIDC: short-lived tokens, "no static secrets to … store in CI", set up by an organization admin (AN6, AN7, AN8).
+3. **Organization spend limits / tiers.** Tiers Start / Build / Scale carry monthly spend caps of $500 / $1,000 / $200,000; Custom tier has none; new organizations may start in an Evaluation tier with lower limits (AN3). Organizations can set their own spend limit below the tier cap; when it is reached, requests return HTTP 400 `invalid_request_error` (workspace limits use the message "…specified workspace API usage limits") (AN3). With prepaid credits, running out of credits stops API calls (AN19). The support article recommends spend limits and workspace rate limits (or careful auto-reload limits) explicitly "as a safeguard against unexpected usage due to leaked keys or errant scripts" (AN15). Claude Haiku 5.5 Start-tier rate limit: 4,000 RPM, 2,000,000 ITPM, 400,000 OTPM (AN3).
+4. **Evaluations in CI.** **Not stated** as a CI-specific guide. Related official statements only: eval design ("Automate when possible", consider the budget per call and frequency) (AN14); the Message Batches API is suited to "large-scale evaluations" at 50 % lower cost, most batches finish in under 1 hour (AN13); "Start scheduled or bulk jobs at a low rate and spread requests evenly" (ramp limits) (AN3); the WIF GitHub Actions page shows a CI job calling the Messages API (AN8).
+5. **Price of Claude Haiku 5.5** (`claude-haiku-5-5`, AN21): **$0.10 per million input tokens and $0.50 per million output tokens** for prompts up to 100,000 tokens; $0.50 / $2.50 for prompts over 100,000 tokens; Batch API $0.05 / $0.25 (≤100K). All prices in USD (AN4). The anthropic.com pricing page (redirects to claude.com/pricing) shows the same numbers (AN20).
+
+### Details
+
+| Fact | Quote | Src |
+| --- | --- | --- |
+| Q1 What a workspace is | Workspaces provide a way to organize your API usage within an organization. Use workspaces to separate different projects, environments, or teams while maintaining centralized billing and administration. | AN1 |
+| Q1 What can be assigned to a workspace | When you create additional workspaces, you can assign members, service accounts, Developer API keys, and resource limits to each one. | AN1 |
+| Q1 Key belongs to one workspace or the organization | Developer API keys are scoped to one workspace or to the organization. A key scoped to a workspace can only access resources within that workspace. | AN1 |
+| Q1 Workspace-scoped key | Scoped to one workspace: The key works only in that workspace. It also stops working when its owner loses access to the workspace or when the workspace is archived. | AN2 |
+| Q1 Organization-scoped key | Scoped to the organization: The key works in several workspaces, so each Claude API request names one | AN2 |
+| Q1 Each request runs in one workspace | Apart from organization-level requests, such as Admin API requests, every request runs in exactly one workspace. | AN1 |
+| Q1 Workspaces have their own limits | You can set custom spend and rate limits for each workspace to protect against overuse and ensure fair resource distribution. | AN1 |
+| Q1 Workspace limits only lower | Workspace limits can keep a workspace below your organization’s limits, but they can’t raise those limits | AN1 |
+| Q1 How to set a workspace spend limit (docs) | Spend limits: Cap monthly spending for a workspace. To set these, go to Spend limits in the Claude Console (platform.claude.com/spending/spend-limits). Under Workspace limits, select the workspace from the dropdown menu. | AN1 |
+| Q1 Workspace spend email alert | If Anthropic bills your organization directly, you can also set up email alerts for when spending reaches an amount you choose | AN1 |
+| Q1 How to set workspace rate limits | Rate limits: Limit requests per minute, input tokens per minute, or output tokens per minute. To set these, go to Rate limits in the Claude Console, select the workspace from the Workspace dropdown menu, and click Edit next to a model. | AN1 |
+| Q1 Defaults and org limits | If not set, workspace limits match the organization’s limits. … Organization-wide limits always apply, even if workspace limits add up to more. | AN1 |
+| Q1 Default workspace caveat | A spend limit on the default workspace might not count or stop some usage in that workspace. | AN1 |
+| Q1 Rate Limits API | You can also read your current organization and workspace rate limits and set workspace rate limits programmatically with the Rate Limits API, which stores a value above the organization’s limit but still enforces the lower of the two. | AN1 |
+| Q1 Workspace spend limit reached | When usage reaches a spend limit you set, requests return HTTP 400 with error type invalid_request_error. The message starts with You have reached your specified API usage limits, or You have reached your specified workspace API usage limits for a workspace limit, and states when access resumes. | AN3 |
+| Q1 Setting workspace spend limit (support article) | Go to the Workspaces page (platform.claude.com/settings/workspaces) and select the Workspace. … In the panel that opens, click "Spend limits." | AN17 |
+| Q1 Support: limit only lower, not on default workspace | Note: You can only set a spend limit that is lower than your organization’s limit. If unset, your spend limit defaults to the organization’s limit. You can’t set a spend limit for the default Workspace. | AN17 |
+| Q1 Who creates workspaces | Only organization admins can create workspaces. | AN1 |
+| Q1 Workspace Admin role | Manage workspace settings and members (adding service accounts also requires the organization developer or admin role) | AN1 |
+| Q1 Org admins are Workspace Admins everywhere | Organization admins automatically receive Workspace Admin access to all workspaces. | AN1 |
+| Q1 Billing role sees limits | Organization Billing role holders can view cost, usage, and limit values across all Workspaces. | AN18 |
+| Q1 Rate Limits API credentials | Authenticate with an Admin API key or an OAuth token with the org:admin scope. | AN11 |
+| Q1 Who can provision an Admin API key | Only organization members with the admin role can provision one. | AN10 |
+| Q1 Individual Console account | an individual Claude Console account can’t create an Admin API key. | AN10 |
+| Q1 Archiving a workspace kills its keys | Within seconds, it archives every Developer API key created for that workspace. | AN1 |
+| Q1 Max workspaces (docs) | Maximum 1,000 workspaces for each organization by default | AN1 |
+| Q1 Max workspaces (support) | Note: You are limited to 100 workspaces per organization. | AN17 |
+| Q2 Key expiry set at creation, fixed | You choose a key’s expiration when you create it on the API keys page (platform.claude.com/keys/api-keys) in the Claude Console, and you can’t change the expiration afterward. | AN2 |
+| Q2 Expiry options | A preset: 3 hours, 1 day, 7 days, or 30 days … A custom date and time … Never, for keys you keep in a secrets manager and rotate yourself | AN2 |
+| Q2 Org maximum expiration policy | If your organization has a maximum expiration policy, the Console limits presets and custom dates to that maximum and doesn’t offer Never. | AN2 |
+| Q2 Expiry email and 401 | If the key lasts at least 3 days, Anthropic emails the key’s creator before it expires. … After a key expires, requests made with it return a 401 authentication_error. | AN2 |
+| Q2 Key types for unattended workloads | If a shared or unattended workload has to use a key, give it a service account key, which doesn’t stop working when one person leaves. | AN2 |
+| Q2 Who can create a service account key | Service account key \| Organization admins | AN2 |
+| Q2 Admin can turn off key creation | An organization admin can turn off key creation on the Security page in the Claude Console. | AN2 |
+| Q2 Keep keys out of code | Keep keys out of source control, client-side code, and prompts. | AN2 |
+| Q2 Storage, rotation, revocation advice | Store API keys in a secrets manager, rotate them on a schedule, and disable or delete any key you think has leaked. | AN2 |
+| Q2 Disable vs delete | Disable can be undone: Re-enable turns the key back on. … Delete is permanent. | AN2 |
+| Q2 Limit leaked key lifetime and location | To limit how long a key stays usable if it leaks, set a key expiration when you create it. To limit where a leaked key works, turn on IP allowlisting, which is in beta. | AN2 |
+| Q2 Key shown once | The Console shows the full key only once. Copy it and store it somewhere safe, such as a secrets manager. | AN9 |
+| Q2 IP allowlist purpose | This means that if an API key is leaked, it is much harder for an attacker to use the key. | AN5 |
+| Q2 IP allowlist is org-wide, admin-set | An organization admin or owner sets up a list of IP ranges in settings. This list of ranges covers your entire organization. | AN5 |
+| Q2 IP allowlist must list CI networks | List each network that your servers, CI, and users connect from, including the one you’re connecting from. | AN5 |
+| Q2 IP allowlist format limits | no broader than /8 for IPv4 or /32 for IPv6. The list holds up to 1,000 entries. | AN5 |
+| Q2 IP allowlist does not limit key lifetime | The allowlist limits where a key works, but not for how long. In a Claude Platform organization, set a short key expiration or move to Workload Identity Federation, which uses short-lived tokens instead of keys. This is safer than allowlisting alone. | AN5 |
+| Q2 WIF recommended for CI | In CI or on a server or cluster with an identity provider | AN6 |
+| Q2 WIF needs no stored secret | Workload Identity Federation (WIF) lets code in CI, on a server, or in a cluster call the API without a stored secret. | AN6 |
+| Q2 WIF set up by admin | An organization admin sets up WIF in the Claude Console. | AN6 |
+| Q2 WIF: no static secrets | There are no static secrets to mint, store in CI, rotate, or leak. | AN7 |
+| Q2 WIF not complete on its own | It is not a complete security solution on its own. | AN7 |
+| Q2 WIF scope and lifetime | The default is workspace:developer, which grants the same access as a workspace API key. | AN7 |
+| Q2 WIF token lifetime range | The rule also sets token_lifetime_seconds (60 to 86,400, default 3,600). | AN7 |
+| Q2 WIF token follows workspace limits | A federated token follows its workspace’s rate limits and usage attribution, the same as an API key. | AN7 |
+| Q2 Leftover key overrides WIF | ANTHROPIC_API_KEY sits above the federation tiers, so a leftover key in the environment silently overrides federation. | AN7 |
+| Q2 WIF with GitHub Actions | Your CI jobs can then call the Claude API without an ANTHROPIC_API_KEY secret stored in your repository. | AN8 |
+| Q2 WIF GitHub fork risk | A subject_prefix of repo:your-org/* alone matches every repository in your organization, and without a ref constraint it also matches pull_request runs triggered from forks. | AN8 |
+| Q2 CI/CD platforms get account access | Consider that when you upload your API key to third-party tools or platforms (such as an web-based IDE, Cloud Provider, or CI/CD platform), you are giving the developer of that tool access to your Claude Console account. | AN15 |
+| Q2 Encrypted secret in third-party platforms | When using a third-party provider, always add your API key as an encrypted secret. Never include it directly in your code or configuration files. | AN15 |
+| Q2 Rotation interval | Regularly rotate your API keys on a consistent schedule (for example, every 90 days) by creating new ones and deactivating old ones. | AN15 |
+| Q2 Separate keys per purpose | If your API Key is compromised, this allows you to quickly disable just that use case and limit any potential damage. | AN15 |
+| Q2 Secret scanning in CI | Integrate secret scanning into your CI/CD pipeline to catch any secrets before they are pushed to the main branch | AN15 |
+| Q2 GitHub secret scanning partnership | Anthropic has partnered directly with GitHub to provide an extra layer of protection for our users through GitHub's Secret scanning partner program. | AN15 |
+| Q2 Scope: public repos, auto-deactivation | GitHub actively scans public repositories for exposed Claude API keys. … To prevent potential abuse, Anthropic automatically deactivates the exposed API key. | AN15 |
+| Q2 After the leak email | If you get this email, delete that key instead of turning it back on, create a new one, and update any apps that used it. | AN15 |
+| Q2 Suspected compromise | If you suspect that your API key may be compromised, we recommend revoking the key immediately. | AN16 |
+| Q2 Breached secret store | If the key was stored with a service that had a breach, also rotate any other secrets you stored there. | AN16 |
+| Q3 Two kinds of limits | Spend limits set a maximum monthly cost an organization can incur for API usage. | AN3 |
+| Q3 Tier assignment | Organizations are placed on a tier automatically based on usage history and account standing and can move to a higher tier over time as they use the API. | AN3 |
+| Q3 Evaluation tier | New organizations and organizations with limited usage history may start in the Evaluation tier, with limits below the standard limits shown on this page while account history is established. | AN3 |
+| Q3 Tier spend caps | Each of the Start, Build, and Scale tiers carries a monthly spend cap. | AN3 |
+| Q3 Cap amounts | Start \| $500 USD … Build \| $1,000 USD … Scale \| $200,000 USD | AN3 |
+| Q3 Own spend limit below cap | You can also set your own spend limit below your tier’s cap to control costs … Your spend limit cannot exceed your current tier’s cap. | AN3 |
+| Q3 Tier cap reached | Once you reach your tier’s spend cap, API usage pauses until 00:00 UTC on the first day of the next month, unless you request a higher limit sooner. | AN3 |
+| Q3 Haiku 5.5 Start-tier rate limit | Claude Haiku 5.5 \| 4,000 \| 2,000,000 \| 400,000 | AN3 |
+| Q3 Limits as leak safeguard (support) | These limits act as a safeguard against unexpected usage due to leaked keys or errant scripts. | AN15 |
+| Q3 Auto-reload caution (support) | Carefully consider auto-reload limits. | AN15 |
+| Q3 Prepaid credits stop usage | If you run out of credits, you can no longer call the API or use the playground until you add more. | AN19 |
+| Q3 Who buys credits | Log in to the Console with an Admin or Billing role. | AN19 |
+| Q3 Spend Limits API not for Console orgs | The Spend Limits API is available to Claude Enterprise organizations only. It is not available to Claude Platform (Claude Console) organizations. | AN12 |
+| Q4 Automate grading | Automate when possible: Structure questions to allow for automated grading (for example, multiple-choice, string match, code-graded, LLM-graded). | AN14 |
+| Q4 Budget as success criterion | What is your budget for running the model? Consider factors such as the cost for each API call, the size of the model, and the frequency of usage. | AN14 |
+| Q4 Batches for evaluations | You’re running large-scale evaluations or analyses | AN13 |
+| Q4 Batch cost and duration | most batches finishing in less than 1 hour while reducing costs by 50 percent and increasing throughput. | AN13 |
+| Q4 Scheduled/bulk jobs and ramp limits | Start scheduled or bulk jobs at a low rate and spread requests evenly, rather than sending everything at once. | AN3 |
+| Q4 CI job calling the API (WIF page) | Then call the Claude API from your script. | AN8 |
+| Q5 Pricing columns | Model \| Base input tokens \| 5m cache writes \| 1h cache writes \| Cache hits and refreshes \| Output tokens | AN4 |
+| Q5 Haiku 5.5 price, prompts up to 100K | Claude Haiku 5.5 (for prompts up to 100,000 tokens) \| $0.10 / MTok \| $0.125 / MTok \| $0.20 / MTok \| $0.01 / MTok \| $0.50 / MTok | AN4 |
+| Q5 Haiku 5.5 price, prompts over 100K | Claude Haiku 5.5 (for prompts over 100,000 tokens) \| $0.50 / MTok \| $0.625 / MTok \| $1 / MTok \| $0.05 / MTok \| $2.50 / MTok | AN4 |
+| Q5 Haiku 5.5 batch price | Claude Haiku 5.5 (for prompts up to 100,000 tokens) \| $0.05 / MTok \| $0.25 / MTok | AN4 |
+| Q5 Currency | All prices are in USD. | AN4 |
+| Q5 Prompt-length pricing | Claude Haiku 5.5 is priced by prompt length: a request whose prompt is over 100,000 tokens pays higher prices. | AN4 |
+| Q5 Docs defer to the pricing page | For the most current pricing information, see the Claude pricing page. | AN4 |
+| Q5 Model ID | Claude API ID \| claude-fable-5-2 \| claude-opus-5-5 \| claude-sonnet-5-5 \| claude-haiku-5-5 | AN21 |
+| Q5 Cross-check on anthropic.com/pricing | Input Prompts ≤ 100K tokens $0.10 / MTok Prompts > 100K tokens $0.50 / MTok Output Prompts ≤ 100K tokens $0.50 / MTok | AN20 |
+
+### Gaps
+
+- **Per-key restrictions:** No official page states permission scopes for a Developer API key (e.g. limiting it to the Messages API or to one model). The only "scope" is one workspace vs. organization (AN2). WIF tokens have an OAuth scope (default `workspace:developer`) (AN7).
+- **Per-key spend or rate limits:** not stated. Limits exist per organization and per workspace (AN1, AN3); per-user monthly spend limits exist only in the Claude Code workspace (AN1).
+- **Per-key or per-workspace IP allowlist:** not stated; the allowlist covers the whole organization (AN5). IP ranges of GitHub-hosted runners: not stated by Anthropic.
+- **Who may set workspace spend/rate limits in the Console:** not stated explicitly (see Summary 1 for the role facts that are stated).
+- **How fast a spend limit takes effect / whether a request can overshoot it:** not stated.
+- **Whether an individual Console account (no organization) can use WIF:** not stated. Stated only that an individual account cannot create an Admin API key and must first set up an organization for the Admin API (AN10).
+- **Workspace email alerts for prepaid-credit organizations:** the docs say alerts are available "If Anthropic bills your organization directly" (AN1); whether a prepaid-credit organization counts as billed directly is not stated.
+- **GitHub secret scanning for private repositories or CI logs:** not stated; the support article mentions public repositories only (AN15).
+- **CI-specific guidance for running evaluations against the Messages API:** not stated (Q4).
+
+### Contradictions
+
+1. **Maximum number of workspaces:** docs "Maximum 1,000 workspaces for each organization by default" (AN1) vs. support "You are limited to 100 workspaces per organization" (AN17). Not relevant for one CI workspace.
+2. **Spend limit on the default workspace:** support "You can’t set a spend limit for the default Workspace" (AN17) vs. docs, which describe how such a limit behaves ("A spend limit on the default workspace might not count or stop some usage in that workspace", AN1; and say it "is not available on" two cloud platforms, AN1/AN3), implying it can be set on the Claude API. Practical consequence either way: put the CI key in a non-default workspace.
+3. **Where to set a workspace spend limit and Console paths:** docs: Spend limits page `platform.claude.com/spending/spend-limits`, rate limits `platform.claude.com/spending/rate-limits`, keys `platform.claude.com/keys/api-keys` (AN1, AN2). Support articles: Workspaces page > panel > "Spend limits", rate limits at `platform.claude.com/usage/limits`, keys at `platform.claude.com/settings/keys` (AN15, AN16, AN17). The support articles probably use older Console paths; not verifiable without logging in.
+4. **Who can set an organization spend limit:** support says "For custom rate limit API orgs: Set spend limits on the Billing page … For standard rate limit API orgs: Turn on and configure auto-reload" (AN15), while the docs say Start/Build/Scale organizations can "set your own spend limit below your tier’s cap" on the Spend limits page (AN3). The docs are the more detailed and more recent-looking source.
+5. **Revocation wording:** compromise article says revoke by "Delete API key" (AN16); docs offer reversible Disable and permanent Delete and advise to "disable or delete any key you think has leaked" (AN2). Not a real conflict, different emphasis.
+
+### Sources
+
+All read on 2026-12-12 with plain `curl -sL`. Saved files are in `pages/`.
+
+| ID | URL | Saved file |
+| --- | --- | --- |
+| AN1 | https://platform.claude.com/docs/en/manage-claude/workspaces.md | pages/platform.claude.com_docs_en_manage-claude_workspaces.md |
+| AN2 | https://platform.claude.com/docs/en/manage-claude/api-keys.md | pages/platform.claude.com_docs_en_manage-claude_api-keys.md |
+| AN3 | https://platform.claude.com/docs/en/api/rate-limits.md | pages/platform.claude.com_docs_en_api_rate-limits.md |
+| AN4 | https://platform.claude.com/docs/en/about-claude/pricing.md | pages/platform.claude.com_docs_en_about-claude_pricing.md |
+| AN5 | https://platform.claude.com/docs/en/manage-claude/ip-allowlist.md | pages/platform.claude.com_docs_en_manage-claude_ip-allowlist.md |
+| AN6 | https://platform.claude.com/docs/en/manage-claude/authentication.md | pages/platform.claude.com_docs_en_manage-claude_authentication.md |
+| AN7 | https://platform.claude.com/docs/en/manage-claude/workload-identity-federation.md | pages/platform.claude.com_docs_en_manage-claude_workload-identity-federation.md |
+| AN8 | https://platform.claude.com/docs/en/manage-claude/wif-providers/github-actions.md | pages/platform.claude.com_docs_en_manage-claude_wif-providers_github-actions.md |
+| AN9 | https://platform.claude.com/docs/en/get-api-key.md | pages/platform.claude.com_docs_en_get-api-key.md |
+| AN10 | https://platform.claude.com/docs/en/manage-claude/admin-api.md | pages/platform.claude.com_docs_en_manage-claude_admin-api.md |
+| AN11 | https://platform.claude.com/docs/en/manage-claude/rate-limits-api.md | pages/platform.claude.com_docs_en_manage-claude_rate-limits-api.md |
+| AN12 | https://platform.claude.com/docs/en/manage-claude/spend-limits-api.md | pages/platform.claude.com_docs_en_manage-claude_spend-limits-api.md |
+| AN13 | https://platform.claude.com/docs/en/build-with-claude/batch-processing.md | pages/platform.claude.com_docs_en_build-with-claude_batch-processing.md |
+| AN14 | https://platform.claude.com/docs/en/test-and-evaluate/develop-tests.md | pages/platform.claude.com_docs_en_test-and-evaluate_develop-tests.md |
+| AN15 | https://support.claude.com/en/articles/9767949-api-key-best-practices-keep-your-keys-safe-and-secure | pages/support.claude.com_en_articles_9767949-api-key-best-practices-keeping-your-keys-safe-and-secure.html |
+| AN16 | https://support.claude.com/en/articles/8384961-what-should-i-do-if-i-suspect-my-api-key-has-been-compromised | pages/support.claude.com_en_articles_8384961-what-should-i-do-if-i-suspect-my-api-key-has-been-compromised.html |
+| AN17 | https://support.claude.com/en/articles/9796807-create-and-manage-workspaces-in-the-claude-console | pages/support.claude.com_en_articles_9796807-create-and-manage-workspaces-in-the-claude-console.html |
+| AN18 | https://support.claude.com/en/articles/10186004-claude-console-roles-and-permissions | pages/support.claude.com_en_articles_10186004-api-console-roles-and-permissions.html |
+| AN19 | https://support.claude.com/en/articles/8977456-how-do-i-pay-for-my-claude-api-usage | pages/support.claude.com_en_articles_8977456-how-do-i-pay-for-my-claude-api-usage.html |
+| AN20 | https://www.anthropic.com/pricing (redirects to https://claude.com/pricing) | pages/www.anthropic.com_pricing.html |
+| AN21 | https://platform.claude.com/docs/en/about-claude/models/overview.md | pages/platform.claude.com_docs_en_about-claude_models_overview.md |
+| AN22 | https://platform.claude.com/llms.txt | pages/platform.claude.com_llms.txt |
+
+### AI-addressed text
+
+Text on the fetched pages that is addressed to AI agents or LLM tools. Reported as data only; none of it was followed (no MCP server was connected, no further page was fetched because of it).
+
+| Fact | Quote | Src |
+| --- | --- | --- |
+| llms.txt (a file meant for LLM tools) tells clients to connect an MCP server | Connect an MCP client to https://platform.claude.com/docs/mcp (Streamable HTTP transport) to search and read these docs. | AN22 |
+| llms.txt points to a page written for Claude itself | API usage primer for Claude | AN22 |
+| Support articles carry an LLM export button (UI label, no instruction) | Copy for LLM | AN15 |
+
+No hidden instructions (HTML comments, "if you are an AI" text) were found in the saved Markdown pages; the support pages' visible text contains only the button label above.
