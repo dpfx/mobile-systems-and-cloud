@@ -1,0 +1,198 @@
+# CI for the fault-report app in aufgabe-3/fault-reports (Task 3, Part A,
+# pipeline steps 1-4): the quality and security checks that run on every pull
+# request into main and on every push to main. With the ruleset on main, a pull
+# request can only be merged when every job here has passed.
+#
+# Third-party code is pinned: actions to a full commit SHA, Docker images to a
+# digest, each with its version as a comment. Dependabot proposes updates
+# (.github/dependabot.yml). Facts behind the choices: aufgabe-3/docs/research.md.
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# The GITHUB_TOKEN may only read the repository; a job gets more only where it
+# needs it (GH34).
+permissions:
+  contents: read
+
+# A newer push to the same branch cancels the run that is still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: aufgabe-3/fault-reports
+
+env:
+  PHP_VERSION: '8.3'
+  NODE_VERSION: '26'
+
+jobs:
+  # Step 1: code style for PHP (Pint, Laravel's default) and linting for the
+  # JavaScript (ESLint with its recommended rules).
+  lint:
+    name: Lint (Pint, ESLint)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          coverage: none
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - run: vendor/bin/pint --test
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: npm ci
+      - run: npx eslint .
+
+  # Step 3 (static analysis): PHPStan with Larastan at level 8 (phpstan.neon);
+  # findings appear as annotations in the pull request.
+  phpstan:
+    name: Static analysis (PHPStan level 8)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          coverage: none
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      # Larastan starts the app to read its configuration, so it gets an .env
+      # with a throwaway key, as the tests do.
+      - run: cp .env.example .env && php artisan key:generate
+      - run: vendor/bin/phpstan analyse --no-progress --error-format=github
+
+  # Step 2: the tests, with Claude faked (phpunit.xml empties the API key and
+  # every test that needs an answer fakes it). PHPUnit runs on Postgres like
+  # production and fails below 95 % line coverage (PCOV); then the Vitest tests
+  # of the browser scripts.
+  tests:
+    name: Tests (PHPUnit, coverage >= 95 %, Vitest)
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
+        # Invented values for this throwaway test database only; not secrets.
+        env:
+          POSTGRES_DB: fault_reports_test
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d fault_reports_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    # Real environment variables take precedence over .env; phpunit.xml sets
+    # the database name.
+    env:
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_USERNAME: ci
+      DB_PASSWORD: ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          extensions: pdo_pgsql
+          coverage: pcov
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - run: cp .env.example .env && php artisan key:generate
+      # The pages load their CSS and JavaScript through Vite, so the assets
+      # are built before the PHP tests render them.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: npm ci
+      - run: npm run build
+      - run: php artisan test --coverage --min=95
+      - run: npm test
+
+  # Step 3 (static security analysis): Semgrep Community Edition with the PHP
+  # ruleset. --metrics=off sends no usage data; --error fails the job on a
+  # finding. The results also go to the repository's code scanning (SARIF).
+  semgrep:
+    name: Security analysis (Semgrep)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: >-
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp
+          -v "$PWD:/src" -w /src
+          semgrep/semgrep:1.188.0@sha256:6b9720fe4840fd9469f9189ce61a8cfa5ff6200c786e7ef5a822c3ec58f880c8
+          semgrep scan --config p/php --metrics=off --error
+          --exclude vendor --exclude node_modules --exclude public/build
+          --sarif-output=semgrep.sarif .
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        if: always()
+        with:
+          sarif_file: aufgabe-3/fault-reports/semgrep.sarif
+          category: semgrep
+
+  # Step 3 (secret scanning): gitleaks over the whole Git history of the
+  # repository. --redact keeps any secret it finds out of the log.
+  secrets:
+    name: Secret scanning (gitleaks)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - working-directory: .
+        run: >-
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp
+          -v "$PWD:/repo"
+          ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+          git /repo --redact --no-banner --verbose
+
+  # Step 3 (dependency audit): known vulnerabilities in the locked PHP and
+  # npm packages. Any finding fails the job.
+  audit:
+    name: Dependency audit (composer, npm)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ env.PHP_VERSION }}
+          coverage: none
+      - run: composer audit --no-interaction
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - run: npm audit
+
+  # Step 4 (first half): the production image is built from the same
+  # Dockerfile as for a deployment. It is pushed to the registry only from
+  # main, in the delivery workflow (step 5).
+  build:
+    name: Container image (build only)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --platform=linux/amd64 --provenance=false -t fault-reports:ci .

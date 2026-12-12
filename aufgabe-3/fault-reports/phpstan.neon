@@ -1,0 +1,11 @@
+# PHPStan with Larastan (Laravel support), pipeline step 3: static analysis of
+# the app's own code. Level 8 of 0-10 (Task 3, decision 3b): types, union
+# types and calls on values that may be null; levels 9 and 10 (strict "mixed"
+# handling) are left out. Facts: aufgabe-3/docs/research.md, PT3.
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    paths:
+        - app/
+    level: 8
