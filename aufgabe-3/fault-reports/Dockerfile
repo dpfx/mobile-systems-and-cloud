@@ -1,9 +1,15 @@
 # The container image for Google Cloud Run (Part C step 6). Two stages: Node
-# builds the CSS and JavaScript, then the PHP stage becomes the image that runs.
+# builds the CSS and JavaScript, then the PHP stage becomes the image that runs
+# (Composer's image only supplies the composer program).
 # The facts behind each step are in docs/research.md, topic 12 (IDs in brackets).
+#
+# Each base image is pinned to a digest, so every build uses the same image;
+# the tag before it is for reading. Dependabot proposes new digests and tags
+# (.github/dependabot.yml); it reads only FROM lines, so Composer is a stage
+# too (Task 3, review R2).
 
 # Stage 1: build the assets (Tailwind CSS and the sign-in script with Firebase).
-FROM node:26-trixie-slim AS assets
+FROM node:26-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS assets
 WORKDIR /app
 # Exactly the versions in the lock file. .npmrc switches off the packages'
 # install scripts, as it does locally.
@@ -15,8 +21,11 @@ COPY vite.config.js ./
 COPY resources ./resources
 RUN npm run build
 
+# Composer from its official image [DK4], copied into the image below.
+FROM composer:2@sha256:7300b1d7254fa3d1db0d6b30f006f7898fc768f28db6720607cb66e59566032f AS composer
+
 # Stage 2: the image that runs. PHP 8.3 with Apache on Debian trixie [DK1].
-FROM php:8.3-apache-trixie
+FROM php:8.3-apache-trixie@sha256:28e8ffe3a7265b554113c252d42f1367edcc7f2d4d925f87c31b8529e1e58fcd
 
 # The PostgreSQL driver for PDO, which needs the libpq headers [DK1, PH5].
 # ca-certificates: the certificate authorities libpq checks Neon's certificate
@@ -73,7 +82,7 @@ EXPOSE 8080
 
 # Composer from its official image [DK4]. Installed here, it checks the
 # packages' requirements against this PHP and its extensions.
-COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+COPY --from=composer /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www/html
 # The app: only the paths that .dockerignore lets in (no .env files, tests,
