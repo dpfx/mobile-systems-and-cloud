@@ -13,7 +13,7 @@
 
         <div>
             <label for="title" class="block font-medium">What is wrong?</label>
-            <input id="title" name="title" type="text" value="{{ old('title') }}" required
+            <input id="title" name="title" type="text" value="{{ $oldText['title'] }}" required
                    maxlength="{{ \App\Models\FaultReport::MAX_TITLE_LENGTH }}"
                    placeholder="e.g. Ceiling light flickering"
                    class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base">
@@ -22,7 +22,7 @@
 
         <div>
             <label for="location" class="block font-medium">Where? (building and room)</label>
-            <input id="location" name="location" type="text" value="{{ old('location') }}" required
+            <input id="location" name="location" type="text" value="{{ $oldText['location'] }}" required
                    maxlength="{{ \App\Models\FaultReport::MAX_LOCATION_LENGTH }}"
                    placeholder="e.g. Building B, Room 1.21"
                    class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base">
@@ -34,7 +34,7 @@
             <textarea id="description" name="description" rows="4" required
                       maxlength="{{ \App\Models\FaultReport::MAX_DESCRIPTION_LENGTH }}"
                       placeholder="What exactly happens, and since when?"
-                      class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base">{{ old('description') }}</textarea>
+                      class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base">{{ $oldText['description'] }}</textarea>
             @error('description') <p class="mt-1 text-sm text-red-700">{{ $message }}</p> @enderror
         </div>
 

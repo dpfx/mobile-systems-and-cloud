@@ -12,6 +12,7 @@ use Anthropic\Core\Exceptions\RateLimitException;
 use Anthropic\Core\Exceptions\RequestTimeoutException;
 use Anthropic\EnforcedSpendLimitReachedException;
 use Anthropic\Messages\Message;
+use Anthropic\Messages\TextBlock;
 use App\Enums\Priority;
 use App\Exceptions\AiSuggestionFailed;
 use Illuminate\Support\Facades\Log;
@@ -66,6 +67,8 @@ class PrioritySuggester
      * 'model', 'prompt_version', 'input_tokens' and 'output_tokens' (finding
      * K4)]. Throws AiSuggestionFailed, with a message for the user, when no
      * usable suggestion could be made.
+     *
+     * @return array{priority: string, reason: string, model: string, prompt_version: string, input_tokens: int, output_tokens: int}
      */
     public function suggest(string $title, string $location, string $description): array
     {
@@ -191,7 +194,7 @@ class PrioritySuggester
         // The answer is in the text block; thinking blocks may come before it.
         $text = null;
         foreach ($message->content as $block) {
-            if ($block->type === 'text') {
+            if ($block instanceof TextBlock) {
                 $text = $block->text;
                 break;
             }

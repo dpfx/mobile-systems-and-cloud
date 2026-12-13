@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Enums\UserStatus;
 use App\Models\User;
+use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
@@ -26,17 +26,21 @@ class RegistrationController extends Controller
         ]);
     }
 
-    public function approve(Request $request, User $account): RedirectResponse
+    public function approve(#[CurrentUser] User $user, User $account): RedirectResponse
     {
-        return $this->decide($request, $account, UserStatus::Approved);
+        return $this->decide($user, $account, UserStatus::Approved);
     }
 
-    public function reject(Request $request, User $account): RedirectResponse
+    public function reject(#[CurrentUser] User $user, User $account): RedirectResponse
     {
-        return $this->decide($request, $account, UserStatus::Rejected);
+        return $this->decide($user, $account, UserStatus::Rejected);
     }
 
-    private function decide(Request $request, User $account, UserStatus $status): RedirectResponse
+    /**
+     * $user is the signed-in facility-team member (#[CurrentUser]); $account
+     * is the registration decided on.
+     */
+    private function decide(User $user, User $account, UserStatus $status): RedirectResponse
     {
         Gate::authorize('decide', $account);
 
@@ -52,7 +56,7 @@ class RegistrationController extends Controller
         Log::info('Registration decided', [
             'status' => $status->value,
             'account_id' => $account->id,
-            'by_user_id' => $request->user()->id,
+            'by_user_id' => $user->id,
         ]);
 
         return redirect()->route('registrations.index')

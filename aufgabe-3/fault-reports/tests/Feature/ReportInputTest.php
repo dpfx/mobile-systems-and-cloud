@@ -133,4 +133,46 @@ class ReportInputTest extends TestCase
 
         $this->assertSame(implode("\n", $lines), FaultReport::sole()->description);
     }
+
+    /**
+     * @return array<string, array{string}>
+     */
+    public static function formRoutes(): array
+    {
+        return [
+            'save' => ['/reports'],
+            'suggest' => ['/reports/suggest'],
+        ];
+    }
+
+    #[DataProvider('formRoutes')]
+    public function test_texts_sent_as_arrays_are_refused_and_the_form_still_opens(string $route): void
+    {
+        // PHPStan finding cast.string (Task 3): a crafted request can send a
+        // field as an array (title[]=x). Validation refuses it and Laravel
+        // keeps the input for the form, which then gave a 500 error page.
+        $reporter = User::factory()->create();
+
+        $this->actingAs($reporter)->from('/reports/create')
+            ->post($route, ['title' => ['x'], 'location' => ['y'], 'description' => ['z'], 'reported_priority' => 'low'])
+            ->assertRedirect('/reports/create');
+
+        // The browser follows the redirect: the form opens with the errors
+        // and the three fields empty. (The errors are checked on the page:
+        // assertSessionHasErrors() before the next request would leave that
+        // request an empty error bag in a test with the JSON session.)
+        $response = $this->actingAs($reporter)->get('/reports/create')
+            ->assertOk()
+            ->assertSeeInOrder([
+                'The title field must be a string.',
+                'The location field must be a string.',
+                'The description field must be a string.',
+            ]);
+        $html = $response->getContent();
+        foreach (['title', 'location'] as $field) {
+            $this->assertMatchesRegularExpression('/<input id="'.$field.'"[^>]*value=""/', $html, $field);
+        }
+        $this->assertMatchesRegularExpression('/<textarea id="description"[^>]*><\/textarea>/', $html);
+        $this->assertSame(0, FaultReport::count());
+    }
 }

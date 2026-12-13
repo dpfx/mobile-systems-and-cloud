@@ -1,0 +1,54 @@
+# Dependabot version updates (Task 3, decisions 6 and 3g): once a week, one
+# pull request per ecosystem with its pending minor and patch updates; a major
+# update comes as a pull request of its own, so a breaking change can't hold
+# up the others (review R4). Each is checked by the CI workflow like any other
+# pull request. Only Task 3's app is watched; the Task 2 folders stay as
+# submitted. Security updates for known vulnerabilities are a repository
+# setting and come independently of this file.
+version: 2
+updates:
+  - package-ecosystem: composer
+    directory: /aufgabe-3/fault-reports
+    schedule:
+      interval: weekly
+    groups:
+      composer:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /aufgabe-3/fault-reports
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  # Base images in the Dockerfile: new digests and tags (review R2).
+  - package-ecosystem: docker
+    directory: /aufgabe-3/fault-reports
+    schedule:
+      interval: weekly
+    # PHP and Node stay on the versions CI tests with (PHP_VERSION and
+    # NODE_VERSION in ci.yml): moving to a new one is a deliberate change in
+    # both places, not an automatic update.
+    ignore:
+      - dependency-name: php
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+      - dependency-name: node
+        update-types: ['version-update:semver-major', 'version-update:semver-minor']
+    groups:
+      docker:
+        patterns: ['*']
+        update-types: [minor, patch]
+
+  # The commit SHAs of the actions in .github/workflows.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ['*']
+        update-types: [minor, patch]
