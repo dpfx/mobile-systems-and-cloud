@@ -4,8 +4,14 @@
 # request can only be merged when every job here has passed.
 #
 # Third-party code is pinned: actions to a full commit SHA, Docker images to a
-# digest, each with its version as a comment. Dependabot proposes updates
-# (.github/dependabot.yml). Facts behind the choices: aufgabe-3/docs/research.md.
+# digest, each with its version as a comment. Dependabot proposes updates for
+# the actions (.github/dependabot.yml), but it doesn't read the images used
+# here (the postgres service and the semgrep and gitleaks containers): those
+# are updated by hand. Facts behind the choices: aufgabe-3/docs/research.md.
+#
+# The job names are the required status checks of the ruleset on main, so
+# they stay short and stable; the details are in the comments. Every job stops
+# after 15 minutes (GitHub's default is 360) if something hangs.
 name: CI
 
 on:
@@ -19,9 +25,10 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same branch cancels the run that is still going.
+# A newer push to the same branch cancels this workflow's run that is still
+# going (the group as in GitHub's documentation: workflow and branch).
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 defaults:
@@ -36,8 +43,9 @@ jobs:
   # Step 1: code style for PHP (Pint, Laravel's default) and linting for the
   # JavaScript (ESLint with its recommended rules).
   lint:
-    name: Lint (Pint, ESLint)
+    name: Lint
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,8 +65,9 @@ jobs:
   # Step 3 (static analysis): PHPStan with Larastan at level 8 (phpstan.neon);
   # findings appear as annotations in the pull request.
   phpstan:
-    name: Static analysis (PHPStan level 8)
+    name: Static analysis
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,8 +87,9 @@ jobs:
   # production and fails below 95 % line coverage (PCOV); then the Vitest tests
   # of the browser scripts.
   tests:
-    name: Tests (PHPUnit, coverage >= 95 %, Vitest)
+    name: Tests
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:18-alpine@sha256:0115267ab5a509022df9319c77be365cef335adb71556c75f60f5360ee247e71
@@ -127,8 +137,9 @@ jobs:
   # ruleset. --metrics=off sends no usage data; --error fails the job on a
   # finding. The results also go to the repository's code scanning (SARIF).
   semgrep:
-    name: Security analysis (Semgrep)
+    name: Security analysis
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     permissions:
       contents: read
       security-events: write
@@ -152,8 +163,9 @@ jobs:
   # Step 3 (secret scanning): gitleaks over the whole Git history of the
   # repository. --redact keeps any secret it finds out of the log.
   secrets:
-    name: Secret scanning (gitleaks)
+    name: Secret scanning
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -169,8 +181,9 @@ jobs:
   # Step 3 (dependency audit): known vulnerabilities in the locked PHP and
   # npm packages. Any finding fails the job.
   audit:
-    name: Dependency audit (composer, npm)
+    name: Dependency audit
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -191,8 +204,9 @@ jobs:
   # Dockerfile as for a deployment. It is pushed to the registry only from
   # main, in the delivery workflow (step 5).
   build:
-    name: Container image (build only)
+    name: Container image
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
