@@ -58,6 +58,11 @@ Numbered as in the code comments: "3" is the step, not decision 3 above.
 | 3e | Controllers get the signed-in user as `#[CurrentUser] User $user`; the rate limiters use Laravel's documented `$request->user()?->id ?: $request->ip()` |
 | 3f | The Dockerfile's base images pinned to a digest, kept current by Dependabot (review R2) |
 | 3g | Dependabot groups take only minor and patch updates (a major comes as its own pull request); the docker entry ignores minor and major updates of `php` and `node` (review R4) |
+| 3h | Ruleset on `main`: nobody may bypass it, the owner included |
+| 3i | Only merge commits (repository setting and ruleset) |
+| 3j | Required checks strict: a branch must be up to date with `main` before merging |
+| 3k | Claude applies GitHub settings via the API after showing the exact request |
+| 3l | PHP 8.5 for Task 3's app (local, CI, image): 8.3 gets security fixes only, 8.6 has no PCOV or Xdebug builds yet. `composer.json` requires `^8.5` and pins the target platform to 8.5.13, so Composer and Dependabot resolve packages for it; the image build runs `composer check-platform-reqs` |
 
 ## Documentation (`docs/`, English)
 Same pattern as Tasks 1 and 2: `docs/` is the full record; the PDF is built from condensed versions in `submission/` (reuse `../aufgabe-2/submission/build.sh` and its stylesheet).

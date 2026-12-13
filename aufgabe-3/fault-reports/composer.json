@@ -6,7 +6,7 @@
     "keywords": ["laravel", "framework"],
     "license": "MIT",
     "require": {
-        "php": "^8.3",
+        "php": "^8.5",
         "anthropic-ai/sdk": "^1.14",
         "firebase/php-jwt": "^7.2",
         "guzzlehttp/guzzle": "^8.6",
@@ -65,6 +65,9 @@
     },
     "config": {
         "optimize-autoloader": true,
+        "platform": {
+            "php": "8.5.13"
+        },
         "preferred-install": "dist",
         "sort-packages": true,
         "allow-plugins": {

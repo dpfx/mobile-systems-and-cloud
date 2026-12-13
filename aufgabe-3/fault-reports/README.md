@@ -15,7 +15,7 @@ Cloud Run with a Neon Postgres database (see "Deploy to Cloud Run").
 
 ## Requirements
 
-- PHP 8.3 or newer with the `pdo_pgsql` extension, and Composer
+- PHP 8.5 or newer with the `pdo_pgsql` extension, and Composer
 - Node.js 26 (LTS), and npm. `.nvmrc` names the version, so `nvm use` picks it; Firebase's packages need
   24.12 or newer
 - Docker with Docker Compose (for the local Postgres database)
@@ -96,7 +96,7 @@ too. Every account needs a real mailbox: Firebase sends the confirmation link it
 ## Container image
 
 The `Dockerfile` builds the image for Cloud Run in two stages: Node 26 builds the CSS and JavaScript, then the image
-that runs is PHP 8.3 with Apache (`php:8.3-apache-trixie`), with PHP's production settings plus `expose_php` off, the
+that runs is PHP 8.5 with Apache (`php:8.5-apache-trixie`), with PHP's production settings plus `expose_php` off, the
 `pdo_pgsql` driver, and the Composer packages without the dev ones. `.dockerignore` keeps `.env` files, tests, local
 packages, caches and logs out of the image. Apache serves only `public/`, listens on the port in `PORT` (Cloud Run sets
 8080) and writes no access log, because Cloud Run logs every request itself. Its own redirects (e.g. from `/reports/` to
