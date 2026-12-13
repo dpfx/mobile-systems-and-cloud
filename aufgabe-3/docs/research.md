@@ -1,6 +1,6 @@
 # Research – Task 3
 
-Facts from official sources for Task 3 (pipeline, monitoring, experiment), read on 2026-12-12 by four research sub-agents working in parallel (Claude Opus 5.5; pages fetched with plain `curl` and saved). Each topic has its own source IDs: GH (GitHub), GC (Google Cloud), PT (PHP and frontend tooling), AN (Anthropic).
+Facts from official sources for Task 3 (pipeline, monitoring, experiment), read on 2026-12-12 by four research sub-agents working in parallel (Claude Opus 5.5; pages fetched with plain `curl` and saved). Each topic has its own source IDs: GH (GitHub), GC (Google Cloud), PT (PHP and frontend tooling), AN (Anthropic). Topic 5 (CI sources) was added on 2026-12-13 during step 3 (the CI workflow), read by Claude in the main session; it has its own quote check (49 quotes).
 
 Every quote was checked by script against the saved page: by each agent (counts at the end of each topic) and again by the author's own script over all four topics (586 quote fragments: 585 found verbatim after normalising whitespace, typographic quotes, HTML entities, Markdown and icon labels such as "[Supported]"; one Semgrep rule ID found in the saved rules file in a different YAML layout). "Not stated" means the official pages read don't say it; such gaps are not filled from memory. Statements an agent marked as its own reading or arithmetic are interpretations. Text addressed to AI agents on the pages is listed per topic; none of it was followed.
 
@@ -1111,3 +1111,138 @@ Text on the fetched pages that is addressed to AI agents or LLM tools. Reported 
 | Support articles carry an LLM export button (UI label, no instruction) | Copy for LLM | AN15 |
 
 No hidden instructions (HTML comments, "if you are an AI" text) were found in the saved Markdown pages; the support pages' visible text contains only the button label above.
+
+## 5 · Step 3 additions: PHP in CI, PHPStan levels, Larastan, Laravel, Composer audit, base images, Dependabot (CI sources)
+
+Read 2026-12-13 by Claude in the main session (not a sub-agent), while building and reviewing the CI workflow (step 3). Official docs and official repositories only; pages fetched with plain `curl` and saved in the session's scratch folder (not committed). Every quote in Details was checked by script against the saved page (see "Quote check"). Measurements are marked as measured; statements marked *interpretation* are my reading, not a source.
+
+### Summary
+
+1. **PHP in CI (decision 3c).**
+   - setup-php 2.40.0: GitHub's Ubuntu 24.04 runners have PHP 8.3 pre-installed, and setup-php switches to a pre-installed version [CI1].
+   - Pre-installed versions aren't updated to the latest patch by default, except when `ppa:ondrej/php` is missing on the runner [CI1]. Measured in pull request #1 (run 49113565370): "Updated to PHP 8.3.37", the same patch level as the image built from the pinned Dockerfile (measured the same day).
+   - `coverage: pcov` uses PCOV and disables Xdebug [CI1].
+   - Composer: "The latest stable version" is set up by default [CI1]. Measured: 2.11.4, the latest release (published 2026-12-09) [CI9].
+   - Laravel's own workflows pin setup-php to a commit SHA with the comment `# v2`: the skeleton uses the same SHA as ours (`eb7c497e…`), the framework `f3e473d1…` [CI2, CI3]. MIT licence [CI1].
+2. **PHPStan levels (decision 3b).** Levels 0–10 are cumulative. Level 6 adds missing typehints, 7 partially wrong union types, 8 calls and property access on nullable types; 9 and 10 are strict about the `mixed` type [CI4]. A baseline lets a project run a higher level without fixing everything first [CI4]; we fixed all findings instead (3b). *Interpretation:* level 8 is the strictest level below the `mixed` rules.
+3. **Larastan and enum casts (decision 3d).** By default Larastan reads casts only from the return type of `casts()`; `parseModelCastsMethod` parses the method body instead and is off by default because it "might be slower" [CI5]. Measured (2026-12-13, result cache cleared): 2.41 s without, 2.32 s with.
+4. **The signed-in user (decision 3e).** Laravel's `CurrentUser` attribute injects the authenticated user into a route or class [CI6]. Laravel's rate-limiting example keys a limit by `$request->user()?->id ?: $request->ip()` [CI7].
+5. **Composer audit without `vendor/` (review R1).** Composer 2.9.7 prints "No packages - skipping audit." and returns 0 [CI20]. Composer 2.11.4 fails with "…or pass "--locked" to audit the lock file." when the project has requirements [CI8]. `--locked` audits the lock file [PT32]. Measured in pull request #1: `composer audit --locked` with 2.11.4 printed "No security vulnerability advisories found."
+6. **Base images by digest (decision 3f).** Docker recommends pinning base images to a digest for supply-chain integrity, and Dependabot's `docker` ecosystem for updating tags and digests [CI10]. Dependabot's Dockerfile parser reads only `FROM` lines [CI18]. *Interpretation:* an image named in `COPY --from=…` isn't updated, so Composer is a named stage in our Dockerfile.
+7. **Dependabot (decision 3g, reviews R3 and R4).**
+   - Actions are updated only when referenced with the repository syntax; container registry URLs aren't supported [CI11]. *Interpretation:* the images in `ci.yml` (postgres service, semgrep and gitleaks containers) are updated by hand.
+   - A group includes all SemVer levels by default; `update-types` limits it; `ignore` can skip SemVer levels [CI12]. For Docker tags, Dependabot parses a SemVer version and keeps prefix and suffix [CI19].
+   - `weekly` runs on Mondays by default; at most five open version-update pull requests; security updates have their own limit of ten [CI12].
+   - Dependabot pauses when its pull requests are left alone: it stops rebasing after 30 days, and a repository with a Dependabot pull request open for more than 90 days without any interaction counts as inactive [CI13, CI14].
+   - Dependabot's pull requests are treated like forks and get a read-only token, which a workflow's `permissions` key can raise [CI15]. *Interpretation:* the semgrep job's `security-events: write` therefore applies to them.
+8. **Workflow limits (reviews R5 and R7).** A job's `timeout-minutes` defaults to 360 [CI16]. GitHub's concurrency examples use the group `${{ github.workflow }}-${{ github.ref }}`, including `cancel-in-progress: true` for pushes to `main` [CI17].
+9. **Measured in pull request #1 (run 49113565370, 2026-12-13):** all seven jobs passed (Lint 32 s, Static analysis 20 s, Tests 51 s, Security analysis 33 s, Secret scanning 8 s, Dependency audit 16 s, Container image 31 s). A further check "Semgrep OSS" appeared (*interpretation:* created by code scanning for the uploaded SARIF; its link is a check run, not an Actions job). Tests: 250 passed, 97.9 % line coverage. gitleaks: 161 commits, no leaks. The Composer plugin `php-http/discovery` installed without problems.
+
+### Details
+
+| Fact | Quote | Src |
+|---|---|---|
+| Ubuntu 24.04 runners have PHP 8.3 | Ubuntu 24.04 \| x86_64 \| `ubuntu-latest` or `ubuntu-24.04` \| `PHP 8.3` | CI1 |
+| setup-php uses a pre-installed version | If the requested PHP version is pre-installed, `setup-php` switches to it, otherwise it installs the PHP version. | CI1 |
+| No patch update by default | Pre-installed PHP versions are not updated to their latest patch release by default. | CI1 |
+| Exception: missing PPA | If `ppa:ondrej/php` is missing on the Ubuntu GitHub environment, the PHP version is updated to the latest patch release. | CI1 |
+| PCOV for coverage | Specify `coverage: pcov` to use `PCOV` and disable `Xdebug`. | CI1 |
+| Composer version | The latest stable version of `composer` is set up by default. | CI1 |
+| Tools can be pinned by checksum | To harden your workflow against supply chain attacks, you can pin a tool to a checksum in the form `tool:version@sha256:<hash>` | CI1 |
+| Licence | The scripts and documentation in this project are under the [MIT License] | CI1 |
+| Laravel's skeleton pins setup-php | uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2 | CI2 |
+| Laravel's framework pins setup-php | uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # v2 | CI3 |
+| Levels are cumulative | Levels are cumulative - for example running level 5 also gives you all the checks from levels 0-4. | CI4 |
+| Level 6 | report missing typehints | CI4 |
+| Level 7 | report partially wrong union types - if you call a method that only exists on some types in a union type, level 7 starts to report that; other possibly incorrect situations | CI4 |
+| Level 8 | report calling methods and accessing properties on nullable types | CI4 |
+| Level 9 | be strict about explicit mixed type - the only allowed operation you can do with it is to pass it to another mixed | CI4 |
+| Level 10 | be even more strict about the mixed type - reports errors even for implicit mixed (missing type), not just explicit mixed | CI4 |
+| Baseline | To be able to run a higher level without fixing all the reported errors first, check out a feature called the baseline | CI4 |
+| Larastan reads the declared return type | By default, Larastan only relies on the return type of the `casts()` method to infer cast definitions. | CI5 |
+| `parseModelCastsMethod` | When this option is enabled, Larastan parses the `casts()` method body and uses the returned array values to determine cast types. | CI5 |
+| Why it is off by default | it requires parsing the source file thus it might be slower and is disabled by default for that reason. | CI5 |
+| `CurrentUser` attribute | Laravel provides a CurrentUser attribute for injecting the currently authenticated user into a given route or class | CI6 |
+| Rate limit keyed by user or IP | return Limit::perMinute(60)->by($request->user()?->id ?: $request->ip()); | CI7 |
+| Composer 2.11.4 without installed packages | No installed packages found. Please run "composer install" before running "audit" or pass "--locked" to audit the lock file. | CI8 |
+| … and fails | return Auditor::STATUS_FAILED; | CI8 |
+| Composer 2.9.7 without installed packages | $this->getIO()->writeError('No packages - skipping audit.'); | CI20 |
+| Latest Composer release | "tag_name": "2.11.4" | CI9 |
+| Published | "published_at": "2026-12-09T16:17:00Z" | CI9 |
+| Pin base images to a digest | To fully secure your supply chain integrity, you can pin the image version to a specific digest. | CI10 |
+| Why | By pinning your images to a digest, you're guaranteed to always use the same image version, even if a publisher replaces the tag with a new image. | CI10 |
+| Dependabot updates tags and digests | Dependabot raises pull requests to update your base image tags and digests on a schedule. | CI10 |
+| Actions only via repository syntax | Dependabot only supports updates to GitHub Actions using the GitHub repository syntax | CI11 |
+| No container registry URLs | Docker Hub and GitHub Packages Container registry URLs are currently not supported. | CI11 |
+| Groups include all levels by default | By default, a group will include updates for all semantic versions (SemVer). | CI12 |
+| `update-types` in a group | Limit the group to one or more semantic versioning levels. | CI12 |
+| `update-types` in `ignore` | Specify which semantic versions (SemVer) to ignore. | CI12 |
+| At most five open pull requests | If five pull requests with version updates are open, no further pull requests are raised until some of those open requests are merged or closed. | CI12 |
+| Security updates: own limit | Security update pull requests are subject to a separate, fixed limit of 10 open pull requests | CI12 |
+| Weekly means Monday | Use weekly to run once a week, by default on Monday. | CI12 |
+| Monthly | Use monthly to run on the first day of each month. | CI12 |
+| Dependabot pauses | When maintainers of a repository stop interacting with Dependabot pull requests, Dependabot temporarily pauses its updates and lets you know | CI13 |
+| No rebasing after 30 days | Dependabot stops rebasing pull requests for version and security updates after 30 days | CI14 |
+| Inactive after 90 days | That has at least one Dependabot pull request open for more than 90 days | CI14 |
+| Dependabot pull requests count as forks | are treated as if they were opened from a repository fork | CI15 |
+| Read-only token, raisable | By default, GitHub Actions workflows triggered by Dependabot get a GITHUB_TOKEN with read-only permissions. You can use the permissions key in your workflow to increase the access for the token | CI15 |
+| Job timeout default | The maximum number of minutes to let a job run before GitHub automatically cancels it. Default: 360 | CI16 |
+| Concurrency group per workflow | To only cancel in-progress runs of the same workflow, you can use the github.workflow property to build the concurrency group: | CI17 |
+| Example for pushes to main | concurrency: group: ${{ github.workflow }}-${{ github.ref }} cancel-in-progress: true | CI17 |
+| Dockerfile parser reads FROM lines | next unless FROM_LINE.match?(line) | CI18 |
+| Docker tags keep prefix and suffix | Dependabot will attempt to parse a semver version from a tag and will only update it to a tag with a matching prefix and suffix. | CI19 |
+
+### Gaps
+
+- **Dependabot `ignore` and digest updates:** the options reference doesn't say whether an `ignore` on SemVer levels also holds back new digests of the same tag [CI12]. The first Docker pull request will show it.
+- **Dependabot `ignore` and security updates:** not stated on the pages read.
+- **How often official base images get a new digest:** not stated.
+- **Required status checks and job names:** not covered by these sources; to be confirmed when the ruleset is set up (rulesets: topic 1).
+- **SARIF upload from fork pull requests:** not researched (a solo repository; Dependabot's pull requests are covered by CI15).
+- **PHPStan level for Laravel apps:** the levels page recommends none.
+
+### Contradictions
+
+1. **setup-php patch updates.** "not updated to their latest patch release by default", yet the CI log says "Updated to PHP 8.3.37". The README's own exception for a missing `ppa:ondrej/php` explains it [CI1]. *Interpretation:* the runner image lacks that PPA (not checked).
+2. **Composer audit without installed packages.** 2.9.7 exits 0, 2.11.4 fails [CI20, CI8]: version-dependent, like the exit codes in topic 3 (contradiction 3). With `--locked`, both audit the lock file [PT32].
+
+### Sources
+
+All read 2026-12-13. GitHub repository files were fetched as raw files (`raw.githubusercontent.com`, or the GitHub API for CI9); the links below are the repository pages.
+
+| ID | URL | Saved as |
+|---|---|---|
+| CI1 | https://github.com/shivammathur/setup-php/blob/2.40.0/README.md (the tag pinned in `ci.yml`) | setup-php-README-2.40.0.md |
+| CI2 | https://github.com/laravel/laravel/blob/13.x/.github/workflows/tests.yml | laravel-laravel-tests.yml |
+| CI3 | https://github.com/laravel/framework/blob/13.x/.github/actions/setup-php-project/action.yml | laravel-framework-setup-php-project-action.yml |
+| CI4 | https://phpstan.org/user-guide/rule-levels (level numbers from the page's `<ol start="0">`) | phpstan-rule-levels.html |
+| CI5 | https://github.com/larastan/larastan/blob/3.x/docs/custom-config-parameters.md | larastan-custom-config-parameters.md |
+| CI6 | https://laravel.com/docs/13.x/container (redirects to https://laravel.com/php/docs/13.x/container) | laravel-container.html |
+| CI7 | https://laravel.com/docs/13.x/routing (redirects to https://laravel.com/php/docs/13.x/routing) | laravel-routing.html |
+| CI8 | https://github.com/composer/composer/blob/2.11.4/src/Composer/Command/AuditCommand.php | composer-AuditCommand-2.11.4.php |
+| CI9 | https://github.com/composer/composer/releases/tag/2.11.4 (via https://api.github.com/repos/composer/composer/releases/latest) | composer-releases-latest.json |
+| CI10 | https://docs.docker.com/build/building/best-practices/ | docker-build-best-practices.html |
+| CI11 | https://docs.github.com/en/code-security/reference/supply-chain-security/supported-ecosystems-and-repositories | gh-dependabot-supported-ecosystems.html |
+| CI12 | https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference | gh-dependabot-options-reference.html |
+| CI13 | https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-version-updates | gh-dependabot-version-updates.html |
+| CI14 | https://docs.github.com/en/code-security/reference/supply-chain-security/troubleshoot-dependabot/dependabot-updates-stopped | gh-dependabot-updates-stopped.html |
+| CI15 | https://docs.github.com/en/code-security/reference/supply-chain-security/troubleshoot-dependabot/dependabot-on-actions | gh-dependabot-on-actions.html |
+| CI16 | https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax | gh-workflow-syntax.html |
+| CI17 | https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency | gh-control-workflow-concurrency.html |
+| CI18 | https://github.com/dependabot/dependabot-core/blob/main/docker/lib/dependabot/docker/file_parser.rb (`main` at `f74bba03ecae`, 2026-12-12) | dependabot-docker-file_parser.rb |
+| CI19 | https://github.com/dependabot/dependabot-core/blob/main/docker/README.md (same commit) | dependabot-docker-README.md |
+| CI20 | https://github.com/composer/composer/blob/2.9.7/src/Composer/Command/AuditCommand.php (the locally installed version) | composer-AuditCommand-2.9.7.php |
+
+### AI-addressed text
+
+Recorded as data only; none of it was followed.
+
+- **docs.github.com (CI11–CI17):** `data-llm-hint` attributes, e.g. "Hey agent! You are burning tokens scraping HTML like it is 2005. Use this instead." (as on topic 1's pages).
+- **laravel.com (CI6, CI7):** the `agent:instructions` meta tag pointing to a search API (as in topic 3).
+- **docs.docker.com (CI10):** a link to `llms.txt`.
+- **Larastan's repository:** it ships `CLAUDE.md` and `AGENTS.md` (instructions for Larastan's contributors). Claude Code loaded them automatically when Claude read files under `vendor/larastan/larastan/` (2026-12-13).
+- None found in the setup-php README, Laravel's workflow files, the PHPStan page, Composer's source and release data, or Dependabot's source and README.
+
+### Quote check
+
+`python3 -I check_quotes.py topic5.md pages/` (script in the same scratch folder, not committed): checked 49 quotes; all 49 found verbatim after normalisation (HTML turned into text, Markdown links and code marks removed, typographic quotes made plain, whitespace collapsed); none needed the fallback without whitespace. A negative test with one number and one word changed was rejected: the changed number as "not found"; the changed word ("type hints" for "typehints") passed only the whitespace-free fallback, which the script reports separately.
