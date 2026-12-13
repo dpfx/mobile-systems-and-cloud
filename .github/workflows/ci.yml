@@ -36,7 +36,7 @@ defaults:
     working-directory: aufgabe-3/fault-reports
 
 env:
-  PHP_VERSION: '8.3'
+  PHP_VERSION: '8.5'
   NODE_VERSION: '26'
 
 jobs:
