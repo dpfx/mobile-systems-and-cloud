@@ -7,12 +7,15 @@ use App\Enums\ReportStatus;
 use App\Exceptions\AiSuggestionFailed;
 use App\Models\FaultReport;
 use App\Models\Setting;
+use App\Models\User;
 use App\Services\PrioritySuggester;
+use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
+use Illuminate\View\View;
 
 class FaultReportController extends Controller
 {
@@ -27,11 +30,11 @@ class FaultReportController extends Controller
     /**
      * List reports, newest first: the facility team sees all of them (with the
      * reporter), a reporter only their own (finding S1).
+     *
+     * #[CurrentUser] gives the signed-in account; the routes require one.
      */
-    public function index(Request $request)
+    public function index(#[CurrentUser] User $user): View
     {
-        $user = $request->user();
-
         // One page at a time (finding A5; page size in FaultReport::$perPage).
         // The ID decides between reports with the same time; without a fixed
         // order, such a report could appear on two pages or on none.
@@ -48,7 +51,7 @@ class FaultReportController extends Controller
     /**
      * Show the form for reporting a fault.
      */
-    public function create(Request $request)
+    public function create(Request $request): View
     {
         // The last suggestion is kept in the session (see suggest()). When the
         // form is opened fresh, and not after a redirect back to it, forget any
@@ -81,7 +84,7 @@ class FaultReportController extends Controller
     /**
      * Ask Claude for a priority, then go back to the form with the suggestion.
      */
-    public function suggest(Request $request, PrioritySuggester $suggester)
+    public function suggest(Request $request, PrioritySuggester $suggester): RedirectResponse
     {
         // Claude only needs the fault itself to suggest a priority.
         $this->normalizeLineBreaks($request);
@@ -121,7 +124,7 @@ class FaultReportController extends Controller
     /**
      * Save a new report.
      */
-    public function store(Request $request)
+    public function store(Request $request, #[CurrentUser] User $user): RedirectResponse
     {
         $this->normalizeLineBreaks($request);
         $validated = $request->validate([
@@ -156,7 +159,7 @@ class FaultReportController extends Controller
         // email are no longer typed into the form; the account provides them.
         // The AI fields are not fillable (AI-S7): they are set here on
         // purpose, from the session, never from what the form sends.
-        $report = $request->user()->faultReports()->make($validated);
+        $report = $user->faultReports()->make($validated);
         $report->forceFill($aiFields)->save();
 
         return redirect()
@@ -168,13 +171,13 @@ class FaultReportController extends Controller
      * Show one report with all its details, if the policy allows it: one's own
      * report, or any report for the facility team. Otherwise 404.
      */
-    public function show(Request $request, FaultReport $report)
+    public function show(#[CurrentUser] User $user, FaultReport $report): View
     {
         Gate::authorize('view', $report);
 
         return view('reports.show', [
             'report' => $report,
-            'showReporter' => $request->user()->isFacility(),
+            'showReporter' => $user->isFacility(),
         ]);
     }
 
@@ -183,7 +186,7 @@ class FaultReportController extends Controller
      * Someone else's report is 404 already (route binding); a reporter's own
      * report is 403 (policy).
      */
-    public function update(Request $request, FaultReport $report): RedirectResponse
+    public function update(Request $request, #[CurrentUser] User $user, FaultReport $report): RedirectResponse
     {
         Gate::authorize('update', $report);
 
@@ -192,16 +195,18 @@ class FaultReportController extends Controller
             'status' => ['required', Rule::enum(ReportStatus::class)],
         ]);
 
-        $report->priority = Priority::from($validated['priority']);
-        $report->status = ReportStatus::from($validated['status']);
+        $priority = Priority::from($validated['priority']);
+        $status = ReportStatus::from($validated['status']);
+        $report->priority = $priority;
+        $report->status = $status;
         $report->save();
 
         // Who changed which report, as IDs only: no report text in the log.
         Log::info('Report triaged', [
             'report_id' => $report->id,
-            'priority' => $report->priority->value,
-            'status' => $report->status->value,
-            'by_user_id' => $request->user()->id,
+            'priority' => $priority->value,
+            'status' => $status->value,
+            'by_user_id' => $user->id,
         ]);
 
         return redirect()->route('reports.show', $report)->with('status', 'Priority and status saved.');

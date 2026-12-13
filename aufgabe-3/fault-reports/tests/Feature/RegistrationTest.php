@@ -7,7 +7,6 @@ use App\Enums\UserStatus;
 use App\Http\Controllers\RegistrationController;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
@@ -106,10 +105,8 @@ class RegistrationTest extends TestCase
         $account->forceFill(['status' => UserStatus::Rejected])->save();
 
         $this->actingAs($facility);
-        $request = Request::create('/registrations/'.$account->id.'/approve', 'POST');
-        $request->setUserResolver(fn () => $facility);
         try {
-            app(RegistrationController::class)->approve($request, $outOfDate);
+            app(RegistrationController::class)->approve($facility, $outOfDate);
             $this->fail('The out-of-date decision was saved.');
         } catch (HttpException $e) {
             $this->assertSame(403, $e->getStatusCode());

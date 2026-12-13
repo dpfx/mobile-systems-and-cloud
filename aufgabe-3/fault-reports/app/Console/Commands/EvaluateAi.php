@@ -3,12 +3,14 @@
 namespace App\Console\Commands;
 
 use Anthropic\Messages\Message;
+use Anthropic\Messages\TextBlock;
 use App\Enums\Priority;
 use App\Exceptions\AiSuggestionFailed;
 use App\Models\FaultReport;
 use App\Services\PrioritySuggester;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 /**
  * Part D: runs the test set through the AI suggestion several times and
@@ -94,6 +96,11 @@ class EvaluateAi extends Command
         // One line per run, written at once, so the results so far survive
         // an interrupted run.
         $resultsFile = fopen($folder.'/results.jsonl', 'w');
+        if ($resultsFile === false) {
+            // Not reached in practice: a failed fopen() raises a warning,
+            // which Laravel already turns into an exception.
+            throw new RuntimeException("Cannot write {$folder}/results.jsonl.");
+        }
         $rows = [];
         foreach ($cases as $case) {
             for ($run = 1; $run <= $runs; $run++) {
@@ -134,7 +141,8 @@ class EvaluateAi extends Command
 
     private function testsetPath(): string
     {
-        $file = $this->option('file');
+        // --file without a value gives null; as '' it counts as a missing file.
+        $file = (string) $this->option('file');
 
         return str_starts_with($file, '/') ? $file : base_path($file);
     }
@@ -151,7 +159,8 @@ class EvaluateAi extends Command
      */
     private function loadCases(string $path): ?array
     {
-        $cases = is_file($path) ? json_decode(file_get_contents($path), true) : null;
+        $json = is_file($path) ? file_get_contents($path) : false;
+        $cases = is_string($json) ? json_decode($json, true) : null;
         if (! is_array($cases) || ! array_is_list($cases) || $cases === []) {
             $this->error("{$this->option('file')} is missing or not a JSON list of cases.");
 
@@ -311,7 +320,7 @@ class EvaluateAi extends Command
     private function answerText(Message $answer): ?string
     {
         foreach ($answer->content as $block) {
-            if ($block->type === 'text') {
+            if ($block instanceof TextBlock) {
                 return $block->text;
             }
         }

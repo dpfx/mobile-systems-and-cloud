@@ -84,7 +84,7 @@ class AppServiceProvider extends ServiceProvider
         Route::bind('account', function (string $id) {
             /** @var User|null $user */
             $user = Auth::user();
-            abort_unless($user?->isFacility(), 403);
+            abort_unless($user?->isFacility() === true, 403);
 
             return User::findOrFail($id);
         });
@@ -112,8 +112,10 @@ class AppServiceProvider extends ServiceProvider
      */
     private function defineRateLimits(): void
     {
+        // The limits run after the sign-in check, so there is always a user;
+        // the fallback to the IP address follows Laravel's documented pattern.
         RateLimiter::for('ai-suggestions', function (Request $request) {
-            $userId = $request->user()->id;
+            $userId = $request->user()?->id ?: $request->ip();
 
             return [
                 Limit::perMinute(config('limits.ai_suggestions_per_minute'))
@@ -132,7 +134,7 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('reports', function (Request $request) {
             return Limit::perHour(config('limits.reports_per_hour'))
-                ->by($request->user()->id)
+                ->by($request->user()?->id ?: $request->ip())
                 ->response(fn () => $this->backToReportForm('save', 'You have saved many reports in a short time. Please try again later.'));
         });
 

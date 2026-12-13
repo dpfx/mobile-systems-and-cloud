@@ -9,3 +9,7 @@ parameters:
     paths:
         - app/
     level: 8
+    # Read the models' casts from their casts() methods. By default Larastan
+    # uses only the declared return type, and ours (array<string, string>, as
+    # in Laravel's skeleton) doesn't say which column gets which enum.
+    parseModelCastsMethod: true
