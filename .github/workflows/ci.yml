@@ -1,9 +1,10 @@
 # CI/CD for the fault-report app in aufgabe-3/fault-reports (Task 3, Part A,
 # pipeline steps 1-5): the quality and security checks that run on every pull
-# request into main and on every push to main, and, for a push to main, the
-# deployment to Cloud Run (job Deploy). With the ruleset on main, a pull
-# request can only be merged when every check job here has passed; Deploy is
-# not one of them, as it runs only on main.
+# request into main and on every push to main that changes the app or this
+# workflow (the paths filter below), and, for such a push, the deployment to
+# Cloud Run (job Deploy).
+# With the ruleset on main, a pull request can only be merged when every check
+# job here has passed; Deploy is not one of them, as it runs only on main.
 #
 # Third-party code is pinned: actions to a full commit SHA, Docker images to a
 # digest, each with its version as a comment. Dependabot proposes updates for
@@ -22,8 +23,23 @@ name: CI
 on:
   pull_request:
     branches: [main]
+  # A push to main runs this workflow, and so the deployment, only if it
+  # changes the app or this workflow (GitHub's paths filter): a merge that
+  # changes only docs starts no run and deploys nothing. The app's tests are
+  # left out too, as they don't go into the image (.dockerignore; review G7);
+  # a negative pattern after a positive one excludes what it matches. GitHub
+  # runs the workflow anyway if a push has more than 1,000 commits or its diff
+  # times out; that would only offer to redeploy the same version. The filter
+  # is on push only: a pull request always runs every check, because the
+  # ruleset requires them and a workflow skipped by a filter would leave them
+  # pending and block the merge. The guard in the job Deploy compares the same
+  # paths.
   push:
     branches: [main]
+    paths:
+      - 'aufgabe-3/fault-reports/**'
+      - '!aufgabe-3/fault-reports/tests/**'
+      - '.github/workflows/ci.yml'
 
 # The GITHUB_TOKEN may only read the repository; a job gets more only where it
 # needs it (GH34).
@@ -222,7 +238,8 @@ jobs:
 
   # Step 5: Continuous Delivery to Cloud Run (decisions 4a-4f in
   # aufgabe-3/CLAUDE.md).
-  # Runs only for a push to main, after every check above has passed, and only
+  # Runs only for a push to main that changes the app or this workflow (the
+  # paths filter at the top), after every check above has passed, and only
   # after the student has approved it in the environment "production"
   # (required reviewer). Only jobs in that environment get Google credentials:
   # the identity provider's condition requires this repository, main and the
@@ -238,8 +255,10 @@ jobs:
     timeout-minutes: 15
     environment: production
     # A running deployment is never cancelled (step 3 review R5). Of several
-    # waiting ones, GitHub keeps only the newest (its default queue), and the
-    # step "Deploy only the newest commit on main" stops any older one.
+    # waiting ones, GitHub keeps only the one queued last (its default queue),
+    # which need not be the newest commit. The step "Deploy only the newest
+    # version of the app" stops it if its app or workflow differs from main's
+    # newest commit; the newer run's Deploy then has to be re-run (review G3).
     concurrency:
       group: production
       cancel-in-progress: false
@@ -256,14 +275,30 @@ jobs:
         with:
           persist-credentials: false
       # Runs on main start in parallel and GitHub doesn't guarantee their
-      # order, so an older commit could otherwise be deployed after a newer
-      # one (also by re-running an old run). Only the newest commit on main is
-      # deployed; a rollback is a revert pull request.
-      - name: Deploy only the newest commit on main
+      # order, so an older version of the app could otherwise be deployed
+      # after a newer one (also by re-running an old run, which uses its old
+      # commit). So this run deploys only if the app (tests aside) and this
+      # workflow are the same as in the newest commit on main. It can't simply
+      # require that this commit is main's newest: a docs merge after it
+      # starts no run (the paths filter at the top), so nothing would deploy
+      # this version. A rollback is a revert pull request. The step runs in
+      # the repository's root, so the paths read as in the filter. It stops if
+      # they don't exist there: git diff would then compare nothing and always
+      # pass (review G1).
+      - name: Deploy only the newest version of the app
+        working-directory: .
         run: |
-          NEWEST=$(git ls-remote origin refs/heads/main | cut -f1)
-          if [ "$NEWEST" != "$GITHUB_SHA" ]; then
-            echo "main has moved on to $NEWEST; the run for that commit deploys it." >&2
+          if [ ! -d aufgabe-3/fault-reports ] || [ ! -f .github/workflows/ci.yml ]; then
+            echo "The guard's paths don't exist in $PWD, so it can't compare the app." >&2
+            exit 1
+          fi
+          git fetch --no-tags --depth=1 origin main
+          NEWEST=$(git rev-parse FETCH_HEAD)
+          # ':(exclude)…' is git's way to leave a folder out, as the "!" in the filter.
+          if ! git diff --quiet "$GITHUB_SHA" "$NEWEST" -- \
+              aufgabe-3/fault-reports ':(exclude)aufgabe-3/fault-reports/tests' .github/workflows/ci.yml; then
+            echo "Not deployed: the app or this workflow differs from main (now at $NEWEST), or the comparison failed (see above)." >&2
+            echo "The run of the last commit that changed them deploys the newest version; if its Deploy was cancelled, re-run that job." >&2
             exit 1
           fi
       # Workload Identity Federation: no key. GitHub's token is exchanged for
