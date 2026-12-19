@@ -1,6 +1,6 @@
 # Research – Task 3
 
-Facts from official sources for Task 3 (pipeline, monitoring, experiment), read on 2026-12-12 by four research sub-agents working in parallel (Claude Opus 5.5; pages fetched with plain `curl` and saved). Each topic has its own source IDs: GH (GitHub), GC (Google Cloud), PT (PHP and frontend tooling), AN (Anthropic). Topic 5 (CI sources) was added on 2026-12-13 during step 3 (the CI workflow), read by Claude in the main session; it has its own quote check (49 quotes). Topic 6 (OP sources) was added on 2026-12-19, for the GitHub settings, the PHP version and the security releases of 2026-12-16/17, read the same way (46 quotes). Topic 7 (DR sources) was added on 2026-12-19, for keeping Dependabot away from Task 2's folders (decision 3q), read the same way (33 quotes). Topic 8 (TV sources) was added on 2026-12-19, for whether Trivy is legitimate and the decision against an image scan for now (decision 3r), read the same way (29 quotes).
+Facts from official sources for Task 3 (pipeline, monitoring, experiment), read on 2026-12-12 by four research sub-agents working in parallel (Claude Opus 5.5; pages fetched with plain `curl` and saved). Each topic has its own source IDs: GH (GitHub), GC (Google Cloud), PT (PHP and frontend tooling), AN (Anthropic). Topic 5 (CI sources) was added on 2026-12-13 during step 3 (the CI workflow), read by Claude in the main session; it has its own quote check (49 quotes). Topic 6 (OP sources) was added on 2026-12-19, for the GitHub settings, the PHP version and the security releases of 2026-12-16/17, read the same way (46 quotes). Topic 7 (DR sources) was added on 2026-12-19, for keeping Dependabot away from Task 2's folders (decision 3q), read the same way (33 quotes). Topic 8 (TV sources) was added on 2026-12-19, for whether Trivy is legitimate and the decision against an image scan for now (decision 3r), read the same way (29 quotes). Topic 9 (DP sources) was added on 2026-12-19, for step 4 (decisions 4a–4f) and the setup that followed, read the same way (27 quotes).
 
 Every quote was checked by script against the saved page: by each agent (counts at the end of each topic) and again by the author's own script over all four topics (586 quote fragments: 585 found verbatim after normalising whitespace, typographic quotes, HTML entities, Markdown and icon labels such as "[Supported]"; one Semgrep rule ID found in the saved rules file in a different YAML layout). "Not stated" means the official pages read don't say it; such gaps are not filled from memory. Statements an agent marked as its own reading or arithmetic are interpretations. Text addressed to AI agents on the pages is listed per topic; none of it was followed.
 
@@ -1575,3 +1575,97 @@ Recorded as data only; none of it was followed. docs.docker.com links an `llms.t
 ### Quote check
 
 `python3 -I check_quotes.py` on this topic's Details table against the text of the saved pages (script in the session's scratch folder, not committed; same normalisation as topics 5–7): checked 29 quotes; all found verbatim; none needed the fallback without whitespace. A negative test with one number and one word changed was rejected (2 "not found").
+
+## 9 · Step 4: Workload Identity Federation, deploy permissions, GitHub environments (DP sources)
+
+Read 2026-12-19 by Claude in the main session (not a sub-agent), for the decisions of step 4 (4a–4f) and the setup that followed. Official sources only: Google Cloud's pricing and documentation pages, Google's role reference, the READMEs of Google's GitHub actions, and GitHub's documentation; pages fetched with plain `curl` and saved in the session's scratch folder (not committed). Every quote in Details was checked by script against the saved page (see "Quote check"). Measurements are marked as measured; statements marked *interpretation* are my reading, not a source. It builds on topics 1 (GitHub) and 2 (Google Cloud).
+
+### Summary
+
+1. **Cost.** "All use of Identity and Access Management API is free of charge." [DP1]. Workload identity pools and providers are IAM resources. The token exchange (Security Token Service) and the impersonation (IAM Service Account Credentials) are separate APIs: measured with Google's Cloud Billing Catalog API (1,781 services), neither has a chargeable entry [DP2]. *Interpretation:* Workload Identity Federation costs nothing here.
+2. **What a deployment changes (decision 4b).** Cloud Run carries configuration over: for environment variables and secrets, "Subsequent revisions will also automatically get this configuration setting unless you make explicit updates to change it." [DP3, DP4]. Deploying a service needs Cloud Run Developer on the service, Service Account User on its service identity and Artifact Registry Reader on the image's repository [DP5]; configuring secrets needs Cloud Run Admin [DP4]. A job's image can be updated on its own, `gcloud run jobs update my-job --image=…` [DP6], and run at once with `--execute-now --wait` [DP6].
+3. **The Cloud Run Developer role (decision 4d).** "Read and write access to all Cloud Run resources.", grantable on a single service or job [DP7]. Measured in Google's role reference [DP7]: Developer contains `run.services.update`, `run.jobs.update`, `run.jobs.run` and `run.executions.get`, but no `setIamPolicy`; `run.services.setIamPolicy` and `run.jobs.setIamPolicy` are in Cloud Run Admin. *Interpretation:* Developer on the job also covers running it, so no separate invoker role is needed.
+4. **GitHub's token (decision 4c).** The issuer is `https://token.actions.githubusercontent.com` [DP8]; Google's `auth` README uses the same form [DP13]. Repositories created after 15 July 2026 use an immutable subject that contains the owner and repository IDs [DP8]; measured for this repository [DP9]: `use_immutable_subject: true`, prefix `repo:dpfx@65241432/mobile-systems-and-cloud@1432278587`. When a job references an environment, the token names it, both in the `environment` claim and in the subject [DP8].
+5. **Variables, secrets and the project's identifiers (decision 4f).** GitHub: variables are for "non-sensitive configuration information" and "render unmasked in your build outputs" [DP10]; secrets printed to logs are redacted, but "this redaction is not guaranteed" [DP11]. GitHub's own GKE deployment guide stores the project as a secret [DP12]; Google's `auth` README writes the provider's full name, with the project number, in plain text in the workflow [DP13].
+6. **Environments (decision 4e).** The REST API sets `wait_timer`, `prevent_self_review` ("Whether or not a user who created the job is prevented from approving their own job."), `reviewers` and `deployment_branch_policy` [DP14]; branch policies take a name and a type, "branch" or "tag" [DP15]. The page documents no field for the administrator bypass (measured: the word "bypass" does not occur), but `GET` returns `can_admins_bypass` (measured).
+7. **Measured before the setup (2026-12-19, read-only).** The four APIs that Workload Identity Federation needs (IAM, Resource Manager, IAM Service Account Credentials, Security Token Service; topic 2, GC3) were not enabled. The only pools were Google-managed (`*.system.id.goog`). Service accounts: `fault-reports-run`, `fault-reports-migrate` (each with access only to the secrets it uses) and the Compute Engine default account, which has Editor on the project and is not used by the service or the job. No IAM bindings on the registry repository, the service or the job. On GitHub: no environments, variables or Actions secrets.
+8. **Measured after the setup (2026-12-19, every step read back).**
+   - Google Cloud: the four APIs enabled; pool `github` and OIDC provider `mobile-systems-and-cloud`, both active, with the mapping `google.subject=assertion.sub`, `attribute.repository_id=assertion.repository_id` and the condition `assertion.repository_id=='1432278587' && assertion.ref=='refs/heads/main' && assertion.environment=='production'`; service account `github-deploy` without user-managed keys; Artifact Registry Writer on the repository `fault-reports`, Cloud Run Developer on the service `fault-reports` and the job `migrate`, Service Account User on `fault-reports-run` and `fault-reports-migrate`, no project-wide role; Workload Identity User on `github-deploy` for `principalSet://iam.googleapis.com/projects/925679178893/locations/global/workloadIdentityPools/github/attribute.repository_id/1432278587`. Production unchanged (`/up` 200, revision `fault-reports-00008-pn7` at 100 %).
+   - GitHub: environments `production` and `evaluation`, each with the required reviewer `dpfx`, `prevent_self_review: false`, a branch policy for `main` only, 0 secrets; after the student unticked the bypass in the settings, both read back `can_admins_bypass: false`. The list of both environments: `screenshots/github-environments.png`.
+
+### Details
+
+| Fact | Quote | Src |
+|---|---|---|
+| IAM is free | All use of Identity and Access Management API is free of charge. | DP1 |
+| Environment variables carry over | Subsequent revisions will also automatically get this configuration setting unless you make explicit updates to change it. | DP3 |
+| Secrets carry over | Subsequent revisions will also automatically get this configuration setting unless you make explicit updates to change it. | DP4 |
+| Configuring secrets needs Admin | you need to configure secrets, ask your administrator to grant you the following IAM roles: Cloud Run Admin (roles/run.admin) on the Cloud Run service | DP4 |
+| Deploying: Developer | Cloud Run Developer (roles/run.developer) on the Cloud Run service | DP5 |
+| Deploying: Service Account User | Service Account User (roles/iam.serviceAccountUser) on the service identity | DP5 |
+| Deploying: Artifact Registry Reader | Artifact Registry Reader (roles/artifactregistry.reader) on the Artifact Registry repository of the deployed container image | DP5 |
+| A job's image alone | gcloud run jobs update my-job --image=us-docker.pkg.dev/project/image | DP6 |
+| Run at once | --execute-now | DP6 |
+| What Developer is | Read and write access to all Cloud Run resources. | DP7 |
+| Where Developer can be granted | Lowest-level resources where you can grant this role: Cloud Run service Cloud Run job | DP7 |
+| The token's issuer | The issuer of the OIDC token: https://token.actions.githubusercontent.com | DP8 |
+| Immutable subject | repositories created after July 15, 2026 now use an immutable default subject format that includes both the owner ID and repository ID. | DP8 |
+| Environment in the subject | The subject claim includes the environment name when the job references an environment. | DP8 |
+| The environment claim | The name of the environment used by the job. | DP8 |
+| What variables are for | Variables provide a way to store and reuse non-sensitive configuration information. | DP10 |
+| Variables are not masked | By default, variables render unmasked in your build outputs. If you need greater security for sensitive information, such as passwords, use secrets instead. | DP10 |
+| Secrets are redacted | GitHub Actions automatically redacts the contents of all GitHub secrets that are printed to workflow logs. | DP11 |
+| Not guaranteed | Because there are multiple ways a secret value can be transformed, this redaction is not guaranteed. | DP11 |
+| GitHub's GKE guide | Store the name of your project as a secret named GKE_PROJECT. | DP12 |
+| Google's example provider | workload_identity_provider: 'projects/123456789/locations/global/workloadIdentityPools/my-pool/providers/my-provider' | DP13 |
+| Google's example issuer | --issuer-uri="https://token.actions.githubusercontent.com" | DP13 |
+| Self-review setting | Whether or not a user who created the job is prevented from approving their own job. | DP14 |
+| Branch-name policies | Whether only branches that match the specified name patterns can deploy to this environment. | DP14 |
+| Policy types | Can be one of: branch, tag | DP15 |
+| The deploy action asks for Admin | Cloud Run Admin (`roles/run.admin`): | DP16 |
+| … and for the default account | This service account needs to be a member of the `Compute Engine default service account`, | DP16 |
+
+### Gaps
+
+- **Whether Developer suffices for our exact workflow** (image push, job update and run, service deploy) is confirmed only by the first CD run (step 5); a missing permission would show there.
+- **Self-approval as the only reviewer** (topic 1's gap): the setting is off; the first approval in step 5 will show that it works.
+- **Tokens without an environment:** *interpretation:* the condition rejects them, as `assertion.environment` is then missing or empty; not tested yet.
+- **The bypass field:** set in the settings page and read back via `GET`; how the REST API would set it is not documented.
+
+### Contradictions
+
+- **Issuer with or without a slash.** Google's general guide (topic 2, GC3) shows `https://token.actions.githubusercontent.com/`; GitHub's token [DP8] and Google's `auth` README [DP13] use it without. The provider uses the form without, matching the token.
+- **Admin or Developer for deploying.** Google's `deploy-cloudrun` README asks for Cloud Run Admin and for Service Account User on the Compute Engine default account [DP16]; Google's deploy page asks for Developer and for Service Account User on the service's own identity [DP5]. *Interpretation:* the README covers every option of the action, including setting secrets and IAM policies; an image-only deployment with a user-managed runtime account needs only what DP5 lists. Service Account User on the default account would let the deploy account act as an account that has Editor on the project.
+
+### Sources
+
+All read 2026-12-19. DP3–DP7 were requested under `cloud.google.com` and redirected to `docs.cloud.google.com`.
+
+| ID | URL | Saved as |
+|---|---|---|
+| DP1 | https://cloud.google.com/iam/pricing | iam-pricing.html |
+| DP2 | https://cloudbilling.googleapis.com/v1/services (Cloud Billing Catalog API, read with the student's credentials in a header) | billing-catalog-services.json |
+| DP3 | https://cloud.google.com/run/docs/configuring/services/environment-variables | run-env-vars.html |
+| DP4 | https://cloud.google.com/run/docs/configuring/services/secrets | run-secrets.html |
+| DP5 | https://cloud.google.com/run/docs/deploying | run-deploying.html |
+| DP6 | https://cloud.google.com/sdk/gcloud/reference/run/jobs/update | gcloud-run-jobs-update.html |
+| DP7 | https://cloud.google.com/iam/docs/roles-permissions/run | iam-roles-run.html |
+| DP8 | https://docs.github.com/en/actions/reference/security/oidc | gh-oidc-reference.html |
+| DP9 | https://docs.github.com/en/rest/actions/oidc (the measurement itself: `gh api repos/dpfx/mobile-systems-and-cloud/actions/oidc/customization/sub`) | gh-rest-oidc.html |
+| DP10 | https://docs.github.com/en/actions/concepts/workflows-and-actions/variables | gh-variables.html |
+| DP11 | https://docs.github.com/en/actions/concepts/security/secrets | gh-secrets.html |
+| DP12 | https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/google-kubernetes-engine | gh-deploy-gke.html |
+| DP13 | https://github.com/google-github-actions/auth/blob/main/README.md | auth-README.md |
+| DP14 | https://docs.github.com/en/rest/deployments/environments | gh-rest-environments.html |
+| DP15 | https://docs.github.com/en/rest/deployments/branch-policies | gh-rest-branch-policies.html |
+| DP16 | https://github.com/google-github-actions/deploy-cloudrun/blob/main/README.md | deploy-cloudrun-README.md |
+
+Also saved but not quoted: Google's overview of Workload Identity Federation, IAM quotas, Cloud Run revisions, the `gcloud run deploy` reference and Cloud Run's IAM roles page.
+
+### AI-addressed text
+
+Recorded as data only; none of it was followed. The docs.github.com pages carry the same `data-llm-hint` attributes as in topics 1 and 5–7; Google Cloud's pages advertise AI products in their navigation.
+
+### Quote check
+
+`python3 -I check_quotes.py` on this topic's Details table against the text of the saved pages (script in the session's scratch folder, not committed; same normalisation as topics 5–8): checked 27 quotes; all found verbatim; none needed the fallback without whitespace. A negative test with one word and one date changed was rejected (2 "not found").

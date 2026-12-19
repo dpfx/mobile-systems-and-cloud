@@ -70,6 +70,18 @@ Numbered as in the code comments: "3" is the step, not decision 3 above.
 | 3q | Dependabot alerts in Task 2's frozen folders are dismissed automatically by four custom auto-triage rules, one per lock file in `aufgabe-2/`, set to dismiss indefinitely; security updates act only on open alerts, so no pull requests should follow (research topic 7). This replaces the manual dismissals of 3n. If a security-update pull request on `aufgabe-2/` still appears, it is closed (3n) and `dependabot.yml` gets entries for Task 2's folders that ignore every dependency |
 | 3r | No vulnerability scan of the container image for now: the task requires static code analysis, secret scanning and a dependency audit, not an image scan (page 10, Part A, items 3–4). Trivy, the common open-source scanner, is genuine, but its distribution was compromised in 2026, so using it would first need signature verification (research topic 8); the case supports pinning actions to commit SHAs and images to digests (decision 6) |
 
+### Step 4 – cloud and secrets (2026-12-19, all by the student; facts in research topic 9)
+Numbered by step: "4" is the step, not decision 4 above.
+
+| # | Decision |
+|---|---|
+| 4a | The workload identity pool lives in the app's project, not in a dedicated project as Google recommends: one project with one owner, so a separate project would add management without a security gain |
+| 4b | The CD workflow deploys only the new image (job `migrate`, then service `fault-reports`); the configuration (environment variables, secrets, scaling) carries over from the previous revision and is changed only with `deploy/deploy.sh`, with the student's go. This needs Cloud Run Developer, not Admin, and keeps the private settings off GitHub |
+| 4c | The provider's attribute condition requires the repository ID, `refs/heads/main` and the environment `production`, so only jobs approved in that environment get Google credentials (refines decision 4) |
+| 4d | The deploy service account `github-deploy` gets five roles, each on a single resource: Artifact Registry Writer on the repository, Cloud Run Developer on the service and on the job, Service Account User on both runtime accounts; no project-wide role (a project-wide Service Account User would include the Compute Engine default account, which has Editor) |
+| 4e | GitHub environments `production` and `evaluation`: the student as required reviewer, self-review prevention off (the only reviewer starts the runs), no administrator bypass (as 3h), deployment only from `main` |
+| 4f | The project ID and number are written in the workflow in plain text, like Google's examples: they are not credentials, as the attribute condition protects access. Keeping them out of the repository was a privacy preference, not a security measure |
+
 ## Documentation (`docs/`, English)
 Same pattern as Tasks 1 and 2: `docs/` is the full record; the PDF is built from condensed versions in `submission/` (reuse `../aufgabe-2/submission/build.sh` and its stylesheet).
 
