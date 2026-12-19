@@ -11,8 +11,8 @@ Deliverables from `../aufgabe-3.pdf` (pages 10–11) and the general rules (page
   - [x] 1. Linting and formatting: job "Lint" (Pint, ESLint) in `.github/workflows/ci.yml` (PR #1, 2026-12-13)
   - [x] 2. Unit tests with a coverage threshold (e.g. 80 %); the AI service replaced by a mock: job "Tests" (PHPUnit with PCOV, `--min=95`, Claude faked; Vitest) (PR #1)
   - [x] 3. Security checks: static code analysis, secret scanning, dependency audit for known vulnerabilities: jobs "Static analysis" (PHPStan level 8), "Security analysis" (Semgrep), "Secret scanning" (gitleaks), "Dependency audit" (`composer audit --locked`, `npm audit`) (PR #1); GitHub secret scanning with push protection, Dependabot alerts and security updates (2026-12-13)
-  - [ ] 4. Container image built and stored in a registry (built in job "Container image" since PR #1; stored with step 5)
-  - [ ] 5. Deployment to a cloud environment (PaaS, CaaS or FaaS) with manual approval for production (Continuous Delivery)
+  - [ ] 4. Container image built and stored in a registry (built in job "Container image" since PR #1; stored by the pipeline with step 5; until then `deploy/deploy.sh` pushes it to Artifact Registry by hand)
+  - [ ] 5. Deployment to a cloud environment (PaaS, CaaS or FaaS) with manual approval for production (Continuous Delivery) (production on Cloud Run runs Task 3's app since 2026-12-19, deployed by hand with `deploy/deploy.sh`, decision 3p; the workflow comes with step 5)
   - [ ] 6. Evaluation run: the Task 2 test set as an automated regression test against the real model, started by hand or on a schedule
 - [ ] Secrets only in the platform's secret store
 - [x] Feature branches and pull requests; the main branch protected, a merge only with a green pipeline: ruleset "Protect main" (2026-12-13; pull request, the 7 CI jobs as required checks, up to date with `main`, merge commits only, no bypass)
