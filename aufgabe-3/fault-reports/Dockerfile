@@ -25,7 +25,7 @@ RUN npm run build
 FROM composer:2@sha256:7300b1d7254fa3d1db0d6b30f006f7898fc768f28db6720607cb66e59566032f AS composer
 
 # Stage 2: the image that runs. PHP 8.5 with Apache on Debian trixie [DK1].
-FROM php:8.5-apache-trixie@sha256:256c25149bca6639f538ece3c5dda90684409227dec546b87ca174950569b8f1
+FROM php:8.5-apache-trixie@sha256:22d567865e54b930ac219143e9a83c469e602b487fa5e952153c5e69ced9231c
 
 # The PostgreSQL driver for PDO, which needs the libpq headers [DK1, PH5].
 # ca-certificates: the certificate authorities libpq checks Neon's certificate
