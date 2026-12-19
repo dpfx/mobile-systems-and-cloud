@@ -1,7 +1,8 @@
 # CI/CD for the fault-report app in aufgabe-3/fault-reports (Task 3, Part A,
 # pipeline steps 1-5): the quality and security checks that run on every pull
 # request into main and on every push to main that changes the app or this
-# workflow, and, for such a push, the deployment to Cloud Run (job Deploy).
+# workflow (the paths filter below), and, for such a push, the deployment to
+# Cloud Run (job Deploy).
 # With the ruleset on main, a pull request can only be merged when every check
 # job here has passed; Deploy is not one of them, as it runs only on main.
 #
@@ -23,14 +24,16 @@ on:
   pull_request:
     branches: [main]
   # A push to main runs this workflow, and so the deployment, only if it
-  # changes the app or this workflow (GitHub's paths filter); a merge that
-  # changes only docs starts no run and deploys nothing. The filter is on push
-  # only: a pull request always runs every check, because the ruleset requires
-  # them and a workflow skipped by a filter would leave them pending and block
-  # the merge. The app's tests are left out: they don't go into the image
-  # (.dockerignore), so a merge that changes only tests deploys nothing either
-  # (review G7); a negative pattern after a positive one excludes what it
-  # matches. The guard in the job Deploy compares the same paths.
+  # changes the app or this workflow (GitHub's paths filter): a merge that
+  # changes only docs starts no run and deploys nothing. The app's tests are
+  # left out too, as they don't go into the image (.dockerignore; review G7);
+  # a negative pattern after a positive one excludes what it matches. GitHub
+  # runs the workflow anyway if a push has more than 1,000 commits or its diff
+  # times out; that would only offer to redeploy the same version. The filter
+  # is on push only: a pull request always runs every check, because the
+  # ruleset requires them and a workflow skipped by a filter would leave them
+  # pending and block the merge. The guard in the job Deploy compares the same
+  # paths.
   push:
     branches: [main]
     paths:
@@ -252,8 +255,10 @@ jobs:
     timeout-minutes: 15
     environment: production
     # A running deployment is never cancelled (step 3 review R5). Of several
-    # waiting ones, GitHub keeps only the newest (its default queue), and the
-    # step "Deploy only the newest version of the app" stops any older one.
+    # waiting ones, GitHub keeps only the one queued last (its default queue),
+    # which need not be the newest commit. The step "Deploy only the newest
+    # version of the app" stops it if its app or workflow differs from main's
+    # newest commit; the newer run's Deploy then has to be re-run (review G3).
     concurrency:
       group: production
       cancel-in-progress: false
@@ -271,13 +276,15 @@ jobs:
           persist-credentials: false
       # Runs on main start in parallel and GitHub doesn't guarantee their
       # order, so an older version of the app could otherwise be deployed
-      # after a newer one (also by re-running an old run). This run deploys
-      # only if the app and this workflow are the same as in the newest commit
-      # on main. Commits that change neither start no run (the paths filter at
-      # the top), so a docs merge after this commit doesn't stop it. A rollback
-      # is a revert pull request. The step runs in the repository's root, so
-      # the paths read as in the filter. It stops if they don't exist there:
-      # git diff would then compare nothing and always pass (review G1).
+      # after a newer one (also by re-running an old run, which uses its old
+      # commit). So this run deploys only if the app (tests aside) and this
+      # workflow are the same as in the newest commit on main. It can't simply
+      # require that this commit is main's newest: a docs merge after it
+      # starts no run (the paths filter at the top), so nothing would deploy
+      # this version. A rollback is a revert pull request. The step runs in
+      # the repository's root, so the paths read as in the filter. It stops if
+      # they don't exist there: git diff would then compare nothing and always
+      # pass (review G1).
       - name: Deploy only the newest version of the app
         working-directory: .
         run: |
