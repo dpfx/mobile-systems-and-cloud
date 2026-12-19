@@ -1,6 +1,6 @@
 # Research – Task 3
 
-Facts from official sources for Task 3 (pipeline, monitoring, experiment), read on 2026-12-12 by four research sub-agents working in parallel (Claude Opus 5.5; pages fetched with plain `curl` and saved). Each topic has its own source IDs: GH (GitHub), GC (Google Cloud), PT (PHP and frontend tooling), AN (Anthropic). Topic 5 (CI sources) was added on 2026-12-13 during step 3 (the CI workflow), read by Claude in the main session; it has its own quote check (49 quotes). Topic 6 (OP sources) was added on 2026-12-19, for the GitHub settings, the PHP version and the security releases of 2026-12-16/17, read the same way (46 quotes). Topic 7 (DR sources) was added on 2026-12-19, for keeping Dependabot away from Task 2's folders (decision 3q), read the same way (33 quotes).
+Facts from official sources for Task 3 (pipeline, monitoring, experiment), read on 2026-12-12 by four research sub-agents working in parallel (Claude Opus 5.5; pages fetched with plain `curl` and saved). Each topic has its own source IDs: GH (GitHub), GC (Google Cloud), PT (PHP and frontend tooling), AN (Anthropic). Topic 5 (CI sources) was added on 2026-12-13 during step 3 (the CI workflow), read by Claude in the main session; it has its own quote check (49 quotes). Topic 6 (OP sources) was added on 2026-12-19, for the GitHub settings, the PHP version and the security releases of 2026-12-16/17, read the same way (46 quotes). Topic 7 (DR sources) was added on 2026-12-19, for keeping Dependabot away from Task 2's folders (decision 3q), read the same way (33 quotes). Topic 8 (TV sources) was added on 2026-12-19, for whether Trivy is legitimate and the decision against an image scan for now (decision 3r), read the same way (29 quotes).
 
 Every quote was checked by script against the saved page: by each agent (counts at the end of each topic) and again by the author's own script over all four topics (586 quote fragments: 585 found verbatim after normalising whitespace, typographic quotes, HTML entities, Markdown and icon labels such as "[Supported]"; one Semgrep rule ID found in the saved rules file in a different YAML layout). "Not stated" means the official pages read don't say it; such gaps are not filled from memory. Statements an agent marked as its own reading or arithmetic are interpretations. Text addressed to AI agents on the pages is listed per topic; none of it was followed.
 
@@ -1477,3 +1477,101 @@ Recorded as data only; none of it was followed.
 ### Quote check
 
 `python3 -I check_quotes.py` on this topic's Details table against the text of the saved pages (script in the session's scratch folder, not committed; same normalisation as topics 5 and 6): checked 33 quotes; all found verbatim; none needed the fallback without whitespace. A negative test with one number and one word changed was rejected (2 "not found").
+
+## 8 · Trivy: is it legitimate, and is an image scan needed? (TV sources)
+
+Read 2026-12-19 by Claude in the main session (not a sub-agent), for decision 3r. On 2026-12-13 a Trivy scan of the production image's operating-system packages was proposed; the student asked first to make sure Trivy is legitimate software. Official sources only: Aqua Security's repositories, advisories, blog and documentation, GitHub's REST and GraphQL APIs, and the documentation of GitLab, Harbor, Google Cloud and Docker; pages fetched with plain `curl` or `gh api` and saved in the session's scratch folder (not committed). Trivy itself was not downloaded or run. Every quote in Details was checked by script against the saved page (see "Quote check"). Measurements are marked as measured; statements marked *interpretation* are my reading, not a source.
+
+### Summary
+
+1. **Publisher and project.** Measured with `gh api`: the repository `aquasecurity/trivy` (since 2019, Apache-2.0, not a fork, last push 2026-12-18) belongs to the organization "Aqua Security", verified by GitHub, since 2015 [TV1, TV2]. Latest release v0.77.0, 2026-12-01 [TV3]. Official channels include GitHub Releases, the images `docker.io/aquasec/trivy`, `ghcr.io/aquasecurity/trivy` and `public.ecr.aws/aquasecurity/trivy`, and deb/rpm packages; "Official installations are developed by the Trivy team and supported by it." [TV10]
+2. **Signing.** "All binaries and container images are signed by Cosign."; since v0.68.1 every release asset has a Sigstore bundle [TV9]. Measured: the v0.77.0 Linux binary has two GitHub attestations, SLSA provenance v1 and a release attestation [TV18]; the eight newest releases (v0.72.0–v0.77.0) are marked immutable [TV3]. Verifying either needs a tool not installed here: `cosign` is missing, and the installed `gh` (2.45.0) has no `attestation` command (measured).
+3. **Security history.**
+   - **GHSA-69fq-xp46-6x23 (critical), published by Aqua [TV4]:** in late February 2026 attackers extracted a privileged token through a misconfiguration in Trivy's GitHub Actions [TV6]; the credential rotation after the first disclosure was incomplete [TV4]. On 19 March 2026 they published a malicious Trivy v0.69.4 (binaries, images, deb/rpm), force-pushed 76 of 77 tags of `aquasecurity/trivy-action` and all tags of `aquasecurity/setup-trivy` to an infostealer that collects CI secrets; on 22 March they pushed malicious images 0.69.5 and 0.69.6 to Docker Hub [TV4]. The exposure windows were about 3 to 12 hours. Not affected, among others: versions up to v0.69.3 and "trivy images referenced by digest" [TV4]. Aqua's advice includes pinning GitHub Actions to full commit SHAs [TV4], and its blog warns that GitHub's "Immutable" badge alone is no protection [TV6].
+   - **Afterwards (discussion #10462, 2026-03-30):** Aqua apologized and lists its measures, among them a full credential reset, the removal of vulnerable `pull_request_target` triggers, immutable releases, SLSA provenance attestations and SSO with IP allow-listing [TV5]. Aqua found no indication that its commercial products were affected [TV6].
+   - **Other advisories (measured, TV7):** a path traversal via a crafted vulnerability database (high, fixed in 0.71.1), a path traversal in the plugin manager (fixed in 0.72.0), a Helm tar bomb (fixed in 0.71.0) and a registry credential leak (2024, fixed in 0.51.2); all are fixed in v0.77.0. `trivy-action` had a script injection (GHSA-9p44-j4g5-cfx5, medium, 2026-02-18).
+   - **Our exposure (measured):** no Trivy image on this machine, no reference to Trivy in our workflows.
+4. **Who uses it.** GitLab's container scanning: "GitLab integrates with the Trivy security scanner" [TV12]. Harbor, "a Cloud Native Computing Foundation Graduated project" [TV14], scans images "through the open source project Trivy" [TV13].
+5. **Network.** Trivy sends anonymous usage data by default; user-controlled options such as file paths and image names are never collected, and `--disable-telemetry` turns it off [TV8]. It pulls its vulnerability database from `mirror.gcr.io/aquasec`, then `ghcr.io/aquasecurity` [TV11]. The documentation's Docker example mounts the Docker socket into the container [TV10] (*interpretation:* that gives the container control of the host's Docker; a scan should use a saved image file instead).
+6. **Alternatives.** Google Artifact Analysis scans images in Artifact Registry, automatically on push or on demand, for $0.26 per scan [TV15]. Docker Scout is Docker's service for the same purpose [TV16]. Grype (Anchore, Apache-2.0, last push 2026-12-18, measured, TV17) would need its own check.
+7. **Decision 3r.** The task requires static code analysis, secret scanning and a dependency audit (handout page 10, Part A, item 3) and only the build and storage of the image (item 4); it doesn't require an image scan. The student chose no image scan for now. *Interpretation:* the case shows why the workflows pin actions to commit SHAs and images to digests (decision 6): those references were not affected [TV4].
+
+### Details
+
+| Fact | Quote | Src |
+|---|---|---|
+| The March attack | On March 19, 2026, a threat actor used compromised credentials to publish a malicious Trivy v0.69.4 release, force-push 76 of 77 version tags in `aquasecurity/trivy-action` to credential-stealing malware, and replace all 7 tags in `aquasecurity/setup-trivy` with malicious commits. | TV4 |
+| The Docker Hub images | On March 22, 2026, a threat actor used compromised credentials to publish a malicious Trivy v0.69.5 and v0.69.6 DockerHub images. | TV4 |
+| Not affected: digests | trivy images referenced by digest. | TV4 |
+| Continuation | This incident is a continuation of the supply chain attack that began in late February 2026. | TV4 |
+| Secrets after exposure | all secrets accessible to affected pipelines must be treated as exposed and rotated immediately. | TV4 |
+| Aqua's advice | Pin GitHub Actions to full, immutable commit SHA hashes, don't use mutable version tags. | TV4 |
+| The apology | We focused on delivering the best product but failed to adequately protect its supply chain and to respond as effectively as we should have. | TV5 |
+| Tokens | Revoked all GitHub tokens across all Trivy repositories | TV5 |
+| Workflow trigger | Removed all vulnerable instances of "pull_request_target" workflow trigger | TV5 |
+| Immutable releases | Enforced immutable releases where supported (Docker Hub, GitHub Releases) | TV5 |
+| Provenance | Added SLSA provenance attestations to Trivy releases | TV5 |
+| Access | Enforced SSO and IP allow-listing across the organization | TV5 |
+| How it began | Late February 2026: Attackers exploited a misconfiguration in Trivy's GitHub Actions environment, extracting a privileged access token and establishing a foothold in repository automation and release processes. | TV6 |
+| The badge caveat | Organizations should not rely solely on the "Immutable" indicator. Pinning to full commit SHAs remains the only truly immutable protection. | TV6 |
+| Commercial products | There continues to be no indication that Aqua's commercial products have been affected. | TV6 |
+| Telemetry | Trivy collects anonymous usage data in order to help us improve the product. | TV8 |
+| What is not collected | For example, file paths, image names, etc are never collected. | TV8 |
+| Turning it off | You can disable telemetry altogether using the --disable-telemetry flag. | TV8 |
+| Signing | All binaries and container images are signed by Cosign. | TV9 |
+| Sigstore bundles | Since Trivy v0.68.1, GitHub Releases provide sigstore signature bundles. | TV9 |
+| Official installations | Official installations are developed by the Trivy team and supported by it. | TV10 |
+| The GHCR image | ghcr.io/aquasecurity/trivy | TV10 |
+| Database sources | Trivy will attempt to pull images from the following registries in the order specified. | TV11 |
+| GitLab | GitLab integrates with the Trivy security scanner to perform vulnerability static analysis in containers. | TV12 |
+| Harbor | Harbor provides static analysis of vulnerabilities in images through the open source project Trivy. | TV13 |
+| Harbor's status | Harbor is a Cloud Native Computing Foundation Graduated project | TV14 |
+| On-demand scanning in Google Cloud | If you choose to enable the On-Demand Scanning API in your project, the price is $0.26 per scanned container image. | TV15 |
+| Automatic scanning in Google Cloud | If you choose to enable the automatic vulnerability scanning feature for your container or for language packages outside of containers, the price is $0.26 per scan. | TV15 |
+| Docker Scout | Docker Scout is a solution for proactively enhancing your software supply chain security. | TV16 |
+
+### Gaps
+
+- **No signature or attestation was verified** by us: no tool for it is installed, and Trivy was not downloaded (decision 3r makes it unnecessary for now).
+- **Attestations for Trivy's container images** were not checked; only the v0.77.0 Linux binary.
+- **"Who uses it"** covers GitLab and Harbor only; the repository's 41,206 stars (measured) say nothing about quality.
+- **Telemetry:** only what the documentation states; not observed.
+
+### Contradictions
+
+- **Two views of the same advisories.** The repository advisory GHSA-69fq-xp46-6x23 was published on 2026-03-21 as "Trivy ecosystem supply chain temporarily compromised"; GitHub's reviewed global entry dates from 2026-03-24 and reads "Trivy ecosystem supply chain was briefly compromised". GHSA-q3fv-x8vg-qqm4 is "medium" in the repository and "high" in the global database (measured).
+
+### Sources
+
+All read 2026-12-19.
+
+| ID | URL | Saved as |
+|---|---|---|
+| TV1 | https://github.com/aquasecurity/trivy (`gh api repos/aquasecurity/trivy`) | gh-api-repo-trivy.json |
+| TV2 | https://github.com/aquasecurity (`gh api orgs/aquasecurity`) | gh-api-org-aquasecurity.json |
+| TV3 | https://github.com/aquasecurity/trivy/releases (`gh api …/releases/latest`, `…/releases?per_page=8`) | gh-api-trivy-release-latest.json, gh-api-trivy-releases.json |
+| TV4 | https://github.com/aquasecurity/trivy/security/advisories/GHSA-69fq-xp46-6x23 (`gh api`) | gh-api-GHSA-69fq-xp46-6x23.json |
+| TV5 | https://github.com/aquasecurity/trivy/discussions/10462 (GraphQL) | gh-discussion-10462.json |
+| TV6 | https://www.aquasec.com/blog/trivy-supply-chain-attack-what-you-need-to-know/ | aquasec-blog-supply-chain.html |
+| TV7 | https://github.com/aquasecurity/trivy/security/advisories (GHSA-mcj4-mphf-j9ff, GHSA-8rc5-4fr6-64pw, GHSA-q3fv-x8vg-qqm4, GHSA-xcq4-m2r3-cmrj) and https://github.com/aquasecurity/trivy-action/security/advisories (`gh api`); global entries via `gh api /advisories` | gh-api-GHSA-*.json, gh-api-*-advisories.json |
+| TV8 | https://trivy.dev/docs/latest/advanced/telemetry/ | trivy-telemetry.html |
+| TV9 | https://trivy.dev/docs/latest/getting-started/signature-verification/ | trivy-signature-verification.html |
+| TV10 | https://trivy.dev/docs/latest/getting-started/installation/ | trivy-installation.html |
+| TV11 | https://trivy.dev/docs/latest/configuration/db/ | trivy-db-config.html |
+| TV12 | https://docs.gitlab.com/user/application_security/container_scanning/ | gitlab-container-scanning.html |
+| TV13 | https://goharbor.io/docs/main/administration/vulnerability-scanning/ | harbor-vuln-scanning.html |
+| TV14 | https://goharbor.io/ | harbor-home.html |
+| TV15 | https://cloud.google.com/artifact-analysis/pricing | gcp-artifact-analysis-pricing.html |
+| TV16 | https://docs.docker.com/scout/ | docker-scout.html |
+| TV17 | https://github.com/anchore/grype (`gh api repos/anchore/grype`) | gh-api-repo-grype.json |
+| TV18 | `gh api repos/aquasecurity/trivy/attestations/sha256:c9504e6f…` (the v0.77.0 Linux-64bit asset's digest from TV3) | gh-api-attestations-0.77.0-linux64.json |
+
+Also saved but not quoted: discussion #10425 (the incident thread that #10462 continues) and Google's container-scanning overview (`gcp-artifact-analysis-scanning.html`).
+
+### AI-addressed text
+
+Recorded as data only; none of it was followed. docs.docker.com links an `llms.txt`; Google Cloud's pricing page advertises AI products in its navigation. None found in the Trivy, Aqua, GitLab and Harbor pages.
+
+### Quote check
+
+`python3 -I check_quotes.py` on this topic's Details table against the text of the saved pages (script in the session's scratch folder, not committed; same normalisation as topics 5–7): checked 29 quotes; all found verbatim; none needed the fallback without whitespace. A negative test with one number and one word changed was rejected (2 "not found").
