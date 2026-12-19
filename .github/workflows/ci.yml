@@ -1,9 +1,9 @@
 # CI/CD for the fault-report app in aufgabe-3/fault-reports (Task 3, Part A,
 # pipeline steps 1-5): the quality and security checks that run on every pull
-# request into main and on every push to main, and, for a push to main, the
-# deployment to Cloud Run (job Deploy). With the ruleset on main, a pull
-# request can only be merged when every check job here has passed; Deploy is
-# not one of them, as it runs only on main.
+# request into main and on every push to main that changes the app or this
+# workflow, and, for such a push, the deployment to Cloud Run (job Deploy).
+# With the ruleset on main, a pull request can only be merged when every check
+# job here has passed; Deploy is not one of them, as it runs only on main.
 #
 # Third-party code is pinned: actions to a full commit SHA, Docker images to a
 # digest, each with its version as a comment. Dependabot proposes updates for
@@ -22,8 +22,17 @@ name: CI
 on:
   pull_request:
     branches: [main]
+  # A push to main runs this workflow, and so the deployment, only if it
+  # changes the app or this workflow (GitHub's paths filter); a merge that
+  # changes only docs starts no run and deploys nothing. The filter is on push
+  # only: a pull request always runs every check, because the ruleset requires
+  # them and a workflow skipped by a filter would leave them pending and block
+  # the merge. The guard in the job Deploy compares the same two paths.
   push:
     branches: [main]
+    paths:
+      - 'aufgabe-3/fault-reports/**'
+      - '.github/workflows/ci.yml'
 
 # The GITHUB_TOKEN may only read the repository; a job gets more only where it
 # needs it (GH34).
@@ -222,7 +231,8 @@ jobs:
 
   # Step 5: Continuous Delivery to Cloud Run (decisions 4a-4f in
   # aufgabe-3/CLAUDE.md).
-  # Runs only for a push to main, after every check above has passed, and only
+  # Runs only for a push to main that changes the app or this workflow (the
+  # paths filter at the top), after every check above has passed, and only
   # after the student has approved it in the environment "production"
   # (required reviewer). Only jobs in that environment get Google credentials:
   # the identity provider's condition requires this repository, main and the
@@ -239,7 +249,7 @@ jobs:
     environment: production
     # A running deployment is never cancelled (step 3 review R5). Of several
     # waiting ones, GitHub keeps only the newest (its default queue), and the
-    # step "Deploy only the newest commit on main" stops any older one.
+    # step "Deploy only the newest version of the app" stops any older one.
     concurrency:
       group: production
       cancel-in-progress: false
@@ -256,14 +266,20 @@ jobs:
         with:
           persist-credentials: false
       # Runs on main start in parallel and GitHub doesn't guarantee their
-      # order, so an older commit could otherwise be deployed after a newer
-      # one (also by re-running an old run). Only the newest commit on main is
-      # deployed; a rollback is a revert pull request.
-      - name: Deploy only the newest commit on main
+      # order, so an older version of the app could otherwise be deployed
+      # after a newer one (also by re-running an old run). This run deploys
+      # only if the app and this workflow are the same as in the newest commit
+      # on main. Commits that change neither start no run (the paths filter at
+      # the top), so a docs merge after this commit doesn't stop it. A rollback
+      # is a revert pull request. The step runs in the repository's root, so
+      # the paths read as in the filter.
+      - name: Deploy only the newest version of the app
+        working-directory: ${{ github.workspace }}
         run: |
-          NEWEST=$(git ls-remote origin refs/heads/main | cut -f1)
-          if [ "$NEWEST" != "$GITHUB_SHA" ]; then
-            echo "main has moved on to $NEWEST; the run for that commit deploys it." >&2
+          git fetch --no-tags --depth=1 origin main
+          NEWEST=$(git rev-parse FETCH_HEAD)
+          if ! git diff --quiet "$GITHUB_SHA" "$NEWEST" -- aufgabe-3/fault-reports .github/workflows/ci.yml; then
+            echo "main ($NEWEST) has a newer version of the app or this workflow; the run for that commit deploys it." >&2
             exit 1
           fi
       # Workload Identity Federation: no key. GitHub's token is exchanged for
