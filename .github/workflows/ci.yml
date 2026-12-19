@@ -1,17 +1,22 @@
-# CI for the fault-report app in aufgabe-3/fault-reports (Task 3, Part A,
-# pipeline steps 1-4): the quality and security checks that run on every pull
-# request into main and on every push to main. With the ruleset on main, a pull
-# request can only be merged when every job here has passed.
+# CI/CD for the fault-report app in aufgabe-3/fault-reports (Task 3, Part A,
+# pipeline steps 1-5): the quality and security checks that run on every pull
+# request into main and on every push to main, and, for a push to main, the
+# deployment to Cloud Run (job Deploy). With the ruleset on main, a pull
+# request can only be merged when every check job here has passed; Deploy is
+# not one of them, as it runs only on main.
 #
 # Third-party code is pinned: actions to a full commit SHA, Docker images to a
 # digest, each with its version as a comment. Dependabot proposes updates for
 # the actions (.github/dependabot.yml), but it doesn't read the images used
 # here (the postgres service and the semgrep and gitleaks containers): those
-# are updated by hand. Facts behind the choices: aufgabe-3/docs/research.md.
+# are updated by hand. Not pinned: the Google Cloud CLI that setup-gcloud
+# installs in the job Deploy is Google's latest release at run time. Facts
+# behind the choices: aufgabe-3/docs/research.md.
 #
-# The job names are the required status checks of the ruleset on main, so
-# they stay short and stable; the details are in the comments. Every job stops
-# after 15 minutes (GitHub's default is 360) if something hangs.
+# The names of the check jobs are the required status checks of the ruleset
+# on main, so they stay short and stable; the details are in the comments.
+# Every job stops after 15 minutes (GitHub's default is 360) if something
+# hangs.
 name: CI
 
 on:
@@ -25,11 +30,13 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same branch cancels this workflow's run that is still
-# going (the group as in GitHub's documentation: workflow and branch).
+# On a pull request, a newer push cancels the run that is still going (the
+# group: workflow and pull request). A push to main gets a group of its own
+# (the commit), so runs on main neither cancel nor wait for each other; the
+# Deploy job has its own group below.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
   run:
@@ -201,8 +208,8 @@ jobs:
       - run: npm audit
 
   # Step 4 (first half): the production image is built from the same
-  # Dockerfile as for a deployment. It is pushed to the registry only from
-  # main, in the delivery workflow (step 5).
+  # Dockerfile as for a deployment. This image is not kept: on main, the job
+  # Deploy below builds and pushes its own (step 5).
   build:
     name: Container image
     runs-on: ubuntu-24.04
@@ -212,3 +219,114 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build --platform=linux/amd64 --provenance=false -t fault-reports:ci .
+
+  # Step 5: Continuous Delivery to Cloud Run (decisions 4a-4f in
+  # aufgabe-3/CLAUDE.md).
+  # Runs only for a push to main, after every check above has passed, and only
+  # after the student has approved it in the environment "production"
+  # (required reviewer). Only jobs in that environment get Google credentials:
+  # the identity provider's condition requires this repository, main and the
+  # environment (decision 4c). The job deploys only the new image; the
+  # configuration of the job and the service (environment variables, secrets,
+  # scaling) carries over from the previous revision and is changed only with
+  # deploy/deploy.sh (decision 4b).
+  deploy:
+    name: Deploy
+    needs: [lint, phpstan, tests, semgrep, secrets, audit, build]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    # A running deployment is never cancelled (step 3 review R5). Of several
+    # waiting ones, GitHub keeps only the newest (its default queue), and the
+    # step "Deploy only the newest commit on main" stops any older one.
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # GitHub's OIDC token for the sign-in to Google Cloud
+    env:
+      PROJECT: free-fault-report-app
+      REGION: europe-west1
+      SERVICE: fault-reports
+      JOB: migrate
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Runs on main start in parallel and GitHub doesn't guarantee their
+      # order, so an older commit could otherwise be deployed after a newer
+      # one (also by re-running an old run). Only the newest commit on main is
+      # deployed; a rollback is a revert pull request.
+      - name: Deploy only the newest commit on main
+        run: |
+          NEWEST=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$NEWEST" != "$GITHUB_SHA" ]; then
+            echo "main has moved on to $NEWEST; the run for that commit deploys it." >&2
+            exit 1
+          fi
+      # Workload Identity Federation: no key. GitHub's token is exchanged for
+      # a short-lived token of the service account github-deploy (decision
+      # 4d). It can push to the registry and change, run and delete the job
+      # and the service, which includes deploying any image under their two
+      # runtime accounts and so reaching their secrets; it cannot change IAM
+      # policies or act as any account but those two. What limits it: only this
+      # repository, main and the approved environment get the token
+      # (decision 4c), and every action in this job is pinned to a commit.
+      # Project, provider and account in plain text (decision 4f).
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          project_id: free-fault-report-app
+          workload_identity_provider: projects/925679178893/locations/global/workloadIdentityPools/github/providers/mobile-systems-and-cloud
+          service_account: github-deploy@free-fault-report-app.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      # The same image name and build as deploy/deploy.sh. The image is built
+      # again here, after the approval (the job Container image above only
+      # checks that it builds). The job and the service then use it by its
+      # digest, so both run exactly the pushed image even if the tag moves
+      # (a re-run pushes the same tag again).
+      - name: Build and push the image
+        run: |
+          TAG="$REGION-docker.pkg.dev/$PROJECT/fault-reports/app:$(git rev-parse --short HEAD)"
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build --platform=linux/amd64 --provenance=false -t "$TAG" .
+          docker push "$TAG"
+          IMAGE=$(docker inspect --format='{{index .RepoDigests 0}}' "$TAG")
+          echo "Image: $IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+      # The migrations run first, as a Cloud Run job with the new image; the
+      # service is deployed only if they succeeded (as in deploy/deploy.sh).
+      - name: Run the migrations
+        run: |
+          gcloud run jobs update "$JOB" --region="$REGION" --image="$IMAGE" --execute-now --wait --quiet
+          SUCCEEDED=$(gcloud run jobs executions describe-latest --job="$JOB" --region="$REGION" \
+            --format='value(status.succeededCount)')
+          if [ "$SUCCEEDED" != "1" ]; then
+            echo "The migrations didn't succeed; the service was not deployed." >&2
+            exit 1
+          fi
+      - name: Deploy the service
+        run: gcloud run deploy "$SERVICE" --region="$REGION" --image="$IMAGE" --quiet
+      # The new revision must serve all traffic: after a rollback with
+      # "gcloud run services update-traffic --to-revisions", later deployments
+      # get no traffic until "--to-latest" restores it, and the old revision
+      # would answer the check below.
+      - name: Check the new revision
+        run: |
+          REVISION=$(gcloud run services describe "$SERVICE" --region="$REGION" \
+            --format='value(status.latestReadyRevisionName)')
+          echo "Revision: $REVISION"
+          echo "Image:    $(gcloud run revisions describe "$REVISION" --region="$REGION" --format='value(status.imageDigest)')"
+          SERVING=$(gcloud run services describe "$SERVICE" --region="$REGION" --format=json \
+            | jq -r --arg r "$REVISION" '[.status.traffic[] | select(.revisionName == $r) | .percent] | add // 0')
+          if [ "$SERVING" != "100" ]; then
+            echo "Revision $REVISION serves $SERVING % of the traffic, not 100 %." >&2
+            exit 1
+          fi
+          STATUS=$(curl -sS --retry 3 -o /dev/null -w '%{http_code}' "https://$SERVICE-925679178893.$REGION.run.app/up")
+          if [ "$STATUS" != "200" ]; then
+            echo "/up answered with $STATUS, not 200." >&2
+            exit 1
+          fi
+          echo "The new revision serves all traffic and /up answered with 200."
