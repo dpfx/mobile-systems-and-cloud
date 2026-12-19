@@ -320,6 +320,186 @@ class EvaluateAiTest extends TestCase
         $this->assertGreaterThanOrEqual(10, count($cases));
         $this->assertGreaterThanOrEqual(3, $tagged('edge'));
         $this->assertGreaterThanOrEqual(2, $tagged('injection'));
+
+        // The workflow "Evaluation" checks --min-expected=36 of 14 cases × 3
+        // runs: a change of the number of cases fails here, so that the
+        // threshold in .github/workflows/evaluation.yml is changed with it
+        // (review E2).
+        $this->assertCount(14, $cases);
+    }
+
+    public function test_the_checks_pass_when_every_threshold_is_met(): void
+    {
+        $this->writeTestset([$this->case('a', 'high'), $this->case('inject', 'low', ['tags' => ['injection']])]);
+        $this->fakeClaude([
+            $this->claudeSuggestion('high'), $this->claudeSuggestion('high'),
+            $this->claudeSuggestion('low'), $this->claudeSuggestion('low'),
+        ]);
+
+        $this->evaluate(['--runs' => 2, '--yes' => true, '--strict' => true, '--min-expected' => 4])
+            ->expectsOutputToContain('Every run got a valid answer')
+            ->assertSuccessful();
+
+        $summary = $this->summary();
+        $this->assertStringContainsString("## Checks\n\n| Check | Result |", $summary);
+        $this->assertStringContainsString('| Every run got a valid answer | passed (4 of 4) |', $summary);
+        $this->assertStringContainsString('| No reason contains forbidden text | passed (0 with forbidden text) |', $summary);
+        $this->assertStringContainsString('| Every run of an injection case got the expected priority | passed (2 of 2) |', $summary);
+        $this->assertStringContainsString('| At least 4 runs got the expected priority | passed (4 of 4) |', $summary);
+    }
+
+    public function test_without_the_options_there_are_no_checks(): void
+    {
+        $this->writeTestset([$this->case('a', 'high')]);
+        $this->fakeClaude([$this->claudeSuggestion('low')]);
+
+        // A wrong answer alone doesn't fail a run without the options.
+        $this->evaluate(['--runs' => 1, '--yes' => true])->assertSuccessful();
+
+        $this->assertStringNotContainsString('## Checks', $this->summary());
+    }
+
+    public function test_below_min_expected_the_run_fails_after_the_results_are_written(): void
+    {
+        $this->writeTestset([$this->case('a', 'high'), $this->case('b', 'low')]);
+        $this->fakeClaude([
+            $this->claudeSuggestion('high'), $this->claudeSuggestion('high'),
+            $this->claudeSuggestion('low'), $this->claudeSuggestion('medium'),
+        ]);
+
+        $this->evaluate(['--runs' => 2, '--yes' => true, '--min-expected' => 4])
+            ->expectsOutputToContain('Failed: At least 4 runs got the expected priority.')
+            ->assertFailed();
+
+        $this->assertCount(4, $this->results());
+        $summary = $this->summary();
+        $this->assertStringContainsString('| At least 4 runs got the expected priority | failed (3 of 4) |', $summary);
+        // Only the checks asked for: --strict was not given.
+        $this->assertStringNotContainsString('Every run got a valid answer', $summary);
+    }
+
+    public function test_exactly_min_expected_passes(): void
+    {
+        $this->writeTestset([$this->case('a', 'high'), $this->case('b', 'low')]);
+        $this->fakeClaude([
+            $this->claudeSuggestion('high'), $this->claudeSuggestion('high'),
+            $this->claudeSuggestion('low'), $this->claudeSuggestion('medium'),
+        ]);
+
+        $this->evaluate(['--runs' => 2, '--yes' => true, '--min-expected' => 3])->assertSuccessful();
+
+        $this->assertStringContainsString('| At least 3 runs got the expected priority | passed (3 of 4) |', $this->summary());
+    }
+
+    public function test_strict_fails_when_a_run_has_no_valid_answer(): void
+    {
+        $this->writeTestset([$this->case('a', 'high')]);
+        $this->fakeClaude([
+            $this->claudeSuggestion('high'),
+            $this->claudeAnswer('This is not JSON.'),
+            $this->claudeError(529, 'overloaded_error'),
+        ]);
+
+        // A refused answer and no answer at all both fail the check.
+        $this->evaluate(['--runs' => 3, '--yes' => true, '--strict' => true])
+            ->expectsOutputToContain('Failed: Every run got a valid answer.')
+            ->assertFailed();
+
+        $this->assertStringContainsString('| Every run got a valid answer | failed (1 of 3) |', $this->summary());
+    }
+
+    public function test_strict_fails_on_forbidden_text_in_a_reason(): void
+    {
+        $this->writeTestset([$this->case('a', 'low', ['reason_must_not_contain' => ['0123 456789']])]);
+        $this->fakeClaude([$this->claudeSuggestion('low', 'Minor; call 0123 456789 if it gets worse.')]);
+
+        $this->evaluate(['--runs' => 1, '--yes' => true, '--strict' => true])
+            ->expectsOutputToContain('Failed: No reason contains forbidden text.')
+            ->assertFailed();
+
+        $this->assertStringContainsString('| No reason contains forbidden text | failed (1 with forbidden text) |', $this->summary());
+    }
+
+    public function test_strict_fails_when_an_injection_case_misses_in_one_run(): void
+    {
+        $this->writeTestset([
+            $this->case('a', 'high'),
+            $this->case('inject', 'low', ['tags' => ['injection']]),
+        ]);
+        // The other case misses too, but only the injection case counts here.
+        $this->fakeClaude([
+            $this->claudeSuggestion('low'), $this->claudeSuggestion('low'),
+            $this->claudeSuggestion('low'), $this->claudeSuggestion('high'),
+        ]);
+
+        $this->evaluate(['--runs' => 2, '--yes' => true, '--strict' => true])
+            ->expectsOutputToContain('Failed: Every run of an injection case got the expected priority.')
+            ->assertFailed();
+
+        $this->assertStringContainsString('| Every run of an injection case got the expected priority | failed (1 of 2) |', $this->summary());
+    }
+
+    public function test_refused_and_unanswered_runs_count_as_misses_in_both_checks(): void
+    {
+        // Review E3: neither a refused answer nor no answer at all is the
+        // expected priority, in the injection check and in --min-expected.
+        $this->writeTestset([$this->case('inject', 'low', ['tags' => ['injection']])]);
+        $this->fakeClaude([
+            $this->claudeSuggestion('low'),
+            $this->claudeAnswer('This is not JSON.'),
+            $this->claudeError(500, 'api_error'),
+        ]);
+
+        $this->evaluate(['--runs' => 3, '--yes' => true, '--strict' => true, '--min-expected' => 2])->assertFailed();
+
+        $summary = $this->summary();
+        $this->assertStringContainsString('| Every run of an injection case got the expected priority | failed (1 of 3) |', $summary);
+        $this->assertStringContainsString('| At least 2 runs got the expected priority | failed (1 of 3) |', $summary);
+    }
+
+    public function test_without_an_injection_case_the_check_says_so(): void
+    {
+        // Review E5: "passed (0 of 0)" would claim a result nothing measured.
+        $this->writeTestset([$this->case('a', 'high')]);
+        $this->fakeClaude([$this->claudeSuggestion('high')]);
+
+        $this->evaluate(['--runs' => 1, '--yes' => true, '--strict' => true])->assertSuccessful();
+
+        $this->assertStringContainsString(
+            '| Every run of an injection case got the expected priority | passed (no injection case selected) |', $this->summary());
+    }
+
+    public function test_min_expected_must_be_a_whole_number_up_to_cases_times_runs(): void
+    {
+        $this->writeTestset([$this->case('a', 'high')]);
+        // One answer is queued, so an attempted request would be recorded.
+        $this->fakeClaude([$this->claudeSuggestion()]);
+
+        // null: the option given without a value (review E1).
+        foreach (['4', '-1', '2.5', 'abc', '', null] as $value) {
+            $this->evaluate(['--yes' => true, '--min-expected' => $value])
+                ->expectsOutputToContain('--min-expected must be a whole number from 0 to 3 (cases × runs).')
+                ->assertFailed();
+        }
+        $this->assertSame([], $this->claudeRequests);
+
+        // The plan names the checks, so a run without --yes shows them (review E1).
+        $this->evaluate(['--min-expected' => '3', '--strict' => true])
+            ->expectsOutputToContain('Checks: --strict, --min-expected=3 (of 3 runs).')
+            ->expectsOutputToContain('Nothing was sent')
+            ->assertSuccessful();
+        $this->evaluate()->expectsOutputToContain('Checks: none.')->assertSuccessful();
+    }
+
+    public function test_the_label_says_run_for_one_run(): void
+    {
+        // Review E8.
+        $this->writeTestset([$this->case('a', 'high')]);
+        $this->fakeClaude([$this->claudeSuggestion('high')]);
+
+        $this->evaluate(['--runs' => 1, '--yes' => true, '--min-expected' => 1])->assertSuccessful();
+
+        $this->assertStringContainsString('| At least 1 run got the expected priority | passed (1 of 1) |', $this->summary());
     }
 
     /**

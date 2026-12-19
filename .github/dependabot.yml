@@ -32,7 +32,9 @@ updates:
       interval: weekly
     # PHP and Node stay on the versions CI tests with (PHP_VERSION and
     # NODE_VERSION in ci.yml): moving to a new one is a deliberate change in
-    # both places, not an automatic update.
+    # every place that sets them, not an automatic update: ci.yml, the
+    # Dockerfile and, for PHP, evaluation.yml and composer.json (its
+    # requirement and platform) (review E9).
     ignore:
       - dependency-name: php
         update-types: ['version-update:semver-major', 'version-update:semver-minor']

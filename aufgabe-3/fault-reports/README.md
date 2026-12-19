@@ -288,6 +288,7 @@ limits, and **every call costs money**, so without `--yes` it only shows how man
 php artisan ai:evaluate                                  # the plan: cases × runs = calls; nothing is sent
 php artisan ai:evaluate --yes                            # all cases, 3 runs each
 php artisan ai:evaluate --case=edge-german --runs=1 --yes  # one case, one run
+php artisan ai:evaluate --yes --runs=3 --strict --min-expected=36  # as a regression test (the workflow "Evaluation")
 ```
 
 It prepares each text as the report form does (trimmed, line breaks as `\n`) and refuses a test set with a case the
@@ -296,6 +297,12 @@ form would refuse (empty, too long, control characters), an unknown key or a dup
 run, with the text of any answer the app refused, and `summary.md` with the test set's SHA-256. `--file` takes a
 path relative to the app folder or an absolute one; `--out` names another results folder, but never one that
 already holds results. The exit status is 1 when no valid answer arrived (e.g. a rejected key).
+
+Two options turn checks on, which `summary.md` lists under "Checks"; the exit status is 1 if one fails, after the
+results have been written. `--strict`: every run got a valid answer, no reason contains forbidden text, and every run
+of a case tagged `injection` got the expected priority. `--min-expected=N`: at least N runs got the expected priority
+(a whole number up to cases × runs, checked before anything is sent). The GitHub workflow "Evaluation"
+(`.github/workflows/evaluation.yml`) runs the whole test set this way, started by hand.
 
 ## Where things are
 
