@@ -272,14 +272,20 @@ jobs:
       # on main. Commits that change neither start no run (the paths filter at
       # the top), so a docs merge after this commit doesn't stop it. A rollback
       # is a revert pull request. The step runs in the repository's root, so
-      # the paths read as in the filter.
+      # the paths read as in the filter. It stops if they don't exist there:
+      # git diff would then compare nothing and always pass (review G1).
       - name: Deploy only the newest version of the app
-        working-directory: ${{ github.workspace }}
+        working-directory: .
         run: |
+          if [ ! -d aufgabe-3/fault-reports ] || [ ! -f .github/workflows/ci.yml ]; then
+            echo "The guard's paths don't exist in $PWD, so it can't compare the app." >&2
+            exit 1
+          fi
           git fetch --no-tags --depth=1 origin main
           NEWEST=$(git rev-parse FETCH_HEAD)
           if ! git diff --quiet "$GITHUB_SHA" "$NEWEST" -- aufgabe-3/fault-reports .github/workflows/ci.yml; then
-            echo "main ($NEWEST) has a newer version of the app or this workflow; the run for that commit deploys it." >&2
+            echo "Not deployed: the app or this workflow differs from main (now at $NEWEST), or the comparison failed (see above)." >&2
+            echo "The run of the last commit that changed them deploys the newest version; if its Deploy was cancelled, re-run that job." >&2
             exit 1
           fi
       # Workload Identity Federation: no key. GitHub's token is exchanged for
