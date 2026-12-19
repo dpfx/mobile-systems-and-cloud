@@ -82,6 +82,17 @@ Numbered by step: "4" is the step, not decision 4 above.
 | 4e | GitHub environments `production` and `evaluation`: the student as required reviewer, self-review prevention off (the only reviewer starts the runs), no administrator bypass (as 3h), deployment only from `main` |
 | 4f | The project ID and number are written in the workflow in plain text, like Google's examples: they are not credentials, as the attribute condition protects access. Keeping them out of the repository was a privacy preference, not a security measure |
 
+### Step 5 – CD (2026-12-19, all by the student; facts in research topic 10)
+5a and 5b are in the main table; step 5 continues with 5c.
+
+| # | Decision |
+|---|---|
+| 5c | The deployment is the job Deploy in `ci.yml`: it needs the 7 checks and runs only for a push to `main`, as in GitHub's deployment guides. Pull requests still cancel older runs; a push to `main` gets a concurrency group of its own; Deploy has the group `production`, which never cancels a running deployment |
+| 5d | One job builds, pushes, migrates and deploys after a single approval (approval works per job; GitHub's GKE and ECS guides). The image is built again in that job and deployed by its digest; only the newest commit on `main` is deployed, so a rollback is a revert pull request (review F2, F5) |
+| 5e | Google's actions `auth` and `setup-gcloud`, pinned to commits, with plain `gcloud` commands as in `deploy/deploy.sh` (Google's documented pattern, readable line by line), not the `deploy-cloudrun` action |
+| 5f | The fonts stay as in Laravel's skeleton (`bunny()` at build time); a build that fails on a timeout of the font service is re-run (known limitation) |
+| 5g | The hash-based service URL is not private either (like 4f). The first deployment's log showed only the project-number URL, so the release turned out to be unnecessary (AI error 6) |
+
 ## Documentation (`docs/`, English)
 Same pattern as Tasks 1 and 2: `docs/` is the full record; the PDF is built from condensed versions in `submission/` (reuse `../aufgabe-2/submission/build.sh` and its stylesheet).
 

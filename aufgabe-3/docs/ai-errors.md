@@ -34,6 +34,20 @@ A separate section at the end lists errors from Task 2 that Task 3's pipeline fo
 - **Impact:** three pull requests against the frozen Task 2 submission were open for about 11 minutes; none was merged, and Task 2's folders are unchanged.
 - **Correction:** with the student's decisions, the 6 alerts were dismissed with the reason "not used" (`not_used`) and the assessment as comment, and the three pull requests were closed with a comment (18:12). How to keep Dependabot away from Task 2's folders for good is queued. Before switching on a setting that acts on the whole repository, the AI now checks what it will act on.
 
+## 5 · 2026-12-19 · Reasoning · Recommended a non-standard trigger for the deployment
+
+- **What the AI did:** for the question where the deployment runs (step 5), it recommended a separate workflow started by `workflow_run` over a deploy job in `ci.yml`, arguing that a deployment waiting for approval would hold CI's concurrency group and delay CI on `main`.
+- **How it was noticed:** the student asked "is A an industry standard?". GitHub's own deployment guides (Google Kubernetes Engine, Amazon ECS, PHP on Azure App Service) deploy from the workflow that runs on a push to `main`, and the drawback disappears with a concurrency group per commit for pushes and a group of its own for the deployment (research topic 10).
+- **Impact:** the decision was presented again; nothing had been built yet.
+- **Correction:** decision 5c. The student set the rule to follow the industry standard and to deviate only where it clashes with the project's own rules; the AI now checks official examples before recommending.
+
+## 6 · 2026-12-19 · Knowledge · Predicted the wrong URL in the deployment log
+
+- **What the AI did:** before writing the Deploy job, it measured that the service's `status.url` is the hash-based URL and concluded, without checking the command's output, that `gcloud run deploy` would print that URL as "Service URL" in the public log. As the URL was on the private list, the student released it (decision 5g).
+- **How it was noticed:** the log of the first deployment (run 50515186552) shows the project-number URL as "Service URL".
+- **Impact:** a value was released from the private list without need. It is a public address of the public app, so nothing was exposed that mattered.
+- **Correction:** recorded in 5g and research topic 10. Claims about what a tool will print are now checked against its documentation or a real run before they lead to a decision.
+
 ## Errors from Task 2 found in Task 3
 
 ### T2 · found 2026-12-13 · Code · The report form answered 500 for a text field sent as an array
