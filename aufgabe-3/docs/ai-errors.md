@@ -1,0 +1,44 @@
+# AI errors – Task 3
+
+Chronological record of the errors the AI (Claude Code, Claude Opus 5.5) made in this task, with how they were noticed and how they were corrected. Listed are errors that produced a wrong result or forced a step to be redone; command slips fixed in the next attempt are not listed. Times are local German time (CET, UTC+1). This is the raw material for the one-page AI log (`ai-log.md`), in particular its question where the AI made errors and how they were noticed.
+
+Categories: **Build** (build configuration, dependencies, CI), **Code** (app code), **Knowledge** (outdated or wrong facts), **Reasoning** (flawed argument or justification), **Tooling** (commands and scripts the AI runs), **Workflow** (acting against how the user wants to work).
+
+A separate section at the end lists errors from Task 2 that Task 3's pipeline found.
+
+## 1 · 2026-12-13 · Reasoning · Gave a wrong cause for 14 PHPStan findings
+
+- **What the AI did:** on 2026-12-12, while planning the fixes for PHPStan's 41 level-8 findings, it stated that Larastan ignores the models' enum casts (`UserRole`, `UserStatus`, `Priority`, `ReportStatus`) and types the enum columns from the migrations instead. As the fix it planned `@property` annotations on `User` and `FaultReport`. It presented this plan to the student and wrote it into its local working notes.
+- **How it was noticed:** on 2026-12-13, before implementing, the AI read Larastan's source and documentation: "By default, Larastan only relies on the return type of the `casts()` method to infer cast definitions." Our models declare that return type as `array<string, string>` (the PHPDoc of Laravel's skeleton), which hides the casts. A run with Larastan's option `parseModelCastsMethod: true` in a scratch configuration reduced the 14 findings to 0.
+- **Impact:** no code was written on the wrong cause; the plan was redone, and the student chose between the documented option and the annotations.
+- **Correction:** `parseModelCastsMethod: true` in `phpstan.neon` (decision 3d, `d8a7c26`); the working notes were corrected.
+
+## 2 · 2026-12-13 · Reasoning · Claimed the existing tests would prove a signature change
+
+- **What the AI did:** to fix PHPStan's `User|null` findings, it changed six controller actions to receive the signed-in user as `#[CurrentUser] User $user` (decision 3e) and told the student that the existing tests would prove that behaviour didn't change.
+- **How it was noticed:** in the test run before staging, 247 of 248 tests passed. The race-condition test in `RegistrationTest` (review R2 of Task 2) calls `approve()` directly with a request object, because two clicks at the same moment can't be simulated with two HTTP requests in a row; after the signature change it failed with a `TypeError`.
+- **Impact:** one more test file to change and a separate go for it; no change in behaviour.
+- **Correction:** the test passes the facility user directly (`d8a7c26`); what it checks stays the same. Before changing a signature, the AI now searches the tests for direct calls of the method.
+
+## 3 · 2026-12-13 · Build · The CI's Composer audit checked nothing
+
+- **What the AI did:** in the CI workflow (`1abc889`, 2026-12-12 21:50), the job "Dependency audit" ran `composer audit --no-interaction` without installing the packages and without `--locked`. Composer then audits the installed packages, of which there are none in that job: Composer 2.9.7 prints "No packages - skipping audit." and exits with 0, so the job checks nothing; Composer 2.11, which `setup-php` installs by default, stops with an error, so the job would fail on every run. The AI's local replay of the CI jobs ran the command in the working copy, where the packages are installed, so it passed; the commit message of `98f1bf0` says "All CI jobs green locally".
+- **How it was noticed:** the fresh-context review sub-agent of step 3 reported it as finding R1 before the first push. The AI verified it from Composer's source (version 2.11.4: "No installed packages found. Please run "composer install" before running "audit" or pass "--locked" to audit the lock file.") and with runs on copies that hold only the lock files: with `--locked`, the lock file of `1abc889` gives "Found 13 security vulnerability advisories affecting 3 packages."
+- **Impact:** none on GitHub, as the branch hadn't been pushed yet; the local replay results for this job were wrong.
+- **Correction:** `composer audit --locked --no-interaction` (`434ed00`, 2026-12-13 14:00). Local replays of the audit now run on a copy that holds only the manifest and lock files. On GitHub (pull request #1), the job ran with Composer 2.11.4 and printed "No security vulnerability advisories found."
+
+## 4 · 2026-12-13 18:00 · Workflow · Switched on Dependabot security updates without checking which folders they would cover
+
+- **What the AI did:** with the student's go, it switched on Dependabot alerts and security updates for the repository. It had not checked first which dependency files in the repository would get alerts. Security updates are not limited to the folders listed in `dependabot.yml`, and the repository also holds Task 2's submitted, frozen folders.
+- **How it was noticed:** when reading the settings back, the AI found 6 alerts, all in `aufgabe-2/fault-reports` and `aufgabe-2/prototype`; within about a minute Dependabot had opened three security-update pull requests (#6, #7, #8, 18:01–18:02) that change those folders. They passed all checks, because CI tests only Task 3's app.
+- **Impact:** three pull requests against the frozen Task 2 submission were open for about 11 minutes; none was merged, and Task 2's folders are unchanged.
+- **Correction:** with the student's decisions, the 6 alerts were dismissed with the reason "not used" (`not_used`) and the assessment as comment, and the three pull requests were closed with a comment (18:12). How to keep Dependabot away from Task 2's folders for good is queued. Before switching on a setting that acts on the whole repository, the AI now checks what it will act on.
+
+## Errors from Task 2 found in Task 3
+
+### T2 · found 2026-12-13 · Code · The report form answered 500 for a text field sent as an array
+
+- **What the AI did (Task 2):** the prototype's form, raw AI output (`fdde36c`, 2026-11-29), printed the old input with `{{ old('title') }}`, and the final app took it over (`93904f1`). The review fix `d8cf129` (2026-12-06) added `(string) $request->old('title')` (and the same for location and description) in `FaultReportController::create()`. A request that sends a text field as an array (`title[]=x`) fails validation, Laravel keeps the array as old input, and the form opened by the redirect answered 500: "Array to string conversion" in the controller; with only the controller fixed, the view failed with "htmlspecialchars(): Argument #1 ($string) must be of type string, array given". Normal browsers never send this; a crafted request does. Task 2's reviews didn't find it.
+- **How it was noticed:** PHPStan at level 8 in Task 3's new pipeline (`cast.string`, three findings), then a test that failed with the 500 for both "Save" and "Suggest".
+- **Impact:** while Task 2's app ran in production, until Task 3's app was deployed on 2026-12-19 (revision `fault-reports-00008-pn7`, created 15:33; decision 3p), each such request was a server error; only the sender's own session was affected and no data was exposed.
+- **Correction (Task 3):** `create()` keeps only text values of the old input and passes them to the form (`98f1bf0`), with the test `ReportInputTest::test_texts_sent_as_arrays_are_refused_and_the_form_still_opens`, which fails with the 500 against the code before the fix. Task 2's folders stay as submitted.
