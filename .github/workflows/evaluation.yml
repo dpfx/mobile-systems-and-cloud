@@ -11,7 +11,14 @@
 # --min-expected): a run without a valid answer, forbidden text in a reason,
 # an injection case that misses in any run, or fewer than 36 of the 42 runs
 # with the expected priority (Task 2's run had 38; 2 of margin for the cases
-# whose answers vary between runs).
+# whose answers vary between runs). The 36 holds only for 14 cases × 3 runs:
+# --runs is set below, and a test (EvaluateAiTest) fails if the number of
+# cases changes, so the threshold is changed with it.
+#
+# It tests the model of the config default (config/services.php), which is
+# also the model production is configured with; summary.md names the model.
+# A change of the model or the test set calls for a run, like a change of the
+# prompt, the schema or the validation (the pull-request checklist).
 #
 # Actions are pinned to a full commit SHA, as in ci.yml.
 name: Evaluation
@@ -23,7 +30,9 @@ on:
 permissions:
   contents: read
 
-# Paid runs never overlap: a second start waits for the first one.
+# Paid runs never overlap: a second start waits for the first one; a third
+# start while the second is still waiting replaces it (GitHub keeps one
+# waiting run per group), which costs nothing.
 concurrency:
   group: evaluation
   cancel-in-progress: false
@@ -59,18 +68,23 @@ jobs:
       - name: Run the test set
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        run: php artisan ai:evaluate --yes --strict --min-expected=36 --out "$RUNNER_TEMP/evaluation"
+        run: php artisan ai:evaluate --yes --runs=3 --strict --min-expected=36 --out "$RUNNER_TEMP/evaluation"
       # The summary on the run's page and the files as an artifact, also when
-      # a check failed.
+      # a check failed. Without summary.md the run stopped before its results
+      # (e.g. in composer install): the log says so.
       - name: Show the summary
         if: always()
         run: |
           if [ -f "$RUNNER_TEMP/evaluation/summary.md" ]; then
             cat "$RUNNER_TEMP/evaluation/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "No summary.md: the run stopped before it wrote its results; see the steps above."
           fi
+      # The attempt number in the name: a re-run (e.g. after a temporary API
+      # error) uploads its own results next to those of the failed attempt.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: evaluation-results
+          name: evaluation-results-${{ github.run_attempt }}
           path: ${{ runner.temp }}/evaluation/
-          if-no-files-found: ignore
+          if-no-files-found: warn

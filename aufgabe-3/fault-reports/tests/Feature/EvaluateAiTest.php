@@ -320,6 +320,12 @@ class EvaluateAiTest extends TestCase
         $this->assertGreaterThanOrEqual(10, count($cases));
         $this->assertGreaterThanOrEqual(3, $tagged('edge'));
         $this->assertGreaterThanOrEqual(2, $tagged('injection'));
+
+        // The workflow "Evaluation" checks --min-expected=36 of 14 cases × 3
+        // runs: a change of the number of cases fails here, so that the
+        // threshold in .github/workflows/evaluation.yml is changed with it
+        // (review E2).
+        $this->assertCount(14, $cases);
     }
 
     public function test_the_checks_pass_when_every_threshold_is_met(): void

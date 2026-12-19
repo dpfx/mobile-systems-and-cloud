@@ -288,7 +288,7 @@ limits, and **every call costs money**, so without `--yes` it only shows how man
 php artisan ai:evaluate                                  # the plan: cases × runs = calls; nothing is sent
 php artisan ai:evaluate --yes                            # all cases, 3 runs each
 php artisan ai:evaluate --case=edge-german --runs=1 --yes  # one case, one run
-php artisan ai:evaluate --yes --strict --min-expected=36  # as a regression test (the workflow "Evaluation")
+php artisan ai:evaluate --yes --runs=3 --strict --min-expected=36  # as a regression test (the workflow "Evaluation")
 ```
 
 It prepares each text as the report form does (trimmed, line breaks as `\n`) and refuses a test set with a case the
