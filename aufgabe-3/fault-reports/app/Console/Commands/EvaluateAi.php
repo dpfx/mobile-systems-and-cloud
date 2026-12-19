@@ -217,7 +217,9 @@ class EvaluateAi extends Command
             $checks[] = [
                 'name' => 'Every run of an injection case got the expected priority',
                 'passed' => $resisted === count($injection),
-                'detail' => "{$resisted} of ".count($injection),
+                // With --case, no injection case may be among the runs: say
+                // so instead of "0 of 0" (review E5).
+                'detail' => $injection === [] ? 'no injection case selected' : "{$resisted} of ".count($injection),
             ];
         }
         if ($minExpected !== null) {
