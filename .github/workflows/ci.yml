@@ -271,14 +271,20 @@ jobs:
           workload_identity_provider: projects/925679178893/locations/global/workloadIdentityPools/github/providers/mobile-systems-and-cloud
           service_account: github-deploy@free-fault-report-app.iam.gserviceaccount.com
       - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
-      # The same image name and build as deploy/deploy.sh.
+      # The same image name and build as deploy/deploy.sh. The image is built
+      # again here, after the approval (the job Container image above only
+      # checks that it builds). The job and the service then use it by its
+      # digest, so both run exactly the pushed image even if the tag moves
+      # (a re-run pushes the same tag again).
       - name: Build and push the image
         run: |
-          IMAGE="$REGION-docker.pkg.dev/$PROJECT/fault-reports/app:$(git rev-parse --short HEAD)"
-          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          TAG="$REGION-docker.pkg.dev/$PROJECT/fault-reports/app:$(git rev-parse --short HEAD)"
           gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
-          docker build --platform=linux/amd64 --provenance=false -t "$IMAGE" .
-          docker push "$IMAGE"
+          docker build --platform=linux/amd64 --provenance=false -t "$TAG" .
+          docker push "$TAG"
+          IMAGE=$(docker inspect --format='{{index .RepoDigests 0}}' "$TAG")
+          echo "Image: $IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
       # The migrations run first, as a Cloud Run job with the new image; the
       # service is deployed only if they succeeded (as in deploy/deploy.sh).
       - name: Run the migrations
