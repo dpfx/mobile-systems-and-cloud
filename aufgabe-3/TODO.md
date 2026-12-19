@@ -11,10 +11,10 @@ Deliverables from `../aufgabe-3.pdf` (pages 10–11) and the general rules (page
   - [x] 1. Linting and formatting: job "Lint" (Pint, ESLint) in `.github/workflows/ci.yml` (PR #1, 2026-12-13)
   - [x] 2. Unit tests with a coverage threshold (e.g. 80 %); the AI service replaced by a mock: job "Tests" (PHPUnit with PCOV, `--min=95`, Claude faked; Vitest) (PR #1)
   - [x] 3. Security checks: static code analysis, secret scanning, dependency audit for known vulnerabilities: jobs "Static analysis" (PHPStan level 8), "Security analysis" (Semgrep), "Secret scanning" (gitleaks), "Dependency audit" (`composer audit --locked`, `npm audit`) (PR #1); GitHub secret scanning with push protection, Dependabot alerts and security updates (2026-12-13)
-  - [ ] 4. Container image built and stored in a registry (built in job "Container image" since PR #1; stored by the pipeline with step 5; until then `deploy/deploy.sh` pushes it to Artifact Registry by hand)
-  - [ ] 5. Deployment to a cloud environment (PaaS, CaaS or FaaS) with manual approval for production (Continuous Delivery) (production on Cloud Run runs Task 3's app since 2026-12-19, deployed by hand with `deploy/deploy.sh`, decision 3p; the workflow comes with step 5)
+  - [x] 4. Container image built and stored in a registry: job "Container image" builds it on every pull request; job "Deploy" pushes `app:<sha>` to Artifact Registry on `main` (PR #15, 2026-12-19)
+  - [x] 5. Deployment to a cloud environment (PaaS, CaaS or FaaS) with manual approval for production (Continuous Delivery): job "Deploy" in the environment "production" (the student's approval) to Cloud Run; first deployment 2026-12-19 (run 50515186552, revision `fault-reports-00009-5tf`)
   - [ ] 6. Evaluation run: the Task 2 test set as an automated regression test against the real model, started by hand or on a schedule
-- [ ] Secrets only in the platform's secret store
+- [ ] Secrets only in the platform's secret store (so far: the deployment needs none, as it signs in with Workload Identity Federation; the app's secrets are in Google Secret Manager; the evaluation key will be a secret of the environment "evaluation")
 - [x] Feature branches and pull requests; the main branch protected, a merge only with a green pipeline: ruleset "Protect main" (2026-12-13; pull request, the 7 CI jobs as required checks, up to date with `main`, merge commits only, no bypass)
 - [ ] Git Flow or trunk-based development, chosen and justified (chosen: trunk-based, decision 2; the justification goes into `docs/pipeline.md`)
 - [ ] Evidence: a pull request that brings in the code of the Task 2 prototype, blocked by the pipeline

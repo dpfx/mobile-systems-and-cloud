@@ -1,6 +1,6 @@
 # Research – Task 3
 
-Facts from official sources for Task 3 (pipeline, monitoring, experiment), read on 2026-12-12 by four research sub-agents working in parallel (Claude Opus 5.5; pages fetched with plain `curl` and saved). Each topic has its own source IDs: GH (GitHub), GC (Google Cloud), PT (PHP and frontend tooling), AN (Anthropic). Topic 5 (CI sources) was added on 2026-12-13 during step 3 (the CI workflow), read by Claude in the main session; it has its own quote check (49 quotes). Topic 6 (OP sources) was added on 2026-12-19, for the GitHub settings, the PHP version and the security releases of 2026-12-16/17, read the same way (46 quotes). Topic 7 (DR sources) was added on 2026-12-19, for keeping Dependabot away from Task 2's folders (decision 3q), read the same way (33 quotes). Topic 8 (TV sources) was added on 2026-12-19, for whether Trivy is legitimate and the decision against an image scan for now (decision 3r), read the same way (29 quotes). Topic 9 (DP sources) was added on 2026-12-19, for step 4 (decisions 4a–4f) and the setup that followed, read the same way (27 quotes).
+Facts from official sources for Task 3 (pipeline, monitoring, experiment), read on 2026-12-12 by four research sub-agents working in parallel (Claude Opus 5.5; pages fetched with plain `curl` and saved). Each topic has its own source IDs: GH (GitHub), GC (Google Cloud), PT (PHP and frontend tooling), AN (Anthropic). Topic 5 (CI sources) was added on 2026-12-13 during step 3 (the CI workflow), read by Claude in the main session; it has its own quote check (49 quotes). Topic 6 (OP sources) was added on 2026-12-19, for the GitHub settings, the PHP version and the security releases of 2026-12-16/17, read the same way (46 quotes). Topic 7 (DR sources) was added on 2026-12-19, for keeping Dependabot away from Task 2's folders (decision 3q), read the same way (33 quotes). Topic 8 (TV sources) was added on 2026-12-19, for whether Trivy is legitimate and the decision against an image scan for now (decision 3r), read the same way (29 quotes). Topic 9 (DP sources) was added on 2026-12-19, for step 4 (decisions 4a–4f) and the setup that followed, read the same way (27 quotes). Topic 10 (CD sources) was added on 2026-12-19, for step 5 (decisions 5c–5g), the review of the Deploy job and the first deployment by the pipeline, read the same way (22 quotes).
 
 Every quote was checked by script against the saved page: by each agent (counts at the end of each topic) and again by the author's own script over all four topics (586 quote fragments: 585 found verbatim after normalising whitespace, typographic quotes, HTML entities, Markdown and icon labels such as "[Supported]"; one Semgrep rule ID found in the saved rules file in a different YAML layout). "Not stated" means the official pages read don't say it; such gaps are not filled from memory. Statements an agent marked as its own reading or arithmetic are interpretations. Text addressed to AI agents on the pages is listed per topic; none of it was followed.
 
@@ -1669,3 +1669,85 @@ Recorded as data only; none of it was followed. The docs.github.com pages carry 
 ### Quote check
 
 `python3 -I check_quotes.py` on this topic's Details table against the text of the saved pages (script in the session's scratch folder, not committed; same normalisation as topics 5–8): checked 27 quotes; all found verbatim; none needed the fallback without whitespace. A negative test with one word and one date changed was rejected (2 "not found").
+
+## 10 · Step 5: the Deploy job (CD sources)
+
+Read 2026-12-19 by Claude in the main session (not a sub-agent), for the step 5 decisions and the review of the Deploy job; measurements from the first deployment by the pipeline. Official sources only: GitHub's documentation and API, the READMEs and advisories of Google's GitHub actions, Google Cloud's documentation, and Laravel's documentation and skeleton; pages fetched with plain `curl` or `gh api` and saved in the session's scratch folder (not committed). Every quote in Details was checked by script against the saved page (see "Quote check"). Measurements are marked as measured; statements marked *interpretation* are my reading, not a source. It builds on topics 1, 2, 8 and 9.
+
+### Summary
+
+1. **Google's actions (step 5 decision 3).** Measured with `gh api`: the organization `google-github-actions` ("Google GitHub Actions", verified by GitHub, since 2020) publishes `auth`, `setup-gcloud` and `deploy-cloudrun` under Apache-2.0 [CD1]. Latest releases: `auth` v3.1.0 (2026-12-18, commit `9f7340860df7cdfaba9f643d21e26ff0024a5e77`) and `setup-gcloud` v3.0.1 (2025-08-28, commit `aa5489c8933f4cc7a4f7d45035b3b1440c9c10db`); none of the three marks its releases immutable [CD1]. `auth` v3.1.0 fixes GHSA-c257-r45h-xgvv (medium): with step debug logging on, earlier versions could write credentials to the job log [CD2]. `setup-gcloud` installs the latest Cloud SDK unless a version is given [CD3]; its usage example runs `gcloud` in plain steps after `auth` [CD3]. `deploy-cloudrun` can update a job and wait for its execution [CD4]. *Interpretation:* SHA pinning (decision 6) is what protects against moved tags here, the lesson of topic 8.
+2. **One workflow or two (step 5 decision 1).** GitHub's own deployment guides for Google Kubernetes Engine, Amazon ECS and PHP on Azure App Service put the deployment into the workflow that runs on a push to `main` [CD10, CD11, CD12]; none uses `workflow_run`. `workflow_run` only triggers from a workflow file on the default branch, runs "regardless of the conclusion of the previous workflow" and can access secrets and write tokens [CD8]. `cancel-in-progress` can be an expression [CD9]. A concurrency group holds at most one running and, by default, one pending job, and a newer pending job replaces the older one [CD9]; the order is "not guaranteed" [CD9].
+3. **One deploy job (step 5 decision 2).** Approval works per job: "You can approve or reject jobs awaiting review." [CD6]; required reviewers approve "workflow jobs that reference the environment" [CD7]. The GKE guide does everything in one job, "Setup, Build, Publish, and Deploy", in `environment: production` [CD10].
+4. **Plain `gcloud` (step 5 decision 3).** Google's Cloud Run documentation describes continuous deployment from Git with Cloud Build or Developer Connect [CD13], not GitHub Actions. *Interpretation:* for GitHub Actions, Google's actions are the reference, and `setup-gcloud` plus plain `gcloud` is their documented pattern [CD3].
+5. **Fonts at build time (step 5 decision 4).** Laravel's Vite plugin has providers for Google Fonts, Bunny Fonts, Fontsource and local files [CD15]. Measured: Laravel 13's skeleton (`laravel/laravel`, branch `13.x`, `vite.config.ts`) uses `bunny('Instrument Sans', …)` with the weights 400, 500 and 600 [CD16], as our `vite.config.js` does.
+6. **Traffic after a rollback (review F3).** After a traffic split or a deployment with `--no-traffic`, Cloud Run keeps that pattern for later deployments [CD14, CD5]; `update-traffic --to-latest` restores it [CD5].
+7. **The first deployment by the pipeline (measured, 2026-12-19).** Merge of pull request #15 (`52d6136`); run 50515186552: the 7 checks passed, the job Deploy waited for the environment "production" (the API reported `current_user_can_approve: true` for the student, the only reviewer), the student approved (GitHub's record: `state: approved`, user `dpfx`, environment `production`; deployment 8690720722 for `52d6136`), and Deploy took 2 min 29 s (17:09:19–17:11:48 UTC). Screenshots: `screenshots/cd-run.png` (the run) and `screenshots/cd-deployment.png` (the deployment history of `production`). The image `app:52d6136` (digest `5df71d2c05144f292b3b7f35f421b0a519e71a7d2371975b6589bebfdcfce674`) was pushed; the job `migrate` ran it (execution `migrate-tqsxv`, "Nothing to migrate."); the service got revision `fault-reports-00009-5tf`, serving 100 % with `latestRevision: true`. Compared with a snapshot taken before (values compared as hashes, not printed): the service's 26 environment entries and all other settings are unchanged except the image; the job changed only its image and two bookkeeping labels. Pages and headers as after the manual deployments; PHP 8.5.14 in the image's configuration; `gcloud run deploy` printed the project-number URL as "Service URL". The registry's tags are mutable (no immutable-tags setting, measured).
+
+### Details
+
+| Fact | Quote | Src |
+|---|---|---|
+| The advisory | When step debug logging (ACTIONS_STEP_DEBUG) is enabled, prior versions can write HTTP request headers and, in Domain-Wide Delegation workflows, sensitive credential fields to job logs. | CD2 |
+| Latest gcloud by default | The default value is `"latest"`, which will always download and install the latest available Cloud SDK version. | CD3 |
+| The usage example | uses: 'google-github-actions/setup-gcloud@v3' | CD3 |
+| A job, run and awaited | If true, the action will execute and wait for the job to complete before exiting. This option only applies to jobs. | CD4 |
+| Approval per job | You can approve or reject jobs awaiting review. | CD6 |
+| After the approval | Once a job is approved (and any other deployment protection rules have passed), the job will proceed. | CD6 |
+| Required reviewers | Use required reviewers to require a specific person or team to approve workflow jobs that reference the environment. | CD7 |
+| `workflow_run` and the default branch | This event will only trigger a workflow run if the workflow file exists on the default branch. | CD8 |
+| … regardless of the result | A workflow run is triggered regardless of the conclusion of the previous workflow. | CD8 |
+| … with secrets | The workflow started by the workflow_run event is able to access secrets and write tokens, even if the previous workflow was not. | CD8 |
+| Conditional cancelling | To conditionally cancel currently running jobs or workflows in the same concurrency group, you can specify cancel-in-progress as an expression | CD9 |
+| One pending job | single (default): At most one job or workflow run can be pending in the concurrency group. | CD9 |
+| No guaranteed order | Since the actual start time of a job or run may vary, ordering is not guaranteed. | CD9 |
+| GKE: one job | name: Setup, Build, Publish, and Deploy | CD10 |
+| GKE: the environment | environment: production | CD10 |
+| ECS | name: Deploy to Amazon ECS | CD11 |
+| PHP on Azure | needs: build | CD12 |
+| Cloud Run's own CD | you need to deploy Cloud Run services from Git using Cloud Build or Developer Connect, | CD13 |
+| Later deployments keep the split | all subsequent deployments use that traffic split pattern going forward. | CD14 |
+| No traffic for later revisions | After a deployment with this flag the LATEST revision will not receive traffic on future deployments. | CD5 |
+| Font providers | The Laravel Vite plugin includes provider helpers for Google Fonts, Bunny Fonts, Fontsource, and local fonts: | CD15 |
+| The skeleton's font | bunny('Instrument Sans', { | CD16 |
+
+### Gaps
+
+- **Re-running a Deploy job:** whether a re-run needs a new approval was not tested; the guard step makes a re-run of an outdated run stop anyway.
+- **Approval and concurrency:** whether a job waiting for approval already holds its concurrency group is not documented and was not tested.
+- **The step 5 review's open points,** answered by the first deployment: the student could approve as the only reviewer; Cloud Run Developer on the service and the job sufficed for the image-only deployment, the job's execution and reading the revision and the execution; the job took 2.5 minutes.
+
+### Contradictions
+
+None between the sources read. One prediction of mine was wrong: I expected `gcloud run deploy` to print the hash-based URL (the service's `status.url`) as "Service URL" and had the student release it from the private list (step 5 decision 5); it printed the project-number URL.
+
+### Sources
+
+All read 2026-12-19. Google Cloud's documentation pages were requested under `cloud.google.com` and redirected to `docs.cloud.google.com`.
+
+| ID | URL | Saved as |
+|---|---|---|
+| CD1 | https://github.com/google-github-actions (`gh api orgs/google-github-actions`, `repos/google-github-actions/{auth,setup-gcloud,deploy-cloudrun}` and their latest releases; tags resolved with `git/ref/tags`) | gh-api-repo-*.json, gh-api-*-release-latest.json |
+| CD2 | https://github.com/google-github-actions/auth/security/advisories/GHSA-c257-r45h-xgvv (`gh api …/security-advisories`) | gh-api-auth-advisories.json |
+| CD3 | https://github.com/google-github-actions/setup-gcloud/blob/main/README.md | setup-gcloud-README.md |
+| CD4 | https://github.com/google-github-actions/deploy-cloudrun/blob/main/README.md | deploy-cloudrun-README.md |
+| CD5 | https://cloud.google.com/sdk/gcloud/reference/run/deploy | gcloud-run-deploy.html |
+| CD6 | https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/review-deployments | gh-review-deployments.html |
+| CD7 | https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments | gh-deployments-environments.html |
+| CD8 | https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows (`workflow_run`) | gh-events.html |
+| CD9 | https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency and https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax | gh-concurrency.html, gh-workflow-syntax.html |
+| CD10 | https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/google-kubernetes-engine | gh-deploy-gke.html |
+| CD11 | https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/amazon-elastic-container-service | gh-deploy-ecs.html |
+| CD12 | https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/php-to-azure-app-service | gh-deploy-php-azure.html |
+| CD13 | https://cloud.google.com/run/docs/continuous-deployment | run-continuous-deployment.html |
+| CD14 | https://cloud.google.com/run/docs/rollouts-rollbacks-traffic-migration | run-rollouts.html |
+| CD15 | https://laravel.com/docs/13.x/vite (redirected to https://laravel.com/php/docs/13.x/vite) | laravel-vite.html |
+| CD16 | https://github.com/laravel/laravel/blob/13.x/vite.config.ts (`gh api …/contents/vite.config.ts?ref=13.x`) | laravel-skeleton-vite.config.ts |
+
+### AI-addressed text
+
+Recorded as data only; none of it was followed. The docs.github.com pages carry the same `data-llm-hint` attributes as in topics 1 and 5–9. The root of the `laravel/laravel` repository contains `AGENTS.md` and `CLAUDE.md` files (listed, not read).
+
+### Quote check
+
+`python3 -I check_quotes.py` on this topic's Details table against the text of the saved pages (script in the session's scratch folder, not committed; same normalisation as topics 5–9): checked 22 quotes; all found verbatim; none needed the fallback without whitespace. A negative test with one word and one number changed was rejected (2 "not found").
