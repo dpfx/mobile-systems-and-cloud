@@ -1,6 +1,6 @@
 # Research – Task 3
 
-Facts from official sources for Task 3 (pipeline, monitoring, experiment), read on 2026-12-12 by four research sub-agents working in parallel (Claude Opus 5.5; pages fetched with plain `curl` and saved). Each topic has its own source IDs: GH (GitHub), GC (Google Cloud), PT (PHP and frontend tooling), AN (Anthropic). Topic 5 (CI sources) was added on 2026-12-13 during step 3 (the CI workflow), read by Claude in the main session; it has its own quote check (49 quotes). Topic 6 (OP sources) was added on 2026-12-19, for the GitHub settings, the PHP version and the security releases of 2026-12-16/17, read the same way (46 quotes). Topic 7 (DR sources) was added on 2026-12-19, for keeping Dependabot away from Task 2's folders (decision 3q), read the same way (33 quotes). Topic 8 (TV sources) was added on 2026-12-19, for whether Trivy is legitimate and the decision against an image scan for now (decision 3r), read the same way (29 quotes). Topic 9 (DP sources) was added on 2026-12-19, for step 4 (decisions 4a–4f) and the setup that followed, read the same way (27 quotes). Topic 10 (CD sources) was added on 2026-12-19, for step 5 (decisions 5c–5g), the review of the Deploy job and the first deployment by the pipeline, read the same way (22 quotes).
+Facts from official sources for Task 3 (pipeline, monitoring, experiment), read on 2026-12-12 by four research sub-agents working in parallel (Claude Opus 5.5; pages fetched with plain `curl` and saved). Each topic has its own source IDs: GH (GitHub), GC (Google Cloud), PT (PHP and frontend tooling), AN (Anthropic). Topic 5 (CI sources) was added on 2026-12-13 during step 3 (the CI workflow), read by Claude in the main session; it has its own quote check (49 quotes). Topic 6 (OP sources) was added on 2026-12-19, for the GitHub settings, the PHP version and the security releases of 2026-12-16/17, read the same way (46 quotes). Topic 7 (DR sources) was added on 2026-12-19, for keeping Dependabot away from Task 2's folders (decision 3q), read the same way (33 quotes). Topic 8 (TV sources) was added on 2026-12-19, for whether Trivy is legitimate and the decision against an image scan for now (decision 3r), read the same way (29 quotes). Topic 9 (DP sources) was added on 2026-12-19, for step 4 (decisions 4a–4f) and the setup that followed, read the same way (27 quotes). Topic 10 (CD sources) was added on 2026-12-19, for step 5 (decisions 5c–5g), the review of the Deploy job and the first deployment by the pipeline, read the same way (22 quotes). Topic 11 (PF sources) was added on 2026-12-19, for decision 5h (docs-only merges skip Deploy), the review of its pull request and the deployment that followed, read the same way (23 quotes).
 
 Every quote was checked by script against the saved page: by each agent (counts at the end of each topic) and again by the author's own script over all four topics (586 quote fragments: 585 found verbatim after normalising whitespace, typographic quotes, HTML entities, Markdown and icon labels such as "[Supported]"; one Semgrep rule ID found in the saved rules file in a different YAML layout). "Not stated" means the official pages read don't say it; such gaps are not filled from memory. Statements an agent marked as its own reading or arithmetic are interpretations. Text addressed to AI agents on the pages is listed per topic; none of it was followed.
 
@@ -1751,3 +1751,77 @@ Recorded as data only; none of it was followed. The docs.github.com pages carry 
 ### Quote check
 
 `python3 -I check_quotes.py` on this topic's Details table against the text of the saved pages (script in the session's scratch folder, not committed; same normalisation as topics 5–9): checked 22 quotes; all found verbatim; none needed the fallback without whitespace. A negative test with one word and one number changed was rejected (2 "not found").
+
+## 11 · Step 5h: docs-only merges and the Deploy job (PF sources)
+
+Read 2026-12-19 by Claude in the main session (not a sub-agent), for step 5 decision 5h (merges that change only docs skip the job Deploy) and the review of its pull request #17; measurements from that pull request and its deployment. Official sources only: GitHub's documentation and git's documentation (git-scm.com); pages fetched with plain `curl` and saved in the session's scratch folder (not committed). Every quote in Details was checked by script against the saved page (see "Quote check"). Measurements are marked as measured; statements marked *interpretation* are my reading, not a source. It builds on topics 1 and 10.
+
+### Summary
+
+1. **The paths filter (decision 5h).** A workflow with a `paths` filter runs if at least one changed path matches [PF1]. GitHub's own example for a sub-project includes the sub-project's folder and excludes its docs with `!sub-project/docs/**` [PF1]; a negative pattern after a positive one excludes what it matches [PF1]. For pushes, GitHub compares the head and base commits directly (two-dot diff) [PF1]; *interpretation:* for a merge made in GitHub's interface, that is everything the pull request changed. The workflow always runs if a push has more than 1,000 commits or the diff times out, and doesn't run if the diff has more than 3,000 files and the matching ones are not among the first 3,000 [PF1]. Measured: the repository has 504 tracked files.
+2. **Filters and required checks.** A workflow skipped by a path filter leaves its checks "Pending", which blocks a pull request that requires them [PF1]; GitHub's advice: "Avoid requiring workflows that can be skipped." [PF2]. A job skipped by a condition reports "Success" instead [PF3]. Pull requests that are up to date and pass the required checks can even be merged locally and pushed without running the checks on the merge commit itself [PF2]. *Interpretation:* a filter on `push` alone leaves the checks of pull requests untouched, so 5h puts it there; with the strict ruleset (decision 3j), every pull request's checks already ran on a branch that is up to date with `main`.
+3. **What a docs-only merge cost before 5h.** Deploy waited for the student's approval in "production": approving rebuilt and redeployed the unchanged app (measured: the merge of the docs pull request #16 became revision `fault-reports-00010-tmb` with digest `e805f1e7…`, while the same app code had run as `5df71d2c…` before), rejecting fails the workflow [PF4], and unanswered the workflow waits for up to 30 days [PF5].
+4. **Code scanning.** GitHub's code-scanning documentation suggests `paths` filters for `on.<push|pull_request>` to analyze small parts of a monorepo [PF6]. Alerts on a pull request come from comparing its analysis with "the analysis for the target branch" [PF6]. After a docs-only merge, `main`'s newest commit has no Semgrep analysis; what GitHub does then is not described (see Gaps). *Interpretation:* Semgrep scans only `aufgabe-3/fault-reports`, the filtered folder, so the latest analysis on `main` always covers `main`'s current app; the ruleset has no code-scanning rule, so this can't block a merge.
+5. **The guard in Deploy (review G1, G3, G7).** A re-run uses the commit of the original run [PF7], so the guard compares the run's own commit with `main`; runs can be re-run for 30 days [PF7] (*interpretation:* after that, the current version can be redeployed only by a new commit that passes the filter, or by `deploy/deploy.sh`). In a concurrency group, a newly queued job cancels the one already waiting [PF1], whatever their commits (review G3). Whether git reads paths relative to the current folder or the repository's top depends on the command [PF8]; measured for `git diff`: relative to the current folder, and a path that matches nothing gives an empty diff (exit code 0), so the guard first checks that its paths exist (review G1). The pathspec `:(exclude)` leaves out paths that matched [PF8]; the guard uses it for `tests/`, as the filter's `!` does (review G7).
+6. **Measured: pull request #17 and its deployment (2026-12-19).** Branch `ci/deploy-app-changes-only`: raw AI output `ec50806`, review fixes `12b7040` (G1, G2, G8), `832e5f4` (G7) and `7940cc9` (G5), merged as `5b7e8b6`. The guard's script, taken from `ci.yml`, passed 11 cases in a scratch repository with a shallow checkout; the cases also caught three altered copies of the guard (an inverted condition, a typo in the app path, a typo in the excluded folder). Pull-request run 50531911534: the 7 checks passed, Deploy was skipped. Merge run 50532073795: the filter let the change to `ci.yml` through; the 7 checks passed; the student approved in "production" (GitHub's record: `approved`, user `dpfx`); Deploy took 2 min 26 s (19:52:29–19:54:55 UTC). The guard passed on its first run; the image `app:5b7e8b6` (digest `0b755723d3957b4748209578abb7f8dc3be6fca66fd0c37ebd10274ed1cdf9eb`) ran in the job `migrate` (execution `migrate-z4wtv`, "Nothing to migrate.") and became revision `fault-reports-00011-chn`, serving 100 % with `latestRevision: true`. Compared with a snapshot taken before (values compared as hashes, not printed): the service's 26 environment entries are unchanged, and the service and the job changed only their image, apart from Cloud Run's bookkeeping. The app folder was identical to the previously deployed `34ebc31`; the image has PHP 8.5.14.
+
+### Details
+
+| Fact | Quote | Src |
+|---|---|---|
+| A path matches | If at least one path matches a pattern in the paths filter, the workflow runs. | PF1 |
+| The sub-project example | This example runs anytime the push event includes a file in the sub-project directory or its subdirectories, unless the file is in the sub-project/docs directory. | PF1 |
+| … its exclusion | `- '!sub-project/docs/**'` | PF1 |
+| Order of patterns | A matching negative pattern (prefixed with !) after a positive match will exclude the path. | PF1 |
+| Diffs | GitHub generates the list of changed files using two-dot diffs for pushes and three-dot diffs for pull requests: | PF1 |
+| Two-dot diff | A two-dot diff compares the head and base SHAs directly with each other. | PF1 |
+| Always runs (1) | If a push contains more than 1,000 commits, the workflow will always run. | PF1 |
+| Always runs (2) | If generating the diff times out, the workflow will always run. | PF1 |
+| Doesn't run | If the generated diff contains more than 3,000 files and the files the workflow filter matches are not in the first 3,000 returned by the filter, the workflow will not run. | PF1 |
+| Skipped workflow, required checks | If a workflow is skipped due to path filtering, branch filtering, or a commit message, then checks associated with that workflow will remain in a "Pending" state. A pull request that requires those checks to be successful will be blocked from merging. | PF1 |
+| GitHub's advice | Avoid requiring workflows that can be skipped. | PF2 |
+| No checks on the merge commit | Pull requests that are up-to-date and pass required status checks can be merged locally and pushed to the protected branch. You can do this without running status checks on the merge commit itself. | PF2 |
+| Skipped job | A job that is skipped will report its status as "Success". It will not prevent a pull request from merging, even if it is a required check. | PF3 |
+| Rejecting | If a job is rejected, the workflow will fail. | PF4 |
+| Waiting for approval | A workflow may wait for up to 30 days on environment approvals. | PF5 |
+| Code scanning in a monorepo | You can quickly analyze small portions of a monorepo when you modify code in specific directories. You'll need to both exclude directories in your build steps and use the paths-ignore and paths keywords for `on.<push\|pull_request>` in your workflow. | PF6 |
+| Alerts on a pull request | The alerts are identified by comparing the existing analysis of the head of the branch to the analysis for the target branch. | PF6 |
+| The queue | By default, any existing pending job or workflow in the same concurrency group will be canceled and the new queued job or workflow will take its place. | PF1 |
+| Re-runs: 30 days | You can re-run a workflow run, all failed jobs in a workflow run, or specific jobs in a workflow run up to 30 days after its initial run. | PF7 |
+| Re-runs: same commit | The workflow will also use the same `GITHUB_SHA` (commit SHA) and `GITHUB_REF` (git ref) of the original event that triggered the workflow run. | PF7 |
+| Relative paths | See the documentation of each command for whether paths are relative to the current directory or toplevel. | PF8 |
+| Pathspec `top` | The magic word top (magic signature: /) makes the pattern match from the root of the working tree, even when you are running the command from inside a subdirectory. | PF8 |
+| Pathspec `exclude` | After a path matches any non-exclude pathspec, it will be run through all exclude pathspecs (magic signature: ! or its synonym ^). If it matches, the path is ignored. | PF8 |
+
+### Gaps
+
+- **A docs-only merge starting no run:** not observed yet; the merge of the pull request that adds this topic is the first one, recorded afterwards.
+- **Code scanning without an analysis of `main`'s newest commit:** not described in the pages read; to be observed on the first pull request after a docs-only merge.
+- **Approval and concurrency** (from topic 10): whether a job waiting for approval already holds its concurrency group is still not documented.
+
+### Contradictions
+
+None between the sources read.
+
+### Sources
+
+All read 2026-12-19. PF2 and PF6 were requested under older paths and redirected to the URLs below.
+
+| ID | URL | Saved as |
+|---|---|---|
+| PF1 | https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax (`on.<push\|pull_request>.paths`, `jobs.<job_id>.concurrency`) | gh-workflow-syntax.html |
+| PF2 | https://docs.github.com/en/pull-requests/how-tos/merge-and-close-pull-requests/troubleshooting-required-status-checks | gh-troubleshoot-required.html |
+| PF3 | https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-jobs-with-conditions | gh-job-conditions.html |
+| PF4 | https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/review-deployments | gh-review-deployments.html |
+| PF5 | https://docs.github.com/en/actions/reference/limits | gh-usage-limits.html |
+| PF6 | https://docs.github.com/en/code-security/reference/code-scanning/workflow-configuration-options | gh-cs-customize.html |
+| PF7 | https://docs.github.com/en/actions/how-tos/manage-workflow-runs/re-run-workflows-and-jobs | gh-rerun.html |
+| PF8 | https://git-scm.com/docs/gitglossary (pathspec) | git-glossary.html |
+
+### AI-addressed text
+
+Recorded as data only; none of it was followed. The docs.github.com pages carry the same `data-llm-hint` attribute as in topics 1 and 5–10; git's glossary has none.
+
+### Quote check
+
+`python3 -I check_quotes.py` on this topic's Details table against the text of the saved pages (script recreated in the session's scratch folder from its description, not committed; same normalisation as topics 5–10; the HTML-to-text step now breaks lines only after block elements, so links and code stay inside their sentence): checked 23 quotes; all found verbatim; none needed the fallback without whitespace. A negative test with one number and one word changed was rejected (2 "not found").

@@ -82,7 +82,7 @@ Numbered by step: "4" is the step, not decision 4 above.
 | 4e | GitHub environments `production` and `evaluation`: the student as required reviewer, self-review prevention off (the only reviewer starts the runs), no administrator bypass (as 3h), deployment only from `main` |
 | 4f | The project ID and number are written in the workflow in plain text, like Google's examples: they are not credentials, as the attribute condition protects access. Keeping them out of the repository was a privacy preference, not a security measure |
 
-### Step 5 – CD (2026-12-19, all by the student; facts in research topic 10)
+### Step 5 – CD (2026-12-19, all by the student; facts in research topics 10 and 11)
 5a and 5b are in the main table; step 5 continues with 5c.
 
 | # | Decision |
@@ -92,6 +92,7 @@ Numbered by step: "4" is the step, not decision 4 above.
 | 5e | Google's actions `auth` and `setup-gcloud`, pinned to commits, with plain `gcloud` commands as in `deploy/deploy.sh` (Google's documented pattern, readable line by line), not the `deploy-cloudrun` action |
 | 5f | The fonts stay as in Laravel's skeleton (`bunny()` at build time); a build that fails on a timeout of the font service is re-run (known limitation) |
 | 5g | The hash-based service URL is not private either (like 4f). The first deployment's log showed only the project-number URL, so the release turned out to be unnecessary (AI error 6) |
+| 5h | A push to `main` runs the workflow, and so Deploy, only if it changes the app (`aufgabe-3/fault-reports/**` without `tests/**`, which don't go into the image) or `ci.yml`: a `paths` filter on `push` only, GitHub's documented form for a sub-project; pull requests stay unfiltered, so the required checks always run. Deploy proceeds only if the app (tests aside) and `ci.yml` are the same as in the newest commit on `main`, as a docs merge after it starts no run (refines 5c and 5d; review G1–G8) |
 
 ## Documentation (`docs/`, English)
 Same pattern as Tasks 1 and 2: `docs/` is the full record; the PDF is built from condensed versions in `submission/` (reuse `../aufgabe-2/submission/build.sh` and its stylesheet).
