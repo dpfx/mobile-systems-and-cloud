@@ -1,7 +1,9 @@
-# CI for the fault-report app in aufgabe-3/fault-reports (Task 3, Part A,
-# pipeline steps 1-4): the quality and security checks that run on every pull
-# request into main and on every push to main. With the ruleset on main, a pull
-# request can only be merged when every job here has passed.
+# CI/CD for the fault-report app in aufgabe-3/fault-reports (Task 3, Part A,
+# pipeline steps 1-5): the quality and security checks that run on every pull
+# request into main and on every push to main, and, for a push to main, the
+# deployment to Cloud Run (job Deploy). With the ruleset on main, a pull
+# request can only be merged when every check job here has passed; Deploy is
+# not one of them, as it runs only on main.
 #
 # Third-party code is pinned: actions to a full commit SHA, Docker images to a
 # digest, each with its version as a comment. Dependabot proposes updates for
@@ -25,11 +27,13 @@ on:
 permissions:
   contents: read
 
-# A newer push to the same branch cancels this workflow's run that is still
-# going (the group as in GitHub's documentation: workflow and branch).
+# On a pull request, a newer push cancels the run that is still going (the
+# group: workflow and branch). A push to main gets a group of its own (the
+# commit), so runs on main neither cancel nor wait for each other; the Deploy
+# job has its own group below.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
   run:
@@ -202,7 +206,7 @@ jobs:
 
   # Step 4 (first half): the production image is built from the same
   # Dockerfile as for a deployment. It is pushed to the registry only from
-  # main, in the delivery workflow (step 5).
+  # main, by the job Deploy below (step 5).
   build:
     name: Container image
     runs-on: ubuntu-24.04
@@ -212,3 +216,74 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build --platform=linux/amd64 --provenance=false -t fault-reports:ci .
+
+  # Step 5: Continuous Delivery to Cloud Run (decisions 4a-4f, step 5 1-5).
+  # Runs only for a push to main, after every check above has passed, and only
+  # after the student has approved it in the environment "production"
+  # (required reviewer). Only jobs in that environment get Google credentials:
+  # the identity provider's condition requires this repository, main and the
+  # environment (decision 4c). The job deploys only the new image; the
+  # configuration of the job and the service (environment variables, secrets,
+  # scaling) carries over from the previous revision and is changed only with
+  # deploy/deploy.sh (decision 4b).
+  deploy:
+    name: Deploy
+    needs: [lint, phpstan, tests, semgrep, secrets, audit, build]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    # Deployments wait for each other instead of cancelling (review R5).
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write # GitHub's OIDC token for the sign-in to Google Cloud
+    env:
+      PROJECT: free-fault-report-app
+      REGION: europe-west1
+      SERVICE: fault-reports
+      JOB: migrate
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Workload Identity Federation: no key. GitHub's token is exchanged for
+      # a short-lived token of the service account github-deploy, which may
+      # only push to the registry and update the job and the service
+      # (decision 4d). Provider and account in plain text (decision 4f).
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: projects/925679178893/locations/global/workloadIdentityPools/github/providers/mobile-systems-and-cloud
+          service_account: github-deploy@free-fault-report-app.iam.gserviceaccount.com
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+      # The same image name and build as deploy/deploy.sh.
+      - name: Build and push the image
+        run: |
+          IMAGE="$REGION-docker.pkg.dev/$PROJECT/fault-reports/app:$(git rev-parse --short HEAD)"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          docker build --platform=linux/amd64 --provenance=false -t "$IMAGE" .
+          docker push "$IMAGE"
+      # The migrations run first, as a Cloud Run job with the new image; the
+      # service is deployed only if they succeeded (as in deploy/deploy.sh).
+      - name: Run the migrations
+        run: |
+          gcloud run jobs update "$JOB" --region="$REGION" --image="$IMAGE" --execute-now --wait --quiet
+          SUCCEEDED=$(gcloud run jobs executions describe-latest --job="$JOB" --region="$REGION" \
+            --format='value(status.succeededCount)')
+          if [ "$SUCCEEDED" != "1" ]; then
+            echo "The migrations didn't succeed; the service was not deployed." >&2
+            exit 1
+          fi
+      - name: Deploy the service
+        run: gcloud run deploy "$SERVICE" --region="$REGION" --image="$IMAGE" --quiet
+      - name: Check the new revision
+        run: |
+          REVISION=$(gcloud run services describe "$SERVICE" --region="$REGION" \
+            --format='value(status.latestReadyRevisionName)')
+          echo "Revision: $REVISION"
+          echo "Image:    $(gcloud run revisions describe "$REVISION" --region="$REGION" --format='value(status.imageDigest)')"
+          curl -fsS --retry 3 -o /dev/null "https://$SERVICE-925679178893.$REGION.run.app/up"
+          echo "/up answered with 200."
