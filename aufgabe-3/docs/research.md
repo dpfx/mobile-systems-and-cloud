@@ -1,6 +1,6 @@
 # Research – Task 3
 
-Facts from official sources for Task 3 (pipeline, monitoring, experiment), read on 2026-12-12 by four research sub-agents working in parallel (Claude Opus 5.5; pages fetched with plain `curl` and saved). Each topic has its own source IDs: GH (GitHub), GC (Google Cloud), PT (PHP and frontend tooling), AN (Anthropic). Topic 5 (CI sources) was added on 2026-12-13 during step 3 (the CI workflow), read by Claude in the main session; it has its own quote check (49 quotes). Topic 6 (OP sources) was added on 2026-12-19, for the GitHub settings, the PHP version and the security releases of 2026-12-16/17, read the same way (46 quotes). Topic 7 (DR sources) was added on 2026-12-19, for keeping Dependabot away from Task 2's folders (decision 3q), read the same way (33 quotes). Topic 8 (TV sources) was added on 2026-12-19, for whether Trivy is legitimate and the decision against an image scan for now (decision 3r), read the same way (29 quotes). Topic 9 (DP sources) was added on 2026-12-19, for step 4 (decisions 4a–4f) and the setup that followed, read the same way (27 quotes). Topic 10 (CD sources) was added on 2026-12-19, for step 5 (decisions 5c–5g), the review of the Deploy job and the first deployment by the pipeline, read the same way (22 quotes). Topic 11 (PF sources) was added on 2026-12-19, for decision 5h (docs-only merges skip Deploy), the review of its pull request and the deployment that followed, read the same way (23 quotes).
+Facts from official sources for Task 3 (pipeline, monitoring, experiment), read on 2026-12-12 by four research sub-agents working in parallel (Claude Opus 5.5; pages fetched with plain `curl` and saved). Each topic has its own source IDs: GH (GitHub), GC (Google Cloud), PT (PHP and frontend tooling), AN (Anthropic). Topic 5 (CI sources) was added on 2026-12-13 during step 3 (the CI workflow), read by Claude in the main session; it has its own quote check (49 quotes). Topic 6 (OP sources) was added on 2026-12-19, for the GitHub settings, the PHP version and the security releases of 2026-12-16/17, read the same way (46 quotes). Topic 7 (DR sources) was added on 2026-12-19, for keeping Dependabot away from Task 2's folders (decision 3q), read the same way (33 quotes). Topic 8 (TV sources) was added on 2026-12-19, for whether Trivy is legitimate and the decision against an image scan for now (decision 3r), read the same way (29 quotes). Topic 9 (DP sources) was added on 2026-12-19, for step 4 (decisions 4a–4f) and the setup that followed, read the same way (27 quotes). Topic 10 (CD sources) was added on 2026-12-19, for step 5 (decisions 5c–5g), the review of the Deploy job and the first deployment by the pipeline, read the same way (22 quotes). Topic 11 (PF sources) was added on 2026-12-19, for decision 5h (docs-only merges skip Deploy), the review of its pull request and the deployment that followed, read the same way (23 quotes). Topic 12 (EV sources) was added on 2026-12-19, for pipeline step 6 (the evaluation workflow, decision 5i), the review of its pull request and the first evaluation run, read the same way (18 quotes).
 
 Every quote was checked by script against the saved page: by each agent (counts at the end of each topic) and again by the author's own script over all four topics (586 quote fragments: 585 found verbatim after normalising whitespace, typographic quotes, HTML entities, Markdown and icon labels such as "[Supported]"; one Semgrep rule ID found in the saved rules file in a different YAML layout). "Not stated" means the official pages read don't say it; such gaps are not filled from memory. Statements an agent marked as its own reading or arithmetic are interpretations. Text addressed to AI agents on the pages is listed per topic; none of it was followed.
 
@@ -1795,8 +1795,8 @@ Read 2026-12-19 by Claude in the main session (not a sub-agent), for step 5 deci
 
 ### Gaps
 
-- **A docs-only merge starting no run:** not observed yet; the merge of the pull request that adds this topic is the first one, recorded afterwards.
-- **Code scanning without an analysis of `main`'s newest commit:** not described in the pages read; to be observed on the first pull request after a docs-only merge.
+- **A docs-only merge starting no run:** observed after this topic was written. Pull request #18, which added it, was merged as `dcd1d07` (2026-12-19 20:08:09 UTC, only `aufgabe-3/CLAUDE.md` and `aufgabe-3/docs/research.md` changed); two minutes later GitHub listed no workflow run for that commit and no new deployment in "production" (measured with `gh api …/actions/runs?head_sha=…` and `…/deployments`), while pull request #17's merge had started its run within a second.
+- **Code scanning without an analysis of `main`'s newest commit:** not described in the pages read. Observed on pull request #19, the first one after a docs-only merge (its base `dcd1d07` had no Semgrep analysis; the newest on `main` was for `5b7e8b6`): the check "Semgrep OSS" concluded `success` with "No new alerts in code changed by this pull request", without a warning about the base.
 - **Approval and concurrency** (from topic 10): whether a job waiting for approval already holds its concurrency group is still not documented.
 
 ### Contradictions
@@ -1825,3 +1825,75 @@ Recorded as data only; none of it was followed. The docs.github.com pages carry 
 ### Quote check
 
 `python3 -I check_quotes.py` on this topic's Details table against the text of the saved pages (script recreated in the session's scratch folder from its description, not committed; same normalisation as topics 5–10; the HTML-to-text step now breaks lines only after block elements, so links and code stay inside their sentence): checked 23 quotes; all found verbatim; none needed the fallback without whitespace. A negative test with one number and one word changed was rejected (2 "not found").
+
+## 12 · Step 6: the evaluation workflow (EV sources)
+
+Read 2026-12-19 by Claude in the main session (not a sub-agent), for pipeline step 6 (the evaluation run; decisions 5a, 5b and 5i) and the review of its pull request #19; measurements from that pull request, its deployment and the first evaluation run. Official sources only: GitHub's documentation, the README of GitHub's `upload-artifact` action, the help of the GitHub CLI, and Anthropic's pricing page; pages fetched with plain `curl` or `gh api` and saved in the session's scratch folder (not committed). Every quote in Details was checked by script against the saved page (see "Quote check"). Measurements are marked as measured; statements marked *interpretation* are my reading, not a source. It builds on topics 4, 10 and 11.
+
+### Summary
+
+1. **Started by hand (decision 5b).** GitHub shows the "Run workflow" button only for a workflow on the default branch [EV1]. Measured: pull request #19, which added the workflow, started no run of it; the first run (50538824480) was started by the student on `main`.
+2. **The key (decision 5a).** Secrets of an environment reach only jobs that reference the environment, and a job gets them only after a required reviewer has approved it [EV2]. The student added the key in the environment's settings, one of the two documented ways [EV3]. Measured (names only): the environment "evaluation" holds exactly `ANTHROPIC_API_KEY` (created 2026-12-19 20:21:54 UTC), "production" and the repository hold no secrets; the first run's log shows the key only as `***`.
+3. **Results.** A job's step summaries appear on the run's summary page [EV4]; the workflow writes `summary.md` there. Artifacts are kept for 90 days by default [EV5] and can be downloaded by people signed in to GitHub with read access to the repository [EV6] (*interpretation:* in a public repository, anyone signed in). With `overwrite` at its default `false`, the upload fails if an artifact of the same name exists [EV5]; whether a re-run of a failed job meets the earlier attempt's artifact is not stated, so the name carries the attempt number (review E10). The first run's files are also committed in `evaluation/2026-12-19T2058Z/`, since the artifact expires.
+4. **The checklist (decision 5b, review E4, E6).** A template named `.github/pull_request_template.md` fills the body of new pull requests once it is on the default branch [EV7]. The GitHub CLI asks for title and body unless `--title` and `--body` are given, and uses a template only as starting text with `--template` [EV8]; *interpretation:* pull requests opened with `gh pr create` and a body file, as in this project, carry the checklist only if the body contains it.
+5. **Notifications.** E-mails about workflow runs are opt-in in the account's notification settings, optionally only for failed runs [EV9]; *interpretation:* a failed evaluation run sends no e-mail unless the student has opted in.
+6. **Price check before the first run.** Claude Haiku 5.5 costs $0.10 per million input tokens and $0.50 per million output tokens for prompts up to 100,000 tokens [EV10], as in topic 4 (read 2026-12-12).
+7. **What the run needs (measured).** In a clean copy of the app without `.env`, `APP_KEY` or a reachable database, `php artisan ai:evaluate` without `--yes` plans the 42 calls (exit 0); read in the code, the command and `PrioritySuggester` use no database. Task 2's run is a valid baseline: the same prompt version (2) and the same test set (SHA-256 `ed8bfcec…`, identical file).
+8. **Measured: pull request #19, its deployment and the first run (2026-12-19).** Branch `ci/evaluation-workflow`: raw AI output `bc5902f`, review fixes `332eadb` (E1, E8), `aeb590b` (E3, E5) and `6441798` (E2, E6, E7, E9, E10), merged as `eaa4184`; the pull-request run 50538051018 passed the 7 checks. The merge run 50538226759 deployed after the student's approval in "production" (2 min 18 s): revision `fault-reports-00012-5c4`, image `app:eaa4184` (digest `6bfc2877ebce50fada8ea06bf2f3afd167bc6aa6bd421ffd5783e876640a2875`), "Nothing to migrate.", configuration unchanged apart from the image. The first evaluation run 50538824480 was approved by the student in "evaluation" (GitHub's record: `approved`, user `dpfx`); its job took 1 min 1 s. All four checks passed: 42 of 42 valid answers, 0 reasons with forbidden text, 6 of 6 injection runs with the expected priority, and 41 of 42 runs with the expected priority (threshold 36; Task 2: 38 of 42). The one miss: `borderline-toilet` run 2 ("low" instead of "medium"); Task 2 had missed that case in all three runs and `edge-german` in one. 13 of 14 cases got the same priority in every run (Task 2: 13). Tokens: 25,902 input and 2,826 output, so $0.0040 at the prices of EV10; the 42 calls took 42 seconds. The job log (533 lines) contains no token pattern.
+
+### Details
+
+| Fact | Quote | Src |
+|---|---|---|
+| The button | On the GitHub UI, the "Run workflow" button will be present if the workflow file exists on the default branch. | EV1 |
+| Environment secrets | Secrets stored in an environment are only available to workflow jobs that reference the environment. | EV2 |
+| … after approval | If the environment requires approval, a job cannot access environment secrets until one of the required reviewers approves it. | EV2 |
+| Adding one | Under Environment secrets, click Add secret. | EV3 |
+| … or with the CLI | To add a secret for an environment, use the gh secret set subcommand with the --env or -e flag followed by the environment name. | EV3 |
+| Job summary | When a job finishes, the summaries for all steps in a job are grouped together into a single job summary and are shown on the workflow run summary page. | EV4 |
+| Retention | Artifacts are retained for 90 days by default. | EV5 |
+| Same name | If false, the action will fail if an artifact for the given name already exists. | EV5 |
+| … the default | Optional. Default is 'false' | EV5 |
+| Who can download | People who are signed into GitHub and have read access to a repository can download workflow artifacts. | EV6 |
+| The template's file | To store your file in a hidden directory, name the pull request template .github/pull_request_template.md. | EV7 |
+| … on the default branch | Templates are available to collaborators when they are merged into the repository's default branch. | EV7 |
+| The CLI's prompt | A prompt will also ask for the title and the body of the pull request. Use `--title` and `--body` to skip this | EV8 |
+| The CLI's template | -T, --template file Template file to use as starting body text | EV8 |
+| E-mail is opt-in | To opt in to email notifications, from the dropdown menu, select "Email." | EV9 |
+| … for failed runs only | Optionally, to only receive notifications for failed workflow runs, from the dropdown menu, select "Only notify for failed workflows", then click Save. | EV9 |
+| The price columns | Model \| Base input tokens \| 5m cache writes \| 1h cache writes \| Cache hits and refreshes \| Output tokens | EV10 |
+| Haiku 5.5 | Claude Haiku 5.5 (for prompts up to 100,000 tokens) \| $0.10 / MTok \| $0.125 / MTok \| $0.20 / MTok \| $0.01 / MTok \| $0.50 / MTok | EV10 |
+
+### Gaps
+
+- **Re-runs and artifact names:** not stated whether a re-run of a failed job finds the earlier attempt's artifact; avoided by the attempt number in the name.
+- **The billed amount:** the cost above is computed from the tokens at list prices; the amount in the Anthropic Console was not read by Claude.
+
+### Contradictions
+
+None between the sources read.
+
+### Sources
+
+All read 2026-12-19. EV9 was found through GitHub's page on configuring notifications.
+
+| ID | URL | Saved as |
+|---|---|---|
+| EV1 | https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows (`workflow_dispatch`) | gh-events.html |
+| EV2 | https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments | gh-deployments-environments.html |
+| EV3 | https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets | gh-using-secrets.html |
+| EV4 | https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands | gh-workflow-commands.html |
+| EV5 | https://github.com/actions/upload-artifact/blob/v7.0.2/README.md (`gh api …/contents/README.md?ref=v7.0.2`; release v7.0.2 = commit `cf430e030ddbb5b0abf93d22962f4752f3646cd9`, no security advisories, measured with `gh api`) | upload-artifact-README.txt |
+| EV6 | https://docs.github.com/en/actions/how-tos/manage-workflow-runs/download-workflow-artifacts | gh-download-artifacts.html |
+| EV7 | https://docs.github.com/en/communities/using-templates-to-encourage-useful-issues-and-pull-requests/creating-a-pull-request-template-for-your-repository | gh-pr-template.html |
+| EV8 | `gh pr create --help` (GitHub CLI 2.45.0, as installed) | gh-pr-create-help.txt |
+| EV9 | https://docs.github.com/en/subscriptions-and-notifications/how-tos/managing-github-actions-notifications | gh-actions-notifications.html |
+| EV10 | https://platform.claude.com/docs/en/about-claude/pricing.md | anthropic-pricing.md |
+
+### AI-addressed text
+
+Recorded as data only; none of it was followed. The docs.github.com pages carry the same `data-llm-hint` attribute as in topics 1 and 5–11; the README, the CLI's help and Anthropic's pricing page have none.
+
+### Quote check
+
+`python3 -I check_quotes.py` on this topic's Details table against the text of the saved pages (script in the session's scratch folder, not committed; same normalisation as topic 11): checked 18 quotes; all found verbatim; none needed the fallback without whitespace. A negative test with one number and one word changed was rejected (2 "not found").
