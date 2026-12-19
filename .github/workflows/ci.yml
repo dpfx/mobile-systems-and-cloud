@@ -27,11 +27,15 @@ on:
   # changes only docs starts no run and deploys nothing. The filter is on push
   # only: a pull request always runs every check, because the ruleset requires
   # them and a workflow skipped by a filter would leave them pending and block
-  # the merge. The guard in the job Deploy compares the same two paths.
+  # the merge. The app's tests are left out: they don't go into the image
+  # (.dockerignore), so a merge that changes only tests deploys nothing either
+  # (review G7); a negative pattern after a positive one excludes what it
+  # matches. The guard in the job Deploy compares the same paths.
   push:
     branches: [main]
     paths:
       - 'aufgabe-3/fault-reports/**'
+      - '!aufgabe-3/fault-reports/tests/**'
       - '.github/workflows/ci.yml'
 
 # The GITHUB_TOKEN may only read the repository; a job gets more only where it
@@ -283,7 +287,9 @@ jobs:
           fi
           git fetch --no-tags --depth=1 origin main
           NEWEST=$(git rev-parse FETCH_HEAD)
-          if ! git diff --quiet "$GITHUB_SHA" "$NEWEST" -- aufgabe-3/fault-reports .github/workflows/ci.yml; then
+          # ':(exclude)…' is git's way to leave a folder out, as the "!" in the filter.
+          if ! git diff --quiet "$GITHUB_SHA" "$NEWEST" -- \
+              aufgabe-3/fault-reports ':(exclude)aufgabe-3/fault-reports/tests' .github/workflows/ci.yml; then
             echo "Not deployed: the app or this workflow differs from main (now at $NEWEST), or the comparison failed (see above)." >&2
             echo "The run of the last commit that changed them deploys the newest version; if its Deploy was cancelled, re-run that job." >&2
             exit 1
