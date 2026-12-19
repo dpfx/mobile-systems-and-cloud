@@ -433,20 +433,37 @@ class EvaluateAiTest extends TestCase
         $this->assertStringContainsString('| Every run of an injection case got the expected priority | failed (1 of 2) |', $this->summary());
     }
 
-    public function test_min_expected_must_be_a_whole_number_up_to_the_number_of_runs(): void
+    public function test_min_expected_must_be_a_whole_number_up_to_cases_times_runs(): void
     {
         $this->writeTestset([$this->case('a', 'high')]);
         // One answer is queued, so an attempted request would be recorded.
         $this->fakeClaude([$this->claudeSuggestion()]);
 
-        foreach (['4', '-1', '2.5', 'abc', ''] as $value) {
+        // null: the option given without a value (review E1).
+        foreach (['4', '-1', '2.5', 'abc', '', null] as $value) {
             $this->evaluate(['--yes' => true, '--min-expected' => $value])
-                ->expectsOutputToContain('--min-expected must be a whole number from 0 to 3 (the number of runs).')
+                ->expectsOutputToContain('--min-expected must be a whole number from 0 to 3 (cases × runs).')
                 ->assertFailed();
         }
         $this->assertSame([], $this->claudeRequests);
 
-        $this->evaluate(['--min-expected' => '3'])->expectsOutputToContain('Nothing was sent')->assertSuccessful();
+        // The plan names the checks, so a run without --yes shows them (review E1).
+        $this->evaluate(['--min-expected' => '3', '--strict' => true])
+            ->expectsOutputToContain('Checks: --strict, --min-expected=3 (of 3 runs).')
+            ->expectsOutputToContain('Nothing was sent')
+            ->assertSuccessful();
+        $this->evaluate()->expectsOutputToContain('Checks: none.')->assertSuccessful();
+    }
+
+    public function test_the_label_says_run_for_one_run(): void
+    {
+        // Review E8.
+        $this->writeTestset([$this->case('a', 'high')]);
+        $this->fakeClaude([$this->claudeSuggestion('high')]);
+
+        $this->evaluate(['--runs' => 1, '--yes' => true, '--min-expected' => 1])->assertSuccessful();
+
+        $this->assertStringContainsString('| At least 1 run got the expected priority | passed (1 of 1) |', $this->summary());
     }
 
     /**

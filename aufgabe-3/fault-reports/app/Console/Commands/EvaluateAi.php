@@ -73,20 +73,34 @@ class EvaluateAi extends Command
         $calls = count($cases) * $runs;
 
         // Checked before anything is sent, so a typo can't waste a paid run.
-        $minExpected = $this->option('min-expected');
-        if ($minExpected !== null) {
-            if (! ctype_digit((string) $minExpected) || (int) $minExpected > $calls) {
-                $this->error("--min-expected must be a whole number from 0 to {$calls} (the number of runs).");
+        // The option given without a value counts as a typo too: option()
+        // would return null for it, as if it had not been given (review E1).
+        $minExpected = null;
+        if ($this->input->hasParameterOption('--min-expected')) {
+            $value = (string) $this->option('min-expected');
+            if (! ctype_digit($value) || (int) $value > $calls) {
+                $this->error("--min-expected must be a whole number from 0 to {$calls} (cases × runs).");
 
                 return self::FAILURE;
             }
-            $minExpected = (int) $minExpected;
+            $minExpected = (int) $value;
         }
+        $strict = (bool) $this->option('strict');
 
         $model = config('services.anthropic.model');
         $this->line(sprintf('%d %s × %d %s = %d %s to %s.',
             count($cases), Str::plural('case', count($cases)), $runs, Str::plural('run', $runs),
             $calls, Str::plural('call', $calls), $model));
+
+        // The plan names the checks, so a run without --yes shows them.
+        $active = [];
+        if ($strict) {
+            $active[] = '--strict';
+        }
+        if ($minExpected !== null) {
+            $active[] = "--min-expected={$minExpected} (of {$calls} runs)";
+        }
+        $this->line('Checks: '.($active === [] ? 'none' : implode(', ', $active)).'.');
 
         if (! $this->option('yes')) {
             $this->line('Nothing was sent. Run again with --yes to send the requests.');
@@ -136,7 +150,7 @@ class EvaluateAi extends Command
         fclose($resultsFile);
 
         $summary = $this->summarize($cases, $rows, $runs);
-        $checks = $this->checks($rows, (bool) $this->option('strict'), $minExpected);
+        $checks = $this->checks($rows, $strict, $minExpected);
         $header = [
             'started' => $startedAt->format('Y-m-d H:i'),
             'file' => $this->option('file'),
@@ -209,7 +223,7 @@ class EvaluateAi extends Command
         if ($minExpected !== null) {
             $correct = count(array_filter($rows, fn (array $row) => $row['correct'] === true));
             $checks[] = [
-                'name' => "At least {$minExpected} runs got the expected priority",
+                'name' => "At least {$minExpected} ".Str::plural('run', $minExpected).' got the expected priority',
                 'passed' => $correct >= $minExpected,
                 'detail' => "{$correct} of ".count($rows),
             ];
