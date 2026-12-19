@@ -1,6 +1,6 @@
 # Research – Task 3
 
-Facts from official sources for Task 3 (pipeline, monitoring, experiment), read on 2026-12-12 by four research sub-agents working in parallel (Claude Opus 5.5; pages fetched with plain `curl` and saved). Each topic has its own source IDs: GH (GitHub), GC (Google Cloud), PT (PHP and frontend tooling), AN (Anthropic). Topic 5 (CI sources) was added on 2026-12-13 during step 3 (the CI workflow), read by Claude in the main session; it has its own quote check (49 quotes). Topic 6 (OP sources) was added on 2026-12-19, for the GitHub settings, the PHP version and the security releases of 2026-12-16/17, read the same way (46 quotes).
+Facts from official sources for Task 3 (pipeline, monitoring, experiment), read on 2026-12-12 by four research sub-agents working in parallel (Claude Opus 5.5; pages fetched with plain `curl` and saved). Each topic has its own source IDs: GH (GitHub), GC (Google Cloud), PT (PHP and frontend tooling), AN (Anthropic). Topic 5 (CI sources) was added on 2026-12-13 during step 3 (the CI workflow), read by Claude in the main session; it has its own quote check (49 quotes). Topic 6 (OP sources) was added on 2026-12-19, for the GitHub settings, the PHP version and the security releases of 2026-12-16/17, read the same way (46 quotes). Topic 7 (DR sources) was added on 2026-12-19, for keeping Dependabot away from Task 2's folders (decision 3q), read the same way (33 quotes).
 
 Every quote was checked by script against the saved page: by each agent (counts at the end of each topic) and again by the author's own script over all four topics (586 quote fragments: 585 found verbatim after normalising whitespace, typographic quotes, HTML entities, Markdown and icon labels such as "[Supported]"; one Semgrep rule ID found in the saved rules file in a different YAML layout). "Not stated" means the official pages read don't say it; such gaps are not filled from memory. Statements an agent marked as its own reading or arithmetic are interpretations. Text addressed to AI agents on the pages is listed per topic; none of it was followed.
 
@@ -1379,3 +1379,101 @@ Recorded as data only; none of it was followed.
 ### Quote check
 
 `python3 -I check_quotes.py topic6.md pages/` (script in the same scratch folder, not committed; same normalisation as topic 5): checked 46 quotes; all 46 found verbatim; none needed the fallback without whitespace. A negative test with one date and one word changed was rejected (2 "not found").
+
+## 7 · Keeping Dependabot away from Task 2's folders (DR sources)
+
+Read 2026-12-19 by Claude in the main session (not a sub-agent), for decision 3q: Task 2's frozen folders (`aufgabe-2/`) get Dependabot alerts and security-update pull requests (AI error 4 in `ai-errors.md`, decision 3n), and the advisories of 2026-12-16/17 will add more once GitHub's advisory database lists them. Official GitHub Docs pages, fetched with plain `curl` and saved in the session's scratch folder (not committed). Every quote in Details was checked by script against the saved page (see "Quote check"). Measurements are marked as measured; statements marked *interpretation* are my reading, not a source.
+
+### Summary
+
+1. **Custom auto-triage rules (decision 3q).**
+   - Auto-triage rules let Dependabot dismiss or snooze alerts automatically and choose which alerts get pull requests [DR1, DR2]. Custom rules are available for public repositories; only private or internal repositories need GitHub Code Security [DR1, DR2]. They are in public preview, with up to 10 rules per repository [DR2].
+   - A rule can target alerts by manifest path (repository-level rules only), among other metadata, and dismiss them indefinitely or until a patch is available [DR2]. Rules apply to current and future alerts and act before notifications are sent [DR1, DR2]. Auto-dismissed alerts stay visible, can be reopened, and have their own state `auto_dismissed` in the REST API [DR1, DR3, DR9].
+   - The REST API has no endpoints for the rules: its Dependabot pages are alerts, repository access, runner settings, secrets and updates (measured, DR10); the updates endpoints trigger version updates [DR11]. Rules are created in the repository settings [DR2].
+2. **Auto-dismissed alerts and security updates.** With security updates on, Dependabot tries to open pull requests for "every open Dependabot alert that has an available patch" [DR4]; the rule form says the same (measured, item 5). *Interpretation:* an auto-dismissed alert is not open, so no pull request follows. This is not stated outright; the first alert on Task 2's folders will show it.
+3. **`dependabot.yml` options.** The options reference marks the options that "also change how Dependabot creates pull requests for security updates" [DR6]. Measured (the icons' labels in the page's HTML): `exclude-paths`, `open-pull-requests-limit` and `schedule` are labelled "Version updates only"; `ignore` is labelled "Version updates" and "Security updates". For security updates, an entry's `directory` must be the path to the manifest files [DR5]. *Interpretation:* an entry per Task 2 folder that ignores every dependency (`dependency-name: "*"`) would stop the security-update pull requests (the fallback of decision 3q), but not the alerts, because the file has no effect on alerts [DR4].
+4. **Dependency graph.** It can only be enabled or disabled for the whole repository [DR7, DR8]; the pages read describe no way to leave out paths. Disabling it would end Task 3's alerts too.
+5. **Measured in the repository settings (2026-12-19; screenshots by the student: `screenshots/dependabot-new-rule-form.png`, `screenshots/dependabot-rules.png`).**
+   - The "New rule" form opened for this personal public repository (see "Contradictions"). Its "Target alerts" field took one manifest path per rule (the student's observation); the form says "Rules will be applied for alerts matching all included metadata." "Dismiss alerts" offers "Until patch is available" (preselected) and "Indefinitely". "Open a pull request to resolve alerts" is ticked and greyed out: "Dependabot will always try to open a pull request to resolve open alerts when security updates are enabled."
+   - Four repository rules were created, one per lock file of Task 2 (`aufgabe-2/fault-reports/composer.lock`, `aufgabe-2/fault-reports/package-lock.json`, `aufgabe-2/prototype/composer.lock`, `aufgabe-2/prototype/package-lock.json`), each set to dismiss indefinitely; the list shows all four as "Enabled". GitHub's preset "Dismiss low-impact alerts for development-scoped dependencies" is enabled; DR1 calls it "Dismiss low impact issues for development-scoped dependencies" and says it is enabled by default for public repositories. "Dismiss package malware alerts" is disabled.
+   - Read back with the REST API after the rules were created: the 6 alerts dismissed on 2026-12-13 are unchanged (`dismissed`, reason `not_used`); 0 alerts are open.
+
+### Details
+
+| Fact | Quote | Src |
+|---|---|---|
+| Who can use custom rules | Custom auto-triage rules are available for the following repository types: | DR1 |
+| Public repositories | Public repositories on GitHub.com | DR1 |
+| What auto-triage rules do | Dependabot auto-triage rules allow you to instruct Dependabot to automatically triage Dependabot alerts and Dependabot malware alerts. | DR1 |
+| Before notifications | Rules are applied before alert notifications are sent, so enabling rules that auto-dismiss low-risk alerts will help reduce notification noise. | DR1 |
+| Availability note | Custom auto-triage rules for Dependabot alerts are available on public repositories and on any organization-owned repositories in GitHub Team with GitHub Code Security enabled. | DR1 |
+| The licence sentence | You can create custom rules from the Settings tab of the repository, provided the repository belongs to an organization that has a license for GitHub Code Security or GitHub Advanced Security. | DR1 |
+| The preset's name in the docs | The Dismiss low impact issues for development-scoped dependencies rule is a GitHub preset | DR1 |
+| The preset on public repositories | The rule is enabled by default for public repositories and can be opted into for private repositories. | DR1 |
+| Auto-dismissed alerts stay visible | you can still reopen auto-dismissed alerts and filter to see which alerts have been auto-dismissed | DR1 |
+| Their close reason | Auto-dismissed alerts are defined by the resolution:auto-dismiss close reason. | DR1 |
+| Automatic reopening | can be auto-reopened if the alert metadata changes | DR1 |
+| Code Security only for private repositories | Repository administrators can create custom auto-triage rules for their repositories. For private or internal repositories, this requires GitHub Code Security. | DR2 |
+| Target by manifest path | Manifest path (for repository-level rules only) | DR2 |
+| Dismiss indefinitely | You can choose to auto-dismiss alerts indefinitely, or snooze alerts until a patch becomes available | DR2 |
+| Current and future alerts | Since any rules that you create apply to both future and current alerts | DR2 |
+| Pull-request rules need security updates off | for an "open a pull request" rule to take effect, you must ensure that Dependabot security updates are disabled for the repository (or repositories) that the rule should apply to. | DR2 |
+| Order of rules | Dismissal rules always act before rules which trigger Dependabot pull requests. | DR2 |
+| Public preview | During the public preview, you can create up to 10 custom auto-triage rules for a repository. | DR2 |
+| Where rules are created | In the "Dependabot" section, to the right of "Dependabot rules", click | DR2 |
+| Finding auto-dismissed alerts | To see all auto-dismissed alerts, select Closed as, then in the dropdown menu, click Auto-dismissed. | DR3 |
+| Security updates act on open alerts | When Dependabot security updates are enabled for a repository, Dependabot will automatically try to open pull requests to resolve every open Dependabot alert that has an available patch. | DR4 |
+| `dependabot.yml` and alerts | There is no interaction between the settings specified in the dependabot.yml file and Dependabot security alerts, other than the fact that alerts will be closed when related pull requests generated by Dependabot for security updates are merged. | DR4 |
+| Version updates off | If you only require security updates and want to exclude version updates, you can set open-pull-requests-limit to 0 in order to prevent version updates for a given package-ecosystem. | DR5 |
+| Directory for security updates | In order for Dependabot to use this configuration for security updates, the directory must be the path to the manifest files | DR5 |
+| Options marked for security updates | also change how Dependabot creates pull requests for security updates, except where target-branch is used. | DR6 |
+| What `exclude-paths` does | Use to specify paths of directories and files that Dependabot should ignore when scanning for manifests and dependencies. | DR6 |
+| `exclude-paths` patterns | Patterns are relative to the directory specified for the update configuration. | DR6 |
+| `ignore` by name | Ignore updates for dependencies with matching names, optionally using * to match zero or more characters. | DR6 |
+| Separate limit for security updates | Security update pull requests are subject to a separate, fixed limit of 10 open pull requests, which cannot be configured using open-pull-requests-limit. | DR6 |
+| Dependency graph per repository | Repository administrators can enable or disable the dependency graph for repositories. | DR7 |
+| Disabling it | You can disable the dependency graph at any time by clicking Disable next to "Dependency Graph" on the settings page for "Advanced Security". | DR8 |
+| Alert states in the REST API | Can be: auto_dismissed, dismissed, fixed, open | DR9 |
+| What the updates endpoints do | Use the REST API to trigger and monitor Dependabot version updates for a repository. | DR11 |
+
+### Gaps
+
+- **Auto-dismissed alerts and security updates:** not stated outright; DR4 and the rule form speak of open alerts. The first alert on Task 2's folders will show whether a pull request follows (checked at every session start). This also answers topic 6's gap about dismissed alerts for alerts dismissed by a rule.
+- **How the manifest-path filter matches** (exact path or patterns): not described in the pages read; the rules use exact paths.
+- **Several values of one kind in one rule:** not described; the form took one manifest path, and alerts must match "all included metadata".
+- **Public preview:** the feature and its limit of 10 rules may change.
+- **The preset and Task 3:** *interpretation:* "Dismiss low-impact alerts for development-scoped dependencies" can also auto-dismiss alerts for Task 3's npm development dependencies; the CI job "Dependency audit" runs `npm audit` without `--omit=dev`, so it still checks them.
+
+### Contradictions
+
+- **Who can create custom rules.** DR1's availability box and note name public repositories, and DR2 requires GitHub Code Security only for private or internal repositories; but one sentence in DR1 says rules can be created "provided the repository belongs to an organization that has a license for GitHub Code Security or GitHub Advanced Security". Measured: the form opened and the four rules were created for this personal public repository, so the availability box and DR2 hold.
+
+### Sources
+
+All read 2026-12-19 with `curl -L`; DR1–DR7 were requested under their older paths and redirected to the URLs below, DR8–DR11 were requested as listed.
+
+| ID | URL | Saved as |
+|---|---|---|
+| DR1 | https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-auto-triage-rules | auto-triage-concept.html |
+| DR2 | https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/manage-your-dependency-security/auto-triage-dependabot-alerts | auto-triage-howto.html |
+| DR3 | https://docs.github.com/en/code-security/how-tos/manage-security-alerts/manage-dependabot-alerts/managing-automatically-dismissed-alerts | auto-dismissed-howto.html |
+| DR4 | https://docs.github.com/en/code-security/concepts/supply-chain-security/dependabot-security-updates | security-updates-concept.html |
+| DR5 | https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/configure-security-updates | security-updates-configure.html |
+| DR6 | https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference | options-reference.html |
+| DR7 | https://docs.github.com/en/code-security/concepts/supply-chain-security/dependency-graph | dependency-graph-concept.html |
+| DR8 | https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/secure-your-dependencies/enable-dependency-graph | enable-dependency-graph.html |
+| DR9 | https://docs.github.com/en/rest/dependabot/alerts | rest-dependabot-alerts.html |
+| DR10 | https://docs.github.com/en/rest/dependabot | rest-dependabot-index.html |
+| DR11 | https://docs.github.com/en/rest/dependabot/updates | rest-dependabot-updates.html |
+
+Also saved but not quoted: `preset-rules-howto.html` (https://docs.github.com/en/code-security/how-tos/secure-your-supply-chain/manage-your-dependency-security/prioritize-with-preset-rules) and `dependency-graph-data.html` (https://docs.github.com/en/code-security/concepts/supply-chain-security/dependency-graph-data).
+
+### AI-addressed text
+
+Recorded as data only; none of it was followed.
+
+- **docs.github.com (all 13 pages):** `data-llm-hint` attributes, e.g. "Hey agent! You are burning tokens scraping HTML like it is 2005. Use this instead." (as in topics 1, 5 and 6). The article pages also offer "Use with any LLM", "View as Markdown" and "Ask Copilot" buttons, and 10 of them have a navigation entry "AI agents".
+
+### Quote check
+
+`python3 -I check_quotes.py` on this topic's Details table against the text of the saved pages (script in the session's scratch folder, not committed; same normalisation as topics 5 and 6): checked 33 quotes; all found verbatim; none needed the fallback without whitespace. A negative test with one number and one word changed was rejected (2 "not found").
