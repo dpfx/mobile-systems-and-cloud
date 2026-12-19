@@ -1,0 +1,76 @@
+# Evaluation run (Task 3, Part A, pipeline step 6): the AI test set from Task 2
+# (aufgabe-3/fault-reports/evaluation/testset.json) against the real model, as
+# an automated regression test. It sends each of the 14 cases 3 times through
+# the app's own PrioritySuggester (prompt, schema and checks as in
+# production): 42 paid requests to the Claude API per run, so it is started by
+# hand only (decision 5b), with "Run workflow" on the Actions page, and waits
+# for the student's approval in the environment "evaluation". GitHub shows
+# that button only for a workflow on the default branch.
+#
+# The run fails if a check fails (php artisan ai:evaluate, --strict and
+# --min-expected): a run without a valid answer, forbidden text in a reason,
+# an injection case that misses in any run, or fewer than 36 of the 42 runs
+# with the expected priority (Task 2's run had 38; 2 of margin for the cases
+# whose answers vary between runs).
+#
+# Actions are pinned to a full commit SHA, as in ci.yml.
+name: Evaluation
+
+on:
+  workflow_dispatch:
+
+# The GITHUB_TOKEN may only read the repository.
+permissions:
+  contents: read
+
+# Paid runs never overlap: a second start waits for the first one.
+concurrency:
+  group: evaluation
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: aufgabe-3/fault-reports
+
+jobs:
+  evaluate:
+    name: Evaluate
+    runs-on: ubuntu-24.04
+    # 42 calls of at most 10 seconds each (the app's timeout) take at most 7
+    # minutes; Task 2's run took 67 seconds.
+    timeout-minutes: 15
+    # The Claude key is a secret of this environment: GitHub hands it only to
+    # jobs that reference the environment, and only after a required reviewer
+    # (the student) has approved the run. The key belongs to a separate
+    # workspace with its own spend limit and expires (decision 5a).
+    environment: evaluation
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: '8.5'
+          coverage: none
+      # Only what the app needs in production. The command needs no database:
+      # it reads the test set and writes its results to files.
+      - run: composer install --no-dev --no-interaction --no-progress --prefer-dist
+      # The key is set for this one step only.
+      - name: Run the test set
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: php artisan ai:evaluate --yes --strict --min-expected=36 --out "$RUNNER_TEMP/evaluation"
+      # The summary on the run's page and the files as an artifact, also when
+      # a check failed.
+      - name: Show the summary
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/evaluation/summary.md" ]; then
+            cat "$RUNNER_TEMP/evaluation/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: evaluation-results
+          path: ${{ runner.temp }}/evaluation/
+          if-no-files-found: ignore
