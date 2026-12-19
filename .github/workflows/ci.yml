@@ -9,11 +9,14 @@
 # digest, each with its version as a comment. Dependabot proposes updates for
 # the actions (.github/dependabot.yml), but it doesn't read the images used
 # here (the postgres service and the semgrep and gitleaks containers): those
-# are updated by hand. Facts behind the choices: aufgabe-3/docs/research.md.
+# are updated by hand. Not pinned: the Google Cloud CLI that setup-gcloud
+# installs in the job Deploy is Google's latest release at run time. Facts
+# behind the choices: aufgabe-3/docs/research.md.
 #
-# The job names are the required status checks of the ruleset on main, so
-# they stay short and stable; the details are in the comments. Every job stops
-# after 15 minutes (GitHub's default is 360) if something hangs.
+# The names of the check jobs are the required status checks of the ruleset
+# on main, so they stay short and stable; the details are in the comments.
+# Every job stops after 15 minutes (GitHub's default is 360) if something
+# hangs.
 name: CI
 
 on:
@@ -28,9 +31,9 @@ permissions:
   contents: read
 
 # On a pull request, a newer push cancels the run that is still going (the
-# group: workflow and branch). A push to main gets a group of its own (the
-# commit), so runs on main neither cancel nor wait for each other; the Deploy
-# job has its own group below.
+# group: workflow and pull request). A push to main gets a group of its own
+# (the commit), so runs on main neither cancel nor wait for each other; the
+# Deploy job has its own group below.
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -205,8 +208,8 @@ jobs:
       - run: npm audit
 
   # Step 4 (first half): the production image is built from the same
-  # Dockerfile as for a deployment. It is pushed to the registry only from
-  # main, by the job Deploy below (step 5).
+  # Dockerfile as for a deployment. This image is not kept: on main, the job
+  # Deploy below builds and pushes its own (step 5).
   build:
     name: Container image
     runs-on: ubuntu-24.04
@@ -217,7 +220,8 @@ jobs:
           persist-credentials: false
       - run: docker build --platform=linux/amd64 --provenance=false -t fault-reports:ci .
 
-  # Step 5: Continuous Delivery to Cloud Run (decisions 4a-4f, step 5 1-5).
+  # Step 5: Continuous Delivery to Cloud Run (decisions 4a-4f in
+  # aufgabe-3/CLAUDE.md).
   # Runs only for a push to main, after every check above has passed, and only
   # after the student has approved it in the environment "production"
   # (required reviewer). Only jobs in that environment get Google credentials:
@@ -263,11 +267,17 @@ jobs:
             exit 1
           fi
       # Workload Identity Federation: no key. GitHub's token is exchanged for
-      # a short-lived token of the service account github-deploy, which may
-      # only push to the registry and update the job and the service
-      # (decision 4d). Provider and account in plain text (decision 4f).
+      # a short-lived token of the service account github-deploy (decision
+      # 4d). It can push to the registry and change, run and delete the job
+      # and the service, which includes deploying any image under their two
+      # runtime accounts and so reaching their secrets; it cannot change IAM
+      # policies or act as any account but those two. What limits it: only this
+      # repository, main and the approved environment get the token
+      # (decision 4c), and every action in this job is pinned to a commit.
+      # Project, provider and account in plain text (decision 4f).
       - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
         with:
+          project_id: free-fault-report-app
           workload_identity_provider: projects/925679178893/locations/global/workloadIdentityPools/github/providers/mobile-systems-and-cloud
           service_account: github-deploy@free-fault-report-app.iam.gserviceaccount.com
       - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
