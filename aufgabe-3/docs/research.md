@@ -1,6 +1,6 @@
 # Research – Task 3
 
-Facts from official sources for Task 3 (pipeline, monitoring, experiment), read on 2026-12-12 by four research sub-agents working in parallel (Claude Opus 5.5; pages fetched with plain `curl` and saved). Each topic has its own source IDs: GH (GitHub), GC (Google Cloud), PT (PHP and frontend tooling), AN (Anthropic). Topic 5 (CI sources) was added on 2026-12-13 during step 3 (the CI workflow), read by Claude in the main session; it has its own quote check (49 quotes).
+Facts from official sources for Task 3 (pipeline, monitoring, experiment), read on 2026-12-12 by four research sub-agents working in parallel (Claude Opus 5.5; pages fetched with plain `curl` and saved). Each topic has its own source IDs: GH (GitHub), GC (Google Cloud), PT (PHP and frontend tooling), AN (Anthropic). Topic 5 (CI sources) was added on 2026-12-13 during step 3 (the CI workflow), read by Claude in the main session; it has its own quote check (49 quotes). Topic 6 (OP sources) was added on 2026-12-19, for the GitHub settings, the PHP version and the security releases of 2026-12-16/17, read the same way (46 quotes).
 
 Every quote was checked by script against the saved page: by each agent (counts at the end of each topic) and again by the author's own script over all four topics (586 quote fragments: 585 found verbatim after normalising whitespace, typographic quotes, HTML entities, Markdown and icon labels such as "[Supported]"; one Semgrep rule ID found in the saved rules file in a different YAML layout). "Not stated" means the official pages read don't say it; such gaps are not filled from memory. Statements an agent marked as its own reading or arithmetic are interpretations. Text addressed to AI agents on the pages is listed per topic; none of it was followed.
 
@@ -1246,3 +1246,136 @@ Recorded as data only; none of it was followed.
 ### Quote check
 
 `python3 -I check_quotes.py topic5.md pages/` (script in the same scratch folder, not committed): checked 49 quotes; all 49 found verbatim after normalisation (HTML turned into text, Markdown links and code marks removed, typographic quotes made plain, whitespace collapsed); none needed the fallback without whitespace. A negative test with one number and one word changed was rejected: the changed number as "not found"; the changed word ("type hints" for "typehints") passed only the whitespace-free fallback, which the script reports separately.
+
+## 6 · Running the pipeline: GitHub settings, PHP versions, dependency advisories (OP sources)
+
+Read 2026-12-19 by Claude in the main session (not a sub-agent), for the GitHub settings and the PHP version of step 3 (decisions 3h–3l) and for the security releases of 2026-12-16/17. Official docs, official repositories and the official registries (php.net, Packagist, GitHub's advisory API); pages fetched with plain `curl` or `gh api` and saved in the session's scratch folder (not committed). Every quote in Details was checked by script against the saved page (see "Quote check"). Measurements are marked as measured; statements marked *interpretation* are my reading, not a source.
+
+### Summary
+
+1. **Ruleset on `main` (decisions 3h–3k).**
+   - Strict required checks, a branch up to date with the base branch, are "the default behavior for required status checks"; the loose mode "increases the possibility of incompatible changes" [OP1]. A required check can name the app that must report it [OP1].
+   - With more than one merge method allowed, people choose one when they merge [OP2]; the REST API also lets a ruleset limit the methods (`allowed_merge_methods`) [OP3]. Further REST fields used: `integration_id`, `strict_required_status_checks_policy`, `~DEFAULT_BRANCH` [OP3].
+   - Measured (2026-12-13): ruleset "Protect main" (ID 29414449) read back with `current_user_can_bypass: never`; the 7 CI jobs report as app 15368 (`github-actions`, from the check runs of `main`).
+2. **PHP version (decision 3l).**
+   - php.net: 8.3 has security support only since 31 Dec 2025, until 31 Dec 2027; 8.5 has active support until 31 Dec 2027 and security support until 31 Dec 2029; 8.6 was released on 19 Nov 2026 [OP4]. Laravel 13 supports PHP 8.3–8.6 [OP5].
+   - Composer's `config.platform` makes Composer resolve packages for a given PHP version, with the warning that the real platform is then not checked; `check-platform-reqs` checks the real platform and ignores `config.platform` [OP6, OP7]. Dependabot's Composer resolver reads the platform PHP from `composer.json` [OP8] (*interpretation* of its source: it then proposes only packages for that version).
+   - Measured (2026-12-13): `composer prohibits php 8.5.0` and `8.6.0` found no installed package that excludes them; Ondřej Surý's PPA (Launchpad API) had `php8.5-pcov` 1.0.12 and `php8.5-xdebug` 3.5.3 for Ubuntu 24.04, but no PCOV or Xdebug for 8.6; the official images `php:8.5-apache-trixie` and `php:8.6-apache-trixie` exist.
+3. **Dependabot in practice.**
+   - Pull-request commands: `@dependabot rebase`, `@dependabot ignore this major version`, `@dependabot unignore DEPENDENCY_NAME` [OP9].
+   - The dependency graph reads lock files, which "enable Dependabot to find vulnerable versions in both direct and indirect dependencies"; Composer's recommended file is `composer.lock` [OP10].
+   - Assessed alerts can be dismissed with a reason and a comment and reopened later [OP11]. `exclude-paths` patterns are "relative to the directory specified for the update configuration" [OP12] (*interpretation:* a folder without an entry in `dependabot.yml`, like Task 2's, can't be excluded with it).
+   - Measured (2026-12-13): about a minute after security updates were switched on, Dependabot opened pull requests #6–#8 on Task 2's frozen folders; after they were closed it replied "OK, I won't notify you again about this release, but will get in touch when a new version is available." (AI error 4 in `ai-errors.md`).
+4. **PHPUnit 13 (Dependabot #3, decision 3m).** Measured: on PHP 8.3, CI failed with "phpunit/phpunit 13.5.2 requires php >=8.4.1" (run 49114496042); on PHP 8.5 all checks passed. Infection 0.35.16 tests itself with PHPUnit `^12.5.29` [OP13]; whether it supports PHPUnit 13 is not stated.
+5. **Security releases of 2026-12-16/17.**
+   - PHP 8.3.38 and 8.5.14 (17 Dec 2026, tagged security) [OP14, OP15] fix, among others, two critical bugs in PHP's Apache module [OP16, OP17, OP18]. Production then ran PHP 8.3.37 as an Apache module; it was rebuilt with 8.3.38 the same day (measured below).
+   - Symfony 7.4.27 [OP21] and Guzzle 8.8.1 [OP20] fix 26 advisories that were published on 2026-12-16/17 against the locked versions (27 entries in `composer audit`, as one advisory concerns two packages). The CI's `composer audit` blocked pull request #9 first; GitHub showed no Dependabot alert for them at that time (measured).
+   - The `FileBag` advisory [OP19] names `Request::createFromGlobals()`, which Laravel's `Request::capture()` calls for every request [OP22] (*interpretation:* it applied to Task 2's app in production). The Guzzle advisory needs PHP workers on the CLI, like RoadRunner [OP20] (*interpretation:* not our Apache setup). The other advisories need Symfony features the app doesn't use (assessment in the step 3 notes; `git grep` at `70b6b89`).
+6. **Measured deployments (2026-12-19).** Revision `fault-reports-00007-bkx`: Task 2's unchanged app rebuilt with PHP 8.3.38. Revision `fault-reports-00008-pn7`: Task 3's app (`app:a07f11b`, PHP 8.5.14, Symfony 7.4.27), because of the `FileBag` advisory; `/up` 200, migrations "Nothing to migrate.".
+
+### Details
+
+| Fact | Quote | Src |
+|---|---|---|
+| Strict is the default | This is the default behavior for required status checks. | OP1 |
+| What strict means | The topic branch must be up to date with the base branch before merging. | OP1 |
+| What loose risks | This increases the possibility of incompatible changes. | OP1 |
+| Expected source of a check | you can select an app as the expected source of status updates | OP1 |
+| A pull request without approval | The pull request doesn't necessarily have to be approved, but it must be opened. | OP1 |
+| Several merge methods | If you select more than one merge method, collaborators can choose which type of merge commit to use when they merge a pull request. | OP2 |
+| Ruleset field for merge methods | Array of allowed merge methods. | OP3 |
+| Ruleset field for the source app | The optional integration ID that this status check must originate from. | OP3 |
+| Ruleset field for strict | Whether pull requests targeting a matching branch must be tested with the latest code. | OP3 |
+| Default branch in a ruleset | Also accepts ~DEFAULT_BRANCH to include the default branch | OP3 |
+| PHP 8.3 support | 8.3 23 Nov 2023 3 years ago 31 Dec 2025 11 months ago 31 Dec 2027 in 1 year | OP4 |
+| PHP 8.5 support | 8.5 20 Nov 2025 1 year ago 31 Dec 2027 in 1 year 31 Dec 2029 in 3 years | OP4 |
+| PHP 8.6 release | 8.6 19 Nov 2026 | OP4 |
+| Laravel 13's PHP versions | 13 8.3 - 8.6 March 17th, 2026 | OP5 |
+| Composer platform setting | Lets you fake platform packages (PHP and extensions) so that you can emulate a production env or define your target platform in the config. | OP6 |
+| What it guarantees | This will make sure that no package requiring more than PHP 7.0.3 can be installed regardless of the actual PHP version you run locally. | OP6 |
+| Its caveat | However it also means the dependencies are not checked correctly anymore | OP6 |
+| Composer's recommendation | Therefore if you use this it is recommended, and safer, to also run the check-platform-reqs command as part of your deployment strategy. | OP6 |
+| check-platform-reqs checks the real platform | Unlike update/install, this command will ignore config.platform settings and check the real platform packages so you can be certain you have the required platform dependencies. | OP7 |
+| Its `--no-dev` option | --no-dev: Disables checking of require-dev packages requirements. | OP7 |
+| A temporary constraint for one update | --with: Temporary version constraint to add, e.g. foo/bar:1.0.0 or foo/bar=1.0.0 | OP7 |
+| Dependabot reads the platform PHP | platform_php = Helpers.capture_platform_php(manifest_document) | OP8 |
+| Rebase command | @dependabot rebase Rebases the pull request. | OP9 |
+| Ignore a major version | @dependabot ignore this major version Closes the pull request and prevents Dependabot from creating any more pull requests for this major version (unless you reopen the pull request or upgrade to this major version yourself). | OP9 |
+| Undo an ignore | @dependabot unignore DEPENDENCY_NAME Closes the current pull request, clears all ignore conditions stored for the dependency, then opens a new pull request that includes available updates for the specified dependency. | OP9 |
+| Lock files cover indirect dependencies | These files lock the package versions to those included in the build and enable Dependabot to find vulnerable versions in both direct and indirect dependencies. | OP10 |
+| Composer's recommended file | Composer PHP composer.lock composer.json | OP10 |
+| Dismissing assessed alerts | Dismissing alerts that you have already assessed makes it easier to triage new alerts as they appear. | OP11 |
+| Dismissed alerts can be reopened | Unfixed dismissed alerts can be reopened later. | OP11 |
+| The dismissal comment | The dismissal comment will be added to the alert timeline and can be used as justification during auditing and reporting. | OP11 |
+| What `exclude-paths` does | Use to specify paths of directories and files that Dependabot should ignore when scanning for manifests and dependencies. | OP12 |
+| Relative to the entry | Patterns are relative to the directory specified for the update configuration. | OP12 |
+| Infection's own PHPUnit | "phpunit/phpunit": "^12.5.29" | OP13 |
+| PHP 8.3.38 | {"8.3.38":{"announcement":true,"tags":["security"],"date":"17 Dec 2026" | OP14 |
+| PHP 8.5.14 | "8.5.14" | OP15 |
+| Apache module fix 1 | Fixed GHSA-6mvj-rw88-vq2q (PHP Apache module use-after-free during internal redirects). | OP16 |
+| Apache module fix 2 | Fixed GHSA-q3c8-9r63-7m6r (PHP Apache module memory corruption after an included script is aborted). | OP16 |
+| Severity of fix 1 | "severity":"critical" | OP17 |
+| Severity of fix 2 | "severity":"critical" | OP18 |
+| The `FileBag` bug | A crafted body can make PHP build an entry that misses some of the file keys. | OP19 |
+| Its effect | One of them could look like a complete file record, and became an `UploadedFile` with a path chosen by the client. | OP19 |
+| Its effect in `createFromGlobals()` | `Request::createFromGlobals()` throws when the path doesn't exist, which tells whether a file exists on the server. With an `ftp://` URL as path, it opens a connection to any host. | OP19 |
+| The Guzzle bug needs CLI workers | Application servers that run PHP workers on the CLI, such as RoadRunner, copy request headers into `$_SERVER` | OP20 |
+| Guzzle's fixed versions | The issue is fixed in `7.19.1` and `8.8.1`. | OP20 |
+| Symfony 7.4.27 exists | "version":"v7.4.27","version_normalized":"7.4.27.0" | OP21 |
+| Laravel builds each request through Symfony | return static::createFromBase(SymfonyRequest::createFromGlobals()); | OP22 |
+
+### Gaps
+
+- **Dependabot's `ignore` and new digests:** whether the `ignore` of minor and major `php`/`node` versions still lets digest updates through (review R4) is still open; the PHP 8.5.14 digest was pinned by hand (pull request #9).
+- **Dismissed alerts and security updates:** whether a dismissal also stops the security-update pull request is not stated [OP11].
+- **Infection and PHPUnit 13:** not stated [OP13]; to be tested in Part C before Dependabot #3 is merged or closed.
+- **`FileBag` in our setup:** applicability is my reading of the advisory and Laravel's source; it was not tested.
+- **`{exception}` in log messages (GHSA-2hvp-j574-xwc3):** the advisory is about Symfony's `ErrorListener` and `ErrorHandler`, which Laravel doesn't use; whether Laravel's own exception handler has a similar effect was not assessed.
+- **php.net's support table** prints relative times ("in 1 year") next to the dates; the quotes are as read on 2026-12-19.
+
+### Contradictions
+
+None found between the sources read. One expectation was overtaken: on 2026-12-13, PHP 8.3.37 was the newest 8.3 release (topic 5 and the production re-check of that day); 8.3.38 followed on 17 Dec 2026 [OP14].
+
+### Sources
+
+All read 2026-12-19. GitHub repository files and advisories were fetched raw or with `gh api`; the links below are the public pages.
+
+| ID | URL | Saved as |
+|---|---|---|
+| OP1 | https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets | gh-available-rules-for-rulesets.html |
+| OP2 | https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/configuring-commit-squashing-for-pull-requests | gh-configure-commit-squashing.html |
+| OP3 | https://docs.github.com/en/rest/repos/rules | gh-rest-repo-rules.html |
+| OP4 | https://www.php.net/supported-versions.php | php-supported-versions.html |
+| OP5 | https://laravel.com/docs/13.x/releases (redirects to https://laravel.com/php/docs/13.x/releases) | laravel-releases.html |
+| OP6 | https://getcomposer.org/doc/06-config.md (section `platform`) | composer-config.html |
+| OP7 | https://getcomposer.org/doc/03-cli.md (`check-platform-reqs`, `update --with`) | composer-cli.html |
+| OP8 | https://github.com/dependabot/dependabot-core/blob/main/composer/lib/dependabot/composer/update_checker/version_resolver.rb (`main` at `f34ccb459139`, 2026-12-19) | dependabot-composer-version_resolver.rb |
+| OP9 | https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-pull-request-comment-commands | gh-dependabot-pr-commands.html |
+| OP10 | https://docs.github.com/en/code-security/reference/supply-chain-security/dependency-graph-supported-package-ecosystems | gh-dependency-graph-ecosystems.html |
+| OP11 | https://docs.github.com/en/code-security/how-tos/manage-security-alerts/manage-dependabot-alerts/view-dependabot-alerts | gh-view-dependabot-alerts.html |
+| OP12 | https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference (`exclude-paths`) | gh-dependabot-options-reference.html |
+| OP13 | https://github.com/infection/infection/blob/0.35.16/composer.json (latest release, 2026-12-13) | infection-composer-0.35.16.json |
+| OP14 | https://www.php.net/releases/?json&version=8.3&max=3 | php-releases-8.3.json |
+| OP15 | https://www.php.net/releases/?json&version=8.5&max=2 | php-releases-8.5.json |
+| OP16 | https://www.php.net/ChangeLog-8.php#8.3.38 | php-changelog-8.html |
+| OP17 | https://github.com/php/php-src/security/advisories/GHSA-6mvj-rw88-vq2q | php-src-GHSA-6mvj-rw88-vq2q.json |
+| OP18 | https://github.com/php/php-src/security/advisories/GHSA-q3c8-9r63-7m6r | php-src-GHSA-q3c8-9r63-7m6r.json |
+| OP19 | https://github.com/symfony/symfony/security/advisories/GHSA-6gx6-v73q-47p5 | symfony-GHSA-6gx6-v73q-47p5.md |
+| OP20 | https://github.com/guzzle/guzzle/security/advisories/GHSA-jxpx-53gf-mvvw | guzzle-GHSA-jxpx-53gf-mvvw.md |
+| OP21 | https://repo.packagist.org/p2/symfony/http-foundation.json (Packagist's metadata API) | packagist-symfony-http-foundation.json |
+| OP22 | https://github.com/laravel/framework/blob/v13.46.0/src/Illuminate/Http/Request.php (the version in the lock file) | laravel-Request-v13.46.0.php |
+
+
+### AI-addressed text
+
+Recorded as data only; none of it was followed.
+
+- **docs.github.com (OP1, OP2, OP3):** `data-llm-hint` attributes, e.g. "Hey agent! You are burning tokens scraping HTML like it is 2005. Use this instead." (as in topics 1 and 5). The other GitHub pages (OP9–OP12) carry a navigation entry "AI agents"; OP11 describes assigning alerts to an AI agent in GitHub's interface.
+- **laravel.com (OP5):** a link to `llms.txt`.
+- **Symfony's `FileBag` advisory (OP19)** credits "the Anthropic OSS Scanner" among the reporters; not addressed to agents.
+- None found in php.net, getcomposer.org, Packagist, Dependabot's and Laravel's source, or Infection's `composer.json`.
+
+### Quote check
+
+`python3 -I check_quotes.py topic6.md pages/` (script in the same scratch folder, not committed; same normalisation as topic 5): checked 46 quotes; all 46 found verbatim; none needed the fallback without whitespace. A negative test with one date and one word changed was rejected (2 "not found").
