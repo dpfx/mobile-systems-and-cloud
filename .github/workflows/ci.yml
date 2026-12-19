@@ -233,7 +233,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: production
-    # Deployments wait for each other instead of cancelling (review R5).
+    # A running deployment is never cancelled (step 3 review R5). Of several
+    # waiting ones, GitHub keeps only the newest (its default queue), and the
+    # step "Deploy only the newest commit on main" stops any older one.
     concurrency:
       group: production
       cancel-in-progress: false
@@ -249,6 +251,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Runs on main start in parallel and GitHub doesn't guarantee their
+      # order, so an older commit could otherwise be deployed after a newer
+      # one (also by re-running an old run). Only the newest commit on main is
+      # deployed; a rollback is a revert pull request.
+      - name: Deploy only the newest commit on main
+        run: |
+          NEWEST=$(git ls-remote origin refs/heads/main | cut -f1)
+          if [ "$NEWEST" != "$GITHUB_SHA" ]; then
+            echo "main has moved on to $NEWEST; the run for that commit deploys it." >&2
+            exit 1
+          fi
       # Workload Identity Federation: no key. GitHub's token is exchanged for
       # a short-lived token of the service account github-deploy, which may
       # only push to the registry and update the job and the service
