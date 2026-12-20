@@ -1897,3 +1897,94 @@ Recorded as data only; none of it was followed. The docs.github.com pages carry 
 ### Quote check
 
 `python3 -I check_quotes.py` on this topic's Details table against the text of the saved pages (script in the session's scratch folder, not committed; same normalisation as topic 11): checked 18 quotes; all found verbatim; none needed the fallback without whitespace. A negative test with one number and one word changed was rejected (2 "not found").
+
+## 13 · Step 7: monitoring, alerts and kill switch (MO sources)
+
+Read 2026-12-20 by Claude in the main session (not a sub-agent), for step 7 (Part B; decisions 7a–7f) and the review of its pull request #28; measurements from that pull request, its deployment, the setup in Cloud Monitoring and the smoke test. Official sources only: Google Cloud's pricing page and documentation, and the help texts of the installed Google Cloud CLI (594.0.1); pages fetched with plain `curl` and saved in the session's scratch folder (not committed). Every quote in Details was checked by script against the saved page or help text (see "Quote check"). Measurements are marked as measured; statements marked *interpretation* are my reading, not a source.
+
+### Summary
+
+1. **Costs (decisions 7a, 7c, 7d).** Cloud Logging is free for the "First 50 GiB/project/month" [MO1]. Log-based metrics that we define are chargeable custom metrics [MO1], free for the "First 150 MiB per billing account" and then $0.2580 per MiB [MO1]. A point of a counter metric counts 8 bytes, a point of a distribution metric 80 bytes [MO1], and a log-based metric writes at most one point a minute per time series [MO2]. *Interpretation (worst case):* a time series written every minute for 31 days has 44,640 points, 0.34 MiB for a counter and 3.4 MiB for a distribution; the 4 metrics with the label combinations seen so far (one series each for "made", one for the test failures) stay far below 150 MiB. Cloud Run's own metrics are free, as metric data from Google Cloud "isn't chargeable" [MO1]. Alerting is not charged before September 2027 [MO1]. The pricing page lists no charge for dashboards (see Gaps).
+2. **What a log-based metric counts (decision 7a).** By default it counts every log entry the project receives, "regardless of any inclusion filters or exclusion filters" [MO2], so our EU log bucket doesn't matter; it needs billing on the project [MO2], which a Cloud Run project has. It writes once a minute per time series [MO2], the series can have zeros and gaps [MO2], and entries that arrive late "update the previously-written counts" [MO2]. A distribution metric keeps a histogram of the values, not the values themselves, and takes one value from each entry [MO3]. A metric counts only entries received after it was created [MO2]. **Measured (smoke test, 2026-12-20):** read at 13:20:44 UTC, about a minute after the last of 20 AI log lines, the minute points of `ai_suggestions` summed to 24; read again at 13:24:30, they had been rewritten with new interval boundaries and summed to 20, and summed by the API over the window, each of the 4 metrics counted 20 lines. *Interpretation:* values of the last two or three minutes can still change.
+3. **Alert conditions (decision 7d, review M1).** Missing-data handling needs a condition duration of at least 60 seconds [MO4]; the raw policies had 0 seconds, the merged ones have 60. A threshold condition supports only "greater than" and "less than" [MO4], so "at least 1" and "at least 3" are written as `> 0` and `> 2`.
+4. **Cloud Run's metrics (decisions 7a, 7d).** `request_count` counts the requests that reach the revision and leaves out those that don't reach a container instance [MO5]; its label `response_code_class` carries the class of the status code [MO5]. `request_latencies` is a distribution in milliseconds, `container/instance_count` counts instances by state [MO5]. All are sampled every 60 seconds and visible after up to 120 seconds [MO5]. *Interpretation:* the 5xx alert covers answers from the app's container, not requests Cloud Run turns away before.
+5. **Charts (review M4, M10).** A chart's alignment period can change with its time range, e.g. to 5 minutes for a day [MO6]; so the dashboard titles say "per interval", and requests are a rate. Google's dashboard examples write labels as `resource.label.zone` [MO7], its filter reference as `metric.labels.[KEY]` [MO8]; the dashboard keeps the examples' form (measured: accepted by `--validate-only` and by the created dashboard).
+6. **The gcloud commands (review M2, the alert test).** `gcloud monitoring policies update` with a file replaces the whole policy unless `--fields` is given, and `--set-notification-channels` replaces the channels [MO9]; the README's update command therefore sets the channel. Listing notification channels is not in gcloud's standard track [MO10] (measured), so the README uses `gcloud beta`. `gcloud logging write` writes to the resource type `global` unless told otherwise [MO11]; the alert test's entries were written as `cloud_run_revision` of the service, or the metric's filter would not have matched them. `gcloud monitoring dashboards create --validate-only` validates "without saving" [MO12]; measured: it printed "Created [...]" twice, and both times the project had 0 dashboards afterwards.
+7. **Measured: pull request #28, its deployment and the setup (2026-12-20).** Branch `monitoring/ai-metrics`: raw AI output `6a5f13a`, review fixes `e4380e4` (M1), `033c8a5` (M3, M9) and `eabf274` (M2, M4, M6, M7, M8), merged as `8ae56c1`; the pull-request run 50628523411 passed the 7 checks. The merge run 50628706174 deployed after the student's approval (2 min 17 s): revision `fault-reports-00017-vcd`, image `app:8ae56c1` (digest `e243d4eff339a4589f9449b7851c4db0419973b742c008cbdd00514835c4e1d3`), "Nothing to migrate.", configuration unchanged apart from the image. Then created with the README's commands and read back field by field against their files: the 4 log-based metrics, the 2 alert policies (each with the student's email channel, created in the Console) and the dashboard.
+8. **Measured: the smoke test and the alert test (2026-12-20).** AI switched on at 13:14:31 UTC; 20 suggestions as the test reporter (13:16:11–13:19:34): 20 answers, 0 errors, 18 with the expected priority; AI off at 13:19:43. The 20 log lines carry `duration_ms` from 687 to 1,760 ms (median 984.5) and 12,211 input and 1,283 output tokens, about $0.0019 at the prices of topic 12 [EV10]. Three test entries ("AI suggestion failed", case `alert_test`, marked as test) at 13:26:20–21; the metric counted them in the minute 13:26:06–13:27:06; the alert opened at 13:31:54 and emailed the student.
+
+### Details
+
+| Fact | Quote | Src |
+|---|---|---|
+| Logging, free | First 50 GiB/project/month | MO1 |
+| Metrics, free | First 150 MiB per billing account for metrics charged by bytes ingested | MO1 |
+| … then | $0.2580/MiB1: first 150–100,000 MiB | MO1 |
+| Our metrics are chargeable | User-defined logs-based metrics are a class of Cloud Monitoring custom metrics and are chargeable. | MO1 |
+| A counter point | For a scalar data type: 8 bytes for each data point written to a time series. User-defined logs-based counter metrics fall into this category. | MO1 |
+| A distribution point | For a distribution data type: 80 bytes for each data point written to a time series. | MO1 |
+| Cloud Run's metrics | Metric data from Google Cloud and Knative isn't chargeable. | MO1 |
+| Alerting | Starting no sooner than September 1, 2027, Cloud Monitoring will begin charging for alerting. | MO1 |
+| What is counted | By default, user-defined log-based metrics are calculated from all logs received by the Logging API for the Google Cloud project, regardless of any inclusion filters or exclusion filters that might apply to the Google Cloud project. | MO2 |
+| … only with billing | Billing is enabled on the project where the log-based metric is defined. | MO2 |
+| Once a minute | Every minute, for each stream, the Logging backend uses the values of the in-memory counters to determine how to update a time series that is managed by Cloud Monitoring. | MO2 |
+| Zeros and gaps | A time series for a log-based metric can include values of zero and can have data gaps. | MO2 |
+| Late entries | When log entries arrive with a timestamp for an interval that has been processed, the Logging backend generates historical data. The historical data is used to update the previously-written counts. | MO2 |
+| Distributions | A distribution metric records the statistical distribution of the extracted values in histogram buckets. | MO3 |
+| … one value per entry | Distribution metrics require both a filter to select the relevant log entries and a value extractor to grab the numeric value for the distribution. | MO3 |
+| Only after creation | The data for a user-defined log-based metric comes only from log entries received after the metric is created. A metric isn't retroactively populated with data from log entries that are already in Logging. | MO2 |
+| Missing data needs 60 s | To use this control, the value of the duration field must be greater than or equal to 60 seconds. | MO4 |
+| Comparisons | Only COMPARISON_LT and COMPARISON_GT are supported currently. | MO4 |
+| `request_count` | Number of requests reaching the revision. Excludes requests that are not reaching your container instances (for example, unauthorized requests or when maximum number of instances is reached). | MO5 |
+| … its label | Response code class of a request. | MO5 |
+| `request_latencies` | Distribution of request latency in milliseconds reaching the revision. | MO5 |
+| `container/instance_count` | Number of container instances that exist, broken down by state. | MO5 |
+| Delay | Sampled every 60 seconds. After sampling, data is not visible for up to 120 seconds. | MO5 |
+| Chart intervals | When you change the dashboard's time range or the chart's time range, sometimes the alignment period changes. | MO6 |
+| … for a day | However, if you change the time range from one hour to one day, then the alignment period is listed as 5 minute interval. | MO6 |
+| Label form, dashboards | "resource.label.zone" | MO7 |
+| Label form, filters | metric.labels.[KEY] | MO8 |
+| Policy update | Else, the policy will be replaced with the provided policy. | MO9 |
+| … its channels | Completely replace the current Notification Channels with the given values. | MO9 |
+| Channels in gcloud | This command is available in one or more alternate release tracks. | MO10 |
+| Log entries' resource | [--monitored-resource-type=MONITORED_RESOURCE_TYPE; default="global"] | MO11 |
+| Dashboard check | Validate a dashboard config without saving by setting the --validate-only flag. | MO12 |
+
+### Gaps
+
+- **Dashboards and prices:** the pricing page names no charge for dashboards and none is listed among the chargeable items; no sentence says explicitly that dashboards are free.
+- **Alerting delay:** not stated in the pages read. Measured: about 5½ minutes from the test entries (13:26:20) to the open alert (13:31:54), made of the metric's one-minute writes, the delays of up to two minutes, alerting's own evaluation and the condition's 60 seconds.
+- **The failure share without failures (review M5):** not stated what a ratio chart shows when the numerator has no data. Measured: after the smoke test (20 made, 0 failed), the chart showed a single point at 0.
+- **A policy right after its new metric (review M6):** whether creating a policy fails while a new metric is not yet known was not found in the pages read (the reviewer's quote "It might take up to a minute" is not on the saved distribution-metrics page); it did not happen here: the policies were created about two and a half minutes after the metrics (metrics 13:09:08, policies 13:11:31 UTC, measured from their creation records).
+- **Cloud Run's request logs** (IP address, browser, URL) are not part of this topic; Task 2 recorded them (`../../aufgabe-2/docs/research.md`, topic 11).
+
+### Contradictions
+
+None. The two label forms (`resource.label.` in the dashboard examples, `metric.labels.` in the filter reference) are both accepted (measured).
+
+### Sources
+
+All read 2026-12-20.
+
+| ID | URL | Saved as |
+|---|---|---|
+| MO1 | https://cloud.google.com/stackdriver/pricing (redirects to https://cloud.google.com/products/observability/pricing) | pricing.html |
+| MO2 | https://docs.cloud.google.com/logging/docs/logs-based-metrics | lbm.html |
+| MO3 | https://docs.cloud.google.com/logging/docs/logs-based-metrics/distribution-metrics | lbm-dist.html |
+| MO4 | https://docs.cloud.google.com/monitoring/api/ref_v3/rest/v3/projects.alertPolicies | alert-policy-api.html |
+| MO5 | https://docs.cloud.google.com/monitoring/api/metrics_gcp_p_z (Cloud Run section) | gcp-metrics-pz.html |
+| MO6 | https://docs.cloud.google.com/monitoring/charts/troubleshooting-charts | charts-trouble.html |
+| MO7 | https://docs.cloud.google.com/monitoring/dashboards/api-examples | dash-examples.html |
+| MO8 | https://docs.cloud.google.com/monitoring/api/v3/filters | filters.html |
+| MO9 | `gcloud monitoring policies update --help` (Google Cloud SDK 594.0.1, as installed) | gcloud-policies-update-help.txt |
+| MO10 | `gcloud monitoring channels list` (its error message, SDK 594.0.1) | gcloud-channels-ga.txt |
+| MO11 | `gcloud logging write --help` (SDK 594.0.1) | gcloud-logging-write-help.txt |
+| MO12 | `gcloud monitoring dashboards create --help` (SDK 594.0.1) | gcloud-dashboards-create-help.txt |
+
+### AI-addressed text
+
+None found. The pricing page and Cloud Run's monitoring page mention AI only in the product names of their navigation menus ("for AI", "AI agents"), which are not addressed to an AI.
+
+### Quote check
+
+`python3 -I check_quotes.py` on this topic's Details table against the text of the saved pages and help texts (script in the session's scratch folder, not committed; same normalisation as topic 11): checked 32 quotes; all found verbatim; none needed the fallback without whitespace. A negative test with three numbers changed was rejected (3 "not found").
