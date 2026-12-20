@@ -1,11 +1,14 @@
 # Log-based counter metric "ai_suggestions" (Task 3, Part B): one count per
-# call to Claude, from the app's log lines "AI suggestion made" and "AI
-# suggestion failed" (app/Services/PrioritySuggester.php). The labels give the
-# outcome and, for a failure, its case, so the dashboard can show the share of
-# failed suggestions and an alert can watch the failures.
+# suggestion attempt, from the app's log lines "AI suggestion made" and "AI
+# suggestion failed" (app/Services/PrioritySuggester.php). An attempt is a
+# call to Claude, or a failure before any call: without a key the app logs
+# "AI suggestion failed" with the case missing_key (review M8). The labels
+# give the outcome and, for a failure, its case, so the dashboard can show the
+# share of failed suggestions and an alert can watch the failures.
 description: >-
-  AI priority suggestions, one per call to Claude, by outcome (made or
-  failed) and, for a failure, its case (such as invalid_answer or connection).
+  AI priority suggestion attempts (a call to Claude, or a failure before it
+  such as missing_key), by outcome (made or failed) and, for a failure, its
+  case (such as invalid_answer or connection).
 filter: >-
   resource.type="cloud_run_revision" AND
   resource.labels.service_name="fault-reports" AND
