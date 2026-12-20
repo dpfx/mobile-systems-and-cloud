@@ -17,7 +17,7 @@ return [
     |
     */
 
-    'default' => env('DB_CONNECTION', 'pgsql'),
+    'default' => env('DB_CONNECTION', 'sqlite'),
 
     /*
     |--------------------------------------------------------------------------
@@ -96,26 +96,7 @@ return [
             'prefix' => '',
             'prefix_indexes' => true,
             'search_path' => 'public',
-            // Production: the options of DB_URL set sslmode=verify-full and
-            // sslrootcert=system, and the URL's values replace this setting.
-            // libpq then checks that Neon's certificate is signed by a CA the
-            // system trusts and matches the host name (libpq 16 or later);
-            // "require" would encrypt without checking whom it talks to
-            // (step 6c).
             'sslmode' => env('DB_SSLMODE', 'prefer'),
-            // Error messages show the SQL without its values, so a failed query
-            // doesn't write report text or email addresses into the log (review
-            // R4 of step 5b). Postgres's own message can still quote a row.
-            'mask_bindings_in_exception_messages' => true,
-            // Neon: the app talks to the pooled host (DB_URL). When a direct host
-            // is set, Laravel treats the connection as pooled and runs migrations
-            // over the direct host instead (Laravel 13 docs, "Pooled PostgreSQL
-            // connections"). Everything else, including sslmode and sslrootcert
-            // from DB_URL, is taken over from this connection. Locally it stays
-            // empty.
-            'direct' => array_filter([
-                'host' => env('DB_DIRECT_HOST'),
-            ]),
         ],
 
         'sqlsrv' => [

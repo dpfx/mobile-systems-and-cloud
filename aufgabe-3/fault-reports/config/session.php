@@ -47,9 +47,7 @@ return [
     |
     */
 
-    // Default true: Cloud Run never reads .env.example, so a missing variable
-    // must fall back to the safe value (finding D4, review R2).
-    'encrypt' => env('SESSION_ENCRYPT', true),
+    'encrypt' => env('SESSION_ENCRYPT', false),
 
     /*
     |--------------------------------------------------------------------------
