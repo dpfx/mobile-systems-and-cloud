@@ -48,6 +48,13 @@ A separate section at the end lists errors from Task 2 that Task 3's pipeline fo
 - **Impact:** a value was released from the private list without need. It is a public address of the public app, so nothing was exposed that mattered.
 - **Correction:** recorded in 5g and research topic 10. Claims about what a tool will print are now checked against its documentation or a real run before they lead to a decision.
 
+## 7 · 2026-12-19 · Reasoning · Described a Dependabot pull request from its description alone
+
+- **What the AI did:** in its plan for Dependabot's pull requests #20, #21 and #23, it described #21 as "small minor or patch updates", taken from the pull request's description, which names four updates (`anthropic-ai/sdk`, `firebase/php-jwt`, `laravel/framework`, `laravel/pint`). It had not compared the lock files.
+- **How it was noticed:** the AI noticed it itself when it checked the updated branch, before the merge. The lock changed 26 packages, 16 of them by a major version (Symfony 7.4 to 8.2), added 1 and removed 2. Laravel 13 allows Symfony `^7.4 || ^8.0` and `composer.json` doesn't pin Symfony, so Composer resolved the other dependencies anew. The group rule (decision 3g, minor and patch updates only) concerns the four named updates.
+- **Impact:** one more decision for the student, who chose to merge it as is. Nothing was merged on the wrong description. #21 was merged (`cbbcf0a`) and deployed after the checks, and an evaluation run passed on it.
+- **Correction:** before describing a Dependabot pull request, the AI now compares the lock files, not only the description.
+
 ## Errors from Task 2 found in Task 3
 
 ### T2 · found 2026-12-13 · Code · The report form answered 500 for a text field sent as an array
