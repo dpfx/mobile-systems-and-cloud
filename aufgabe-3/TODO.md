@@ -17,8 +17,8 @@ Deliverables from `../aufgabe-3.pdf` (pages 10–11) and the general rules (page
 - [x] Secrets only in the platform's secret store: the deployment needs none, as it signs in with Workload Identity Federation; the app's secrets are in Google Secret Manager; the evaluation key is a secret of the environment "evaluation" (2026-12-19), the repository has no secrets
 - [x] Feature branches and pull requests; the main branch protected, a merge only with a green pipeline: ruleset "Protect main" (2026-12-13; pull request, the 7 CI jobs as required checks, up to date with `main`, merge commits only, no bypass)
 - [ ] Git Flow or trunk-based development, chosen and justified (chosen: trunk-based, decision 2; the justification goes into `docs/pipeline.md`)
-- [ ] Evidence: a pull request that brings in the code of the Task 2 prototype, blocked by the pipeline
-- [ ] Table: which Task 2 Part A findings the pipeline catches automatically and which not (finding, caught yes/no, tool)
+- [x] Evidence: a pull request that brings in the code of the Task 2 prototype, blocked by the pipeline: pull request #26 (decision 6a; 2026-12-20, run 50618228345: Static analysis, Tests and Dependency audit failed; closed without merging, 6c); `docs/pipeline.md`, screenshot `docs/screenshots/prototype-pr-blocked.png`, log excerpts `docs/evidence/pr26-ci-run.txt`
+- [x] Table: which Task 2 Part A findings the pipeline catches automatically and which not (finding, caught yes/no, tool): `docs/pipeline.md` (decision 6b): of the 20 findings only Q1 (Tests, coverage threshold), of the AI review's 7 none; plus what else blocked the pull request
 
 ## Part B – Monitoring and kill switch (`docs/monitoring.md`)
 - [ ] Health endpoint
