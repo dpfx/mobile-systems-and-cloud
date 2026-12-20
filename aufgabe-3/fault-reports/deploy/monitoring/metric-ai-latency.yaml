@@ -1,0 +1,27 @@
+# Log-based distribution metric "ai_latency" (Task 3, Part B): how long each
+# call to Claude took, from the field duration_ms of the app's log lines. A
+# failure before any call (no key) has no duration and is left out by the
+# filter. The app gives up after 10 seconds (config/services.php), so the
+# buckets end there; anything longer lands in the overflow bucket.
+description: >-
+  Duration of each call to Claude in milliseconds, by outcome (made or
+  failed).
+filter: >-
+  resource.type="cloud_run_revision" AND
+  resource.labels.service_name="fault-reports" AND
+  (jsonPayload.message="AI suggestion made" OR jsonPayload.message="AI suggestion failed") AND
+  jsonPayload.context.duration_ms>=0
+metricDescriptor:
+  metricKind: DELTA
+  valueType: DISTRIBUTION
+  unit: ms
+  labels:
+    - key: outcome
+      valueType: STRING
+      description: made or failed
+valueExtractor: EXTRACT(jsonPayload.context.duration_ms)
+labelExtractors:
+  outcome: REGEXP_EXTRACT(jsonPayload.message, "AI suggestion (made|failed)")
+bucketOptions:
+  explicitBuckets:
+    bounds: [250, 500, 750, 1000, 1500, 2000, 3000, 5000, 7500, 10000]

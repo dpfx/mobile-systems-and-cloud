@@ -1,0 +1,30 @@
+{
+  "displayName": "fault-reports: server errors (5xx)",
+  "documentation": {
+    "content": "Cloud Run answered at least one request of the service fault-reports with a status 5xx within 5 minutes. In this app every 5xx is a bug or an outage: look at the revision's log entries with severity ERROR in Cloud Logging. Defined in aufgabe-3/fault-reports/deploy/monitoring/ (Task 3, Part B).",
+    "mimeType": "text/markdown"
+  },
+  "combiner": "OR",
+  "conditions": [
+    {
+      "displayName": "At least one 5xx response within 5 minutes",
+      "conditionThreshold": {
+        "filter": "resource.type = \"cloud_run_revision\" AND resource.labels.service_name = \"fault-reports\" AND metric.type = \"run.googleapis.com/request_count\" AND metric.labels.response_code_class = \"5xx\"",
+        "aggregations": [
+          {
+            "alignmentPeriod": "300s",
+            "perSeriesAligner": "ALIGN_SUM",
+            "crossSeriesReducer": "REDUCE_SUM"
+          }
+        ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 0,
+        "duration": "60s",
+        "trigger": { "count": 1 },
+        "evaluationMissingData": "EVALUATION_MISSING_DATA_INACTIVE"
+      }
+    }
+  ],
+  "alertStrategy": { "autoClose": "1800s" },
+  "severity": "ERROR"
+}

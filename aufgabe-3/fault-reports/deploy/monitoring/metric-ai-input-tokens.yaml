@@ -1,0 +1,28 @@
+# Log-based distribution metric "ai_input_tokens" (Task 3, Part B): the input
+# tokens of each call to Claude, from the field input_tokens of the app's log
+# lines. A failed call is counted too if Claude answered (its tokens are
+# billed); without an answer the field is empty and the filter leaves it out.
+# Input and output tokens are two metrics, because a distribution metric takes
+# one value from each log line; the two have different prices.
+description: >-
+  Input tokens of each call to Claude that got an answer, by outcome (made or
+  failed).
+filter: >-
+  resource.type="cloud_run_revision" AND
+  resource.labels.service_name="fault-reports" AND
+  (jsonPayload.message="AI suggestion made" OR jsonPayload.message="AI suggestion failed") AND
+  jsonPayload.context.input_tokens>=0
+metricDescriptor:
+  metricKind: DELTA
+  valueType: DISTRIBUTION
+  unit: "1"
+  labels:
+    - key: outcome
+      valueType: STRING
+      description: made or failed
+valueExtractor: EXTRACT(jsonPayload.context.input_tokens)
+labelExtractors:
+  outcome: REGEXP_EXTRACT(jsonPayload.message, "AI suggestion (made|failed)")
+bucketOptions:
+  explicitBuckets:
+    bounds: [250, 500, 750, 1000, 1500, 2000, 3000, 5000]

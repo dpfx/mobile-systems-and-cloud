@@ -53,9 +53,11 @@ class PrioritySuggesterTest extends TestCase
             'output_tokens' => 85,
         ], $suggestion);
 
-        // The token usage of every call goes to the log (for Part E).
+        // The token usage of every call goes to the log (for Part E), with the
+        // call's duration (Task 3 Part B; its value is checked further down).
         Log::shouldHaveReceived('info')->withArgs(fn (string $message, array $context) => $message === 'AI suggestion made'
-            && $context === ['message_id' => 'msg_test', 'model' => 'claude-haiku-5-5', 'input_tokens' => 420, 'output_tokens' => 85]);
+            && array_diff_key($context, ['duration_ms' => null]) === ['message_id' => 'msg_test', 'model' => 'claude-haiku-5-5', 'input_tokens' => 420, 'output_tokens' => 85]
+            && is_int($context['duration_ms']));
     }
 
     public function test_the_request_follows_the_decided_settings(): void
@@ -339,6 +341,79 @@ class PrioritySuggesterTest extends TestCase
         foreach ([self::TITLE, self::LOCATION, self::DESCRIPTION, 'test-key'] as $private) {
             $this->assertStringNotContainsString($private, $logged);
         }
+    }
+
+    /**
+     * Every way a call can end: the four of callOutcomes(), plus a stop before
+     * the normal end and an answer that isn't the API's JSON at all.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function allCallOutcomes(): array
+    {
+        return [...self::callOutcomes(), 'a stop at max_tokens' => ['stop'], 'an unexpected answer' => ['unexpected']];
+    }
+
+    #[DataProvider('allCallOutcomes')]
+    public function test_each_call_logs_the_time_it_took_in_milliseconds(string $outcome): void
+    {
+        // The AI latency metric reads duration_ms from these lines (Task 3,
+        // Part B). The fake API answers after 60 ms, so on every path the
+        // duration must be at least that, in milliseconds (not seconds or
+        // nanoseconds, not 0), and well below a second (review M3).
+        $answer = match ($outcome) {
+            'success' => $this->claudeSuggestion(),
+            'invalid' => $this->claudeAnswer('not JSON'),
+            'api_error' => $this->claudeError(500, 'api_error'),
+            'no_answer' => new NetworkTimeoutException('Operation timed out', new Request('POST', 'https://api.anthropic.com/v1/messages')),
+            'stop' => $this->claudeAnswer('{"priority": "hi', 'max_tokens'),
+            'unexpected' => new Response(200, ['Content-Type' => 'text/html'], '<html>Please sign in to the Wi-Fi.</html>'),
+        };
+        $this->fakeClaude([function () use ($answer) {
+            usleep(60_000);
+
+            return $answer;
+        }]);
+
+        $context = $this->contextOfTheOnlyLogLine();
+
+        $this->assertIsInt($context['duration_ms']);
+        $this->assertGreaterThanOrEqual(50, $context['duration_ms']);
+        $this->assertLessThan(1000, $context['duration_ms']);
+    }
+
+    public function test_without_a_key_the_duration_is_left_empty(): void
+    {
+        $this->fakeClaude([]);
+        config(['services.anthropic.key' => '']);
+
+        $context = $this->contextOfTheOnlyLogLine();
+
+        $this->assertArrayHasKey('duration_ms', $context);
+        $this->assertNull($context['duration_ms']);
+    }
+
+    /**
+     * Runs one suggestion and returns the context of the one line it logs.
+     *
+     * @return array<string, mixed>
+     */
+    private function contextOfTheOnlyLogLine(): array
+    {
+        $contexts = [];
+        Event::listen(MessageLogged::class, function (MessageLogged $event) use (&$contexts) {
+            $contexts[] = $event->context;
+        });
+
+        try {
+            $this->suggest();
+        } catch (AiSuggestionFailed) {
+            // Expected for every outcome except the suggestion.
+        }
+
+        $this->assertCount(1, $contexts);
+
+        return $contexts[0];
     }
 
     public function test_the_client_uses_the_timeouts_and_retries_from_the_config(): void

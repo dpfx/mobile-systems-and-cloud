@@ -27,9 +27,10 @@ trait FakesClaude
 
     /**
      * The fake API answers with these, in order (a Throwable stands for a
-     * request that got no answer, e.g. a timeout).
+     * request that got no answer, e.g. a timeout). An answer can also be a
+     * function that returns one, e.g. to answer only after a delay.
      *
-     * @param  list<Response|Throwable>  $answers
+     * @param  list<Response|Throwable|callable>  $answers
      */
     protected function fakeClaude(array $answers): void
     {
