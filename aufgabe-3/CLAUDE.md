@@ -19,7 +19,8 @@ The backend is `../aufgabe-2/fault-reports/`; its submitted state is frozen by t
 - "Unit-Tests mit Coverage-Schwelle": most of the existing tests are Laravel feature tests (HTTP level) with Claude faked; the threshold applies to the whole PHPUnit suite (decision 6).
 - "Linting und Formatierung": formatting is checked for the PHP backend with Pint; the JavaScript is linted with ESLint, its formatting is not checked (decision 6).
 - "Pflicht-Reviewer für Environments gibt es bei GitHub Free und Pro nur in öffentlichen Repositories": the repository is public, so the production deployment waits for a required reviewer (confirmed: environments with required reviewers are available for public repositories on GitHub Free, `docs/research.md` GH5, GH6).
-- "Pull Request, der den Code des Prototyps aus Aufgabe 2 einspielt": what exactly the pull request contains is decided in Part A (the prototype is in `../aufgabe-2/prototype/`).
+- "Pull Request, der den Code des Prototyps aus Aufgabe 2 einspielt": the prototype's files unchanged (from `../aufgabe-2/prototype/`) plus only the pipeline's tooling, so the checks can run on them (decision 6a). "Erkennt die Pipeline automatisch": a check fails because of the finding on that pull request, without anyone doing anything (`docs/pipeline.md`).
+- "Strukturierte Logs ohne personenbezogene Inhalte": the app's log lines hold no personal content (names, email addresses, report texts); IDs are kept, and Cloud Run's request logs with IP addresses stay (decision 7b). "Ohne neues App-Update": without a new version of the app, so without a code change, a new image or a deployment (decision 7f).
 - Part C, "gelieferten Code": `FirebaseTokenVerifier` (decision 8a). "Spezifikation": Firebase's official checklist for verifying ID tokens, plus the class's interface contract and the app's own rules decided before the code (an email claim is required, `email_verified` counts only if exactly `true`, 60 seconds of clock leeway).
 
 ## Rules for this task
@@ -94,6 +95,27 @@ Numbered by step: "4" is the step, not decision 4 above.
 | 5g | The hash-based service URL is not private either (like 4f). The first deployment's log showed only the project-number URL, so the release turned out to be unnecessary (AI error 6) |
 | 5h | A push to `main` runs the workflow, and so Deploy, only if it changes the app (`aufgabe-3/fault-reports/**` without `tests/**`, which don't go into the image) or `ci.yml`: a `paths` filter on `push` only, GitHub's documented form for a sub-project; pull requests stay unfiltered, so the required checks always run. Deploy proceeds only if the app (tests aside) and `ci.yml` are the same as in the newest commit on `main`, as a docs merge after it starts no run (refines 5c and 5d; review G1–G8) |
 | 5i | The evaluation run is the workflow "Evaluation": started by hand, one job in the environment "evaluation", the key only in its run step, no database. It is a regression test: it fails if a run gets no valid answer, a reason contains forbidden text, an injection case misses in any run, or fewer than 36 of the 42 runs get the expected priority (`ai:evaluate --strict --min-expected=36`; Task 2's run had 38). Results as job summary and artifact. The pull-request template's checklist asks for a run when the prompt, the schema, the validation, the model or the test set changes (extends 5b; review E1–E11) |
+
+### Step 6 – Part A evidence (2026-12-20, all by the student; record in `docs/pipeline.md`)
+Numbered by step, as above.
+
+| # | Decision |
+|---|---|
+| 6a | The evidence pull request (#26) puts the Task 2 prototype into `fault-reports/`, where the checks run: one commit copies every prototype file unchanged, a second adds only the pipeline's tooling (the tool configurations from `main`, the tools as dev dependencies with Task 3's versions), so every check judges the prototype's own code, tests and locked packages. Built in a separate Git worktree, so the main working copy's ignored local files can be neither touched nor committed |
+| 6b | The findings table covers the 20 findings of Task 2's list (A.1), the 7 that only the AI review found (A.3, as in Task 2's `implementation.md`) and what else blocked the pull request |
+| 6c | The pull request is closed without merging once the evidence is recorded (run, job-log excerpts, screenshot) |
+
+### Step 7 – monitoring and kill switch (2026-12-20, all by the student; facts in research topic 13; record in `docs/monitoring.md`)
+Numbered by step, as above.
+
+| # | Decision |
+|---|---|
+| 7a | Metrics: three AI metrics as log-based metrics on the app's AI log lines (the outcome by case, for the share of failures; the call's duration from a new field `duration_ms`; input and output tokens as two distributions), plus Cloud Run's free request, latency and instance metrics |
+| 7b | Logs: the app logs IDs but no personal content; Cloud Run's request logs with IP addresses stay (30 days, EU, in the privacy notice). "Without personal content" is documented as an interpretation, with keeping the request logs out of storage named as the stricter alternative |
+| 7c | The monitoring setup is files in `fault-reports/deploy/monitoring/`, reviewed in a pull request and applied with plain `gcloud` (like `deploy/deploy.sh`), not clicked in the Console and not Terraform; the email channel is created in the Console and passed when a policy is created, so no address is in the repository |
+| 7d | Alerts by email: at least one 5xx response within 5 minutes, and at least 3 failed AI suggestions within 15 minutes, whose documentation names the kill switch; absolute counts, as rates are noisy with few users; plus Task 2's budget alert |
+| 7e | The dashboard shows real data from a short smoke test in production (AI on, about 20 suggestions as the test reporter, AI off; the cost estimated and approved before); the AI alert is shown with test log entries marked as such; no invented metric data |
+| 7f | The kill switch stays the database flag from Task 2 (`php artisan ai:off` / `ai:on`, read on every request); no environment variable, no automatic switch |
 
 ## Documentation (`docs/`, English)
 Same pattern as Tasks 1 and 2: `docs/` is the full record; the PDF is built from condensed versions in `submission/` (reuse `../aufgabe-2/submission/build.sh` and its stylesheet).
