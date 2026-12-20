@@ -343,36 +343,41 @@ class PrioritySuggesterTest extends TestCase
         }
     }
 
-    #[DataProvider('callOutcomes')]
-    public function test_each_call_logs_its_duration_in_milliseconds(string $outcome): void
+    /**
+     * Every way a call can end: the four of callOutcomes(), plus a stop before
+     * the normal end and an answer that isn't the API's JSON at all.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function allCallOutcomes(): array
+    {
+        return [...self::callOutcomes(), 'a stop at max_tokens' => ['stop'], 'an unexpected answer' => ['unexpected']];
+    }
+
+    #[DataProvider('allCallOutcomes')]
+    public function test_each_call_logs_the_time_it_took_in_milliseconds(string $outcome): void
     {
         // The AI latency metric reads duration_ms from these lines (Task 3,
-        // Part B).
-        $this->fakeClaude([match ($outcome) {
+        // Part B). The fake API answers after 60 ms, so on every path the
+        // duration must be at least that, in milliseconds (not seconds or
+        // nanoseconds, not 0), and well below a second (review M3).
+        $answer = match ($outcome) {
             'success' => $this->claudeSuggestion(),
             'invalid' => $this->claudeAnswer('not JSON'),
             'api_error' => $this->claudeError(500, 'api_error'),
             'no_answer' => new NetworkTimeoutException('Operation timed out', new Request('POST', 'https://api.anthropic.com/v1/messages')),
+            'stop' => $this->claudeAnswer('{"priority": "hi', 'max_tokens'),
+            'unexpected' => new Response(200, ['Content-Type' => 'text/html'], '<html>Please sign in to the Wi-Fi.</html>'),
+        };
+        $this->fakeClaude([function () use ($answer) {
+            usleep(60_000);
+
+            return $answer;
         }]);
 
         $context = $this->contextOfTheOnlyLogLine();
 
         $this->assertIsInt($context['duration_ms']);
-        $this->assertGreaterThanOrEqual(0, $context['duration_ms']);
-    }
-
-    public function test_the_logged_duration_is_the_time_the_call_took(): void
-    {
-        // The fake API answers after 60 ms, so the duration must be at least
-        // that, in milliseconds (not seconds or nanoseconds).
-        $this->fakeClaude([function () {
-            usleep(60_000);
-
-            return $this->claudeSuggestion();
-        }]);
-
-        $context = $this->contextOfTheOnlyLogLine();
-
         $this->assertGreaterThanOrEqual(50, $context['duration_ms']);
         $this->assertLessThan(1000, $context['duration_ms']);
     }
