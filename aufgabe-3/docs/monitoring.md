@@ -20,7 +20,7 @@ The task (handout, page 10):
 | Structured logs without personal content | JSON lines in Google's format; the app logs IDs, never names, email addresses or report texts | A real log line below; tests |
 | ≥ 3 metrics, ≥ 2 AI-specific | AI suggestions by outcome (share of failures), AI call latency, input and output tokens; plus Cloud Run's requests, latency and instances | The smoke test: 20 real suggestions |
 | A dashboard | "fault-reports: app and AI" in Cloud Monitoring | Screenshot |
-| ≥ 1 alert | Server errors (5xx), AI suggestions failing, plus Task 2's budget alert | The AI alert fired; screenshot of its email |
+| ≥ 1 alert | Server errors (5xx), AI suggestions failing, plus Task 2's budget alert | The AI alert fired and recovered; screenshots of both emails |
 | Kill switch | A setting in the database, switched with `php artisan ai:off` / `ai:on` | Screenshots of the form with the AI on and off; tests |
 | Why for mobile apps | Section "Why the kill switch matters especially for mobile apps" | Reasoning |
 
@@ -123,12 +123,18 @@ How the two Cloud Monitoring alerts are built (decision 7d):
 | Time (UTC) | Event |
 |---|---|
 | 13:26:20–21 | The three test entries are written |
-| 13:26:06–13:27:06 | The minute value of `ai_suggestions` for `outcome = "failed"`: 3 |
+| 13:26:00–13:27:00 | The minute value of `ai_suggestions` for `outcome = "failed"`: 3 (read at 13:29:16 with the boundaries 13:26:06–13:27:06; stored later as whole minutes, read at 14:27:20) |
 | 13:31:54 | The alert "fault-reports: AI suggestions failing" opens and emails the student |
+| 13:41:10–13:41:20 | The condition's 15-minute sum falls from 3 to 2, no longer above the threshold (measured afterwards, see below) |
+| 13:45:05 | The alert closes and emails "Alert recovered" (the email gives the duration as 13 mins 10 secs) |
 
 About 5½ minutes from the entries to the email: the metric's one-minute values, their settling, alerting's own evaluation and the condition's minute; the pages read give no figure for this delay. The three test failures also appear on the dashboard as failures.
 
 ![The alert email: "Alert firing · Warning – Cloud Run Revision - logging/user/ai_suggestions is above threshold of 2 with a value of 3", start time Dec 20, 2026 at 1:31 PM UTC, policy "fault-reports: AI suggestions failing", condition "At least 3 failed AI suggestions within 15 minutes", labels outcome: failed, and the policy's documentation with the kill-switch commands](screenshots/alert-email.png)
+
+**Measured: the alert recovered by itself.** The condition sums the failures of the last 15 minutes. Queried afterwards (about 14:28 UTC) with the policy's own aggregation (`ALIGN_SUM` over 900 seconds, `REDUCE_SUM`), the sum fell in steps as the window's start moved through the minute of the test entries: 3 for windows starting at 13:26:10 or earlier, 2 from 13:26:20, 1 from 13:26:40 and 0 from 13:27:00. *Interpretation:* the API counts a minute's value in proportion to the part of the minute inside the window; the pages read don't say how a window counts a minute it covers only in part. So the first value no longer above the threshold was 2, the value the recovery email names. From the sum falling to 2 (13:41:20) to the close (13:45:05) took about 3¾ minutes; the pages read give no figure for this delay either.
+
+![The recovery email: "Alert recovered · Warning – Cloud Run Revision - logging/user/ai_suggestions is below threshold of 2 with a value of 2", start time Dec 20, 2026 at 1:31 PM UTC, duration 13 mins 10 secs, policy "fault-reports: AI suggestions failing", condition "At least 3 failed AI suggestions within 15 minutes", labels outcome: failed](screenshots/alert-recovered.png)
 
 The 5xx alert is set up the same way but was not triggered: a 5xx can't be produced in production without breaking the app.
 
