@@ -79,6 +79,11 @@ class PrioritySuggester
             throw $this->failure('missing_key', AiSuggestionFailed::UNAVAILABLE, $model);
         }
 
+        // When the call starts, for its duration in the log line (the AI
+        // latency metric, Task 3 Part B). hrtime() is a monotonic clock, so a
+        // change of the system time can't distort the duration.
+        $started = hrtime(true);
+
         try {
             $message = $this->client->messages->create(
                 model: $model,
@@ -123,38 +128,45 @@ class PrioritySuggester
                 $model,
                 apiError: $e,
                 previous: $e,
+                durationMs: $this->millisecondsSince($started),
             );
         } catch (APIConnectionException $e) {
             // No answer at all: network, DNS, or the timeout from the config.
             // The SDK reports each of these as a connection error.
-            throw $this->failure('connection', AiSuggestionFailed::TRY_AGAIN, $model, previous: $e);
+            throw $this->failure('connection', AiSuggestionFailed::TRY_AGAIN, $model, previous: $e, durationMs: $this->millisecondsSince($started));
         } catch (Throwable $e) {
             // Anything else, e.g. a proxy or captive portal answering with a
             // web page instead of JSON: no 500 page, the form stays usable
             // (review R4). The exception's class goes to the log.
-            throw $this->failure('unexpected', AiSuggestionFailed::TRY_AGAIN, $model, previous: $e);
+            throw $this->failure('unexpected', AiSuggestionFailed::TRY_AGAIN, $model, previous: $e, durationMs: $this->millisecondsSince($started));
         }
+
+        // The call has answered; checking the answer below is not part of its
+        // duration.
+        $durationMs = $this->millisecondsSince($started);
 
         // Only a normal end gives a complete answer. A refusal (Claude's
         // safety checks) or a stop at max_tokens may not follow the schema
         // (finding AI-A7).
         if ($message->stopReason !== 'end_turn') {
-            throw $this->failure('stop_'.$message->stopReason, AiSuggestionFailed::TRY_AGAIN, $model, message: $message);
+            throw $this->failure('stop_'.$message->stopReason, AiSuggestionFailed::TRY_AGAIN, $model, message: $message, durationMs: $durationMs);
         }
 
         $answer = $this->validAnswer($message);
         if (is_string($answer)) {
             // The name of the failed check goes to the log, the answer's text
             // doesn't: it can repeat the report (review R1 of Part D).
-            throw $this->failure('invalid_answer', AiSuggestionFailed::TRY_AGAIN, $model, message: $message, check: $answer);
+            throw $this->failure('invalid_answer', AiSuggestionFailed::TRY_AGAIN, $model, message: $message, check: $answer, durationMs: $durationMs);
         }
 
-        // The token usage of every call, for the cost estimate (Part E).
+        // The token usage of every call, for the cost estimate (Part E), and
+        // its duration; both feed the AI metrics (Task 3 Part B).
         Log::info('AI suggestion made', [
             'message_id' => $message->id,
             'model' => $message->model,
             'input_tokens' => $message->usage->inputTokens,
             'output_tokens' => $message->usage->outputTokens,
+            'duration_ms' => $durationMs,
         ]);
 
         return [
@@ -243,6 +255,7 @@ class PrioritySuggester
      * happened and which request, but never the report text or the key; and
      * returns the exception to throw. Error type and code are fixed API codes
      * such as "rate_limit_error" or "enforced_spend_limit_reached" (review R2).
+     * The duration is null when no call was made (no key).
      */
     private function failure(
         string $case,
@@ -252,6 +265,7 @@ class PrioritySuggester
         ?Message $message = null,
         ?Throwable $previous = null,
         ?string $check = null,
+        ?int $durationMs = null,
     ): AiSuggestionFailed {
         Log::warning('AI suggestion failed', [
             'case' => $case,
@@ -265,8 +279,17 @@ class PrioritySuggester
             'model' => $model,
             'input_tokens' => $message?->usage->inputTokens,
             'output_tokens' => $message?->usage->outputTokens,
+            'duration_ms' => $durationMs,
         ]);
 
         return new AiSuggestionFailed($case, $userMessage, $previous, answer: $message, check: $check);
+    }
+
+    /**
+     * Whole milliseconds since $start, a value of hrtime(true) (nanoseconds).
+     */
+    private function millisecondsSince(int|float $start): int
+    {
+        return (int) round((hrtime(true) - $start) / 1_000_000);
     }
 }

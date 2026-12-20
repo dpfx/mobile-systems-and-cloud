@@ -1,0 +1,30 @@
+{
+  "displayName": "fault-reports: AI suggestions failing",
+  "documentation": {
+    "content": "At least 3 AI priority suggestions failed within 15 minutes. Claude may be down or overloaded, the monthly spend cap may be reached, or the key may have been rejected: the field case of the log lines \"AI suggestion failed\" says which. If it goes on, switch the AI off with `php artisan ai:off --env=production` (the kill switch: the report form keeps working, people choose the priority themselves) and on again with `php artisan ai:on --env=production` once Claude works again. Defined in aufgabe-3/fault-reports/deploy/monitoring/ (Task 3, Part B).",
+    "mimeType": "text/markdown"
+  },
+  "combiner": "OR",
+  "conditions": [
+    {
+      "displayName": "At least 3 failed AI suggestions within 15 minutes",
+      "conditionThreshold": {
+        "filter": "resource.type = \"cloud_run_revision\" AND metric.type = \"logging.googleapis.com/user/ai_suggestions\" AND metric.labels.outcome = \"failed\"",
+        "aggregations": [
+          {
+            "alignmentPeriod": "900s",
+            "perSeriesAligner": "ALIGN_SUM",
+            "crossSeriesReducer": "REDUCE_SUM"
+          }
+        ],
+        "comparison": "COMPARISON_GT",
+        "thresholdValue": 2,
+        "duration": "0s",
+        "trigger": { "count": 1 },
+        "evaluationMissingData": "EVALUATION_MISSING_DATA_INACTIVE"
+      }
+    }
+  ],
+  "alertStrategy": { "autoClose": "1800s" },
+  "severity": "WARNING"
+}
