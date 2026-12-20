@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Part C of Task 3: the experiment with AI-generated tests (decisions 8.3, 8.7, 8.8).
+     Not part of CI: the main phpunit.xml runs only tests/Unit and tests/Feature.
+     Run from the app folder with this file as configuration (option -c) and
+     one suite at a time (PHPUnit's testsuite option: SuiteA, SuiteB, Reference).
+     SuiteA: generated from the source code only; SuiteB: from the specification
+     only (docs/experiment/); Reference: Task 2's existing tests of the class.
+     Coverage is measured for the class under test only. -->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="../../vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="../../vendor/autoload.php"
+         colors="true"
+>
+    <testsuites>
+        <testsuite name="SuiteA">
+            <directory>SuiteA</directory>
+        </testsuite>
+        <testsuite name="SuiteB">
+            <directory>SuiteB</directory>
+        </testsuite>
+        <testsuite name="Reference">
+            <file>../Feature/FirebaseTokenVerifierTest.php</file>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <file>../../app/Services/FirebaseTokenVerifier.php</file>
+        </include>
+    </source>
+    <!-- The same test environment as the main phpunit.xml (copied unchanged). -->
+    <php>
+        <env name="APP_ENV" value="testing"/>
+        <env name="APP_MAINTENANCE_DRIVER" value="file"/>
+        <env name="BCRYPT_ROUNDS" value="4"/>
+        <env name="BROADCAST_CONNECTION" value="null"/>
+        <env name="CACHE_STORE" value="array"/>
+        <!-- Tests run on Postgres like production, in their own database
+             (created by docker/postgres/init when the container first starts). -->
+        <env name="DB_CONNECTION" value="pgsql"/>
+        <env name="DB_DATABASE" value="fault_reports_test"/>
+        <env name="DB_URL" value=""/>
+        <!-- Never the Neon direct host, even if a local .env sets one (review R7). -->
+        <env name="DB_DIRECT_HOST" value=""/>
+        <!-- Invented Firebase web config, so the sign-in pages show their form
+             in every test run, whatever a local .env holds. -->
+        <env name="FIREBASE_PROJECT_ID" value="test-project"/>
+        <env name="FIREBASE_API_KEY" value="test-api-key"/>
+        <env name="FIREBASE_AUTH_DOMAIN" value="test-project.firebaseapp.com"/>
+        <env name="FIREBASE_APP_ID" value="1:1:web:test"/>
+        <!-- Never a real Claude key in tests, even if .env or the shell has one:
+             a test that forgets the fake API then fails instead of making a
+             paid call (review R3 of step 3). <env> keeps the .env value out;
+             <server> with force also replaces a key exported in the shell,
+             because Laravel's env() reads $_SERVER first. -->
+        <env name="ANTHROPIC_API_KEY" value="" force="true"/>
+        <server name="ANTHROPIC_API_KEY" value="" force="true"/>
+        <!-- Tests that need logs check them with Log::spy(); nothing goes to the terminal. -->
+        <env name="LOG_CHANNEL" value="null"/>
+        <env name="MAIL_MAILER" value="array"/>
+        <env name="QUEUE_CONNECTION" value="sync"/>
+        <env name="SESSION_DRIVER" value="array"/>
+        <env name="PULSE_ENABLED" value="false"/>
+        <env name="TELESCOPE_ENABLED" value="false"/>
+        <env name="NIGHTWATCH_ENABLED" value="false"/>
+    </php>
+</phpunit>
