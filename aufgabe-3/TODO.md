@@ -40,8 +40,8 @@ Deliverables from `../aufgabe-3.pdf` (pages 10–11) and the general rules (page
 - [x] Template table (page 4 of the PDF) and answers: where the AI saved time; where it made errors and how they were noticed (source: `docs/ai-errors.md`): `docs/ai-log.md`
 
 ## Submission
-- [ ] Link to the Git repository (including the pipeline configuration) or zipped source code
-- [ ] PDF: pipeline overview as a diagram, screenshots (successful run, blocked pull request, deployment, dashboard and alert), justification of the branching strategy, table of findings and tools, description of the kill switch, results and analysis of the experiment
+- [x] Link to the Git repository (including the pipeline configuration) or zipped source code: on the PDF's title page, `aufgabe-3/` and `.github/` on the tag `aufgabe-3-submission` (set by the student before the upload)
+- [x] PDF: pipeline overview as a diagram, screenshots (successful run, blocked pull request, deployment, dashboard and alert), justification of the branching strategy, table of findings and tools, description of the kill switch, results and analysis of the experiment: `submission/documentation.pdf` (24 pages), built by `submission/build.sh` from condensed copies of the docs in `submission/`; the AI log unchanged from `docs/`
 - [x] Cloud and development environment info: `docs/environment.md`
 - [ ] Title page with name and matriculation number; file name `aufgabe_3_<surname>.pdf`
 - [ ] Upload to Ilias
