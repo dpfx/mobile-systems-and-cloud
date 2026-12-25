@@ -1,0 +1,52 @@
+Note: Pass `--log-verbosity=all` to log information about killed and errored mutants.
+Note: Pass `--debug` to log test-framework output.
+
+Escaped mutants:
+================
+
+1) app/Services/FirebaseTokenVerifier.php:119    [M] DecrementInteger [ID] 98e5954db4327d226c3248d118a1b815
+
+@@ @@
+         // RuntimeException; turn it into one, so the caller handles every
+         // "keys not available" case the same way (review finding R2).
+         try {
+-            $response = Http::timeout(5)->get(self::CERTIFICATES_URL);
++            $response = Http::timeout(4)->get(self::CERTIFICATES_URL);
+         } catch (ConnectionException $e) {
+             throw new RuntimeException('Could not reach Google for the Firebase certificates.', previous: $e);
+         }
+
+
+2) app/Services/FirebaseTokenVerifier.php:119    [M] IncrementInteger [ID] 395bdf410b013885b7c398253ef280d0
+
+@@ @@
+         // RuntimeException; turn it into one, so the caller handles every
+         // "keys not available" case the same way (review finding R2).
+         try {
+-            $response = Http::timeout(5)->get(self::CERTIFICATES_URL);
++            $response = Http::timeout(6)->get(self::CERTIFICATES_URL);
+         } catch (ConnectionException $e) {
+             throw new RuntimeException('Could not reach Google for the Firebase certificates.', previous: $e);
+         }
+
+
+3) app/Services/FirebaseTokenVerifier.php:149    [M] CastInt [ID] 6b88cc9f6dab37aad7332fc7e8f2f33e
+
+@@ @@
+      */
+     private function maxAge(string $cacheControl): int
+     {
+-        return preg_match('/max-age=(\d+)/', $cacheControl, $match) ? (int) $match[1] : 300;
++        return preg_match('/max-age=(\d+)/', $cacheControl, $match) ? $match[1] : 300;
+     }
+ }
+
+
+Timed Out mutants:
+==================
+
+Skipped mutants:
+================
+
+Not Covered mutants:
+====================

@@ -17,9 +17,30 @@ Results of the experiment (Task 3, Part C, decisions 8.7 and 8.8), measured on 2
 - "As delivered" is the raw output of the AI sessions (commits `bd2db78` and `c468abb`): both suites define a helper `json()` that clashes with Laravel's base test class (`as-delivered.txt`). All other rows were measured after that helper was renamed (commit `380643f`); no test's logic was changed.
 - Tests are counted as PHPUnit does, one per data set. Coverage and mutants concern `app/Services/FirebaseTokenVerifier.php` only. No mutant ended in a timeout or an error.
 
+## Suite A improved
+
+The task asks to improve the better suite until every surviving mutant is killed by an extra test or justified as irrelevant to the domain. Suite A is ahead in every measure above, so it was improved (the student's decision). Three test methods (four test cases) were added; no existing test was changed. The new tests passed in 20 of 20 repeated runs. Measured with the commands below; to get the original Suite A's numbers again, check out commit `380643f` first.
+
+| | Suite A | Suite A improved |
+|---|---|---|
+| Tests (test methods) | 74 (17) | 78 (20) |
+| Line / branch coverage | 100.00 % / 100.00 % | 100.00 % / 100.00 % |
+| Mutants killed / survived / not covered (of 84) | 77 / 7 / 0 | 81 / 3 / 0 |
+| Mutation score (MSI) | 91.67 % | 96.43 % |
+
+| Survivor of Suite A (line in the class) | Now | By which test, or why it may survive |
+|---|---|---|
+| 140: right after a download only the first certificate is returned | killed | `test_accepts_a_token_signed_with_the_second_published_key_right_after_the_download`. A real gap: the existing test for several keys checked the second one only when the certificates came from the cache. |
+| 86: `iat` `>=` instead of `>` | killed | `test_accepts_a_time_exactly_60_seconds_in_the_future`, data set `iat` |
+| 89: `auth_time` `>=` instead of `>` | killed | the same test, data set `auth_time` |
+| 149: 301 instead of 300 seconds without `max-age` | killed | `test_downloads_the_certificates_again_after_exactly_5_minutes_without_max_age` |
+| 119: download timeout of 4 seconds instead of 5 | justified | Irrelevant to the domain: a sign-in must not hang when Google doesn't answer. No requirement asks for exactly 5 seconds. A test for the exact number would only repeat it. |
+| 119: download timeout of 6 seconds instead of 5 | justified | As above. |
+| 149: the conversion `(int)` of `max-age` removed | justified | The method returns `int`, so PHP converts the text to the same number. Only a `max-age` larger than PHP's largest integer (about 9.2 · 10^18 seconds) would behave differently. |
+
 ## Files
 
-Per suite (`suite-a/`, `suite-b/`, `reference/`): `phpunit.txt` (PHPUnit's output), `tests.txt` (every test with its result and number of assertions, from the JUnit log), `coverage.txt`, `infection-summary.txt` (counts) and `infection-survivors.txt` (every undetected mutant as a diff). The only change to the logs: absolute paths are shortened to paths in the app folder.
+Per suite (`suite-a/`, `suite-b/`, `reference/`, `suite-a-improved/`): `phpunit.txt` (PHPUnit's output), `tests.txt` (every test with its result and number of assertions, from the JUnit log), `coverage.txt`, `infection-summary.txt` (counts) and `infection-survivors.txt` (every undetected mutant as a diff). The only change to the logs: absolute paths are shortened to paths in the app folder.
 
 ## Commands
 

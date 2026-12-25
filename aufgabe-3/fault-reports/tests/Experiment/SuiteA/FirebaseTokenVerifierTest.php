@@ -470,6 +470,57 @@ class FirebaseTokenVerifierTest extends TestCase
     }
 
     // ---------------------------------------------------------------------
+    // Added after the measurement, for mutants that survived
+    // ---------------------------------------------------------------------
+
+    public function test_accepts_a_token_signed_with_the_second_published_key_right_after_the_download(): void
+    {
+        $this->fakeGoogle([
+            self::KEY_ID => self::keyPair('google')['certificate'],
+            self::SECOND_KEY_ID => self::keyPair('second')['certificate'],
+        ]);
+
+        // The first call downloads the certificates; none are cached yet.
+        $identity = $this->verifier->verify(self::token(keyId: self::SECOND_KEY_ID, signingKey: 'second'));
+
+        $this->assertSame(self::UID, $identity->uid);
+    }
+
+    #[DataProvider('timeClaims')]
+    public function test_accepts_a_time_exactly_60_seconds_in_the_future(string $claim): void
+    {
+        $this->fakeGoogle();
+
+        // The verifier reads the real clock, so repeat the check if a new
+        // second began in between; the claim was then only 59 seconds ahead.
+        do {
+            $now = time();
+            $identity = $this->verifier->verify(self::token([...self::validClaims(), $claim => $now + 60]));
+        } while (time() !== $now);
+
+        $this->assertSame(self::UID, $identity->uid);
+    }
+
+    public static function timeClaims(): iterable
+    {
+        yield 'iat' => ['iat'];
+        yield 'auth_time' => ['auth_time'];
+    }
+
+    public function test_downloads_the_certificates_again_after_exactly_5_minutes_without_max_age(): void
+    {
+        $this->freezeTime();
+        $this->fakeGoogle(cacheControl: null);
+        $token = self::token();
+
+        $this->verifier->verify($token);
+        $this->travel(300)->seconds();
+        $this->verifier->verify($token);
+
+        Http::assertSentCount(2);
+    }
+
+    // ---------------------------------------------------------------------
     // Helpers
     // ---------------------------------------------------------------------
 
