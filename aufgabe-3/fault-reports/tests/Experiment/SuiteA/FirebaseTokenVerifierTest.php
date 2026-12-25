@@ -71,7 +71,7 @@ class FirebaseTokenVerifierTest extends TestCase
         JWT::$leeway = 0;
         JWT::$timestamp = null;
 
-        $this->verifier = new FirebaseTokenVerifier();
+        $this->verifier = new FirebaseTokenVerifier;
     }
 
     protected function tearDown(): void
@@ -373,7 +373,7 @@ class FirebaseTokenVerifierTest extends TestCase
 
         $this->verifier->verify($token);
         $this->verifier->verify($token);
-        (new FirebaseTokenVerifier())->verify($token);
+        (new FirebaseTokenVerifier)->verify($token);
 
         Http::assertSentCount(1);
     }
