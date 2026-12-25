@@ -1,6 +1,6 @@
 # Research – Task 3
 
-Facts from official sources for Task 3 (pipeline, monitoring, experiment), read on 2026-12-12 by four research sub-agents working in parallel (Claude Opus 5.5; pages fetched with plain `curl` and saved). Each topic has its own source IDs: GH (GitHub), GC (Google Cloud), PT (PHP and frontend tooling), AN (Anthropic). Topic 5 (CI sources) was added on 2026-12-13 during step 3 (the CI workflow), read by Claude in the main session; it has its own quote check (49 quotes). Topic 6 (OP sources) was added on 2026-12-19, for the GitHub settings, the PHP version and the security releases of 2026-12-16/17, read the same way (46 quotes). Topic 7 (DR sources) was added on 2026-12-19, for keeping Dependabot away from Task 2's folders (decision 3q), read the same way (33 quotes). Topic 8 (TV sources) was added on 2026-12-19, for whether Trivy is legitimate and the decision against an image scan for now (decision 3r), read the same way (29 quotes). Topic 9 (DP sources) was added on 2026-12-19, for step 4 (decisions 4a–4f) and the setup that followed, read the same way (27 quotes). Topic 10 (CD sources) was added on 2026-12-19, for step 5 (decisions 5c–5g), the review of the Deploy job and the first deployment by the pipeline, read the same way (22 quotes). Topic 11 (PF sources) was added on 2026-12-19, for decision 5h (docs-only merges skip Deploy), the review of its pull request and the deployment that followed, read the same way (23 quotes). Topic 12 (EV sources) was added on 2026-12-19, for pipeline step 6 (the evaluation workflow, decision 5i), the review of its pull request and the first evaluation run, read the same way (18 quotes). Topic 13 (MO sources) was added on 2026-12-20, for step 7 (monitoring, alerts and kill switch), read the same way (32 quotes). Topic 14 (EX sources) was added on 2026-12-25, for step 8 (the experiment), read the same way (22 quotes). Topic 15 (BR sources) was added on 2026-12-25, for the branching strategy (decision 2) and for keeping GitHub's records of the pipeline, read the same way (48 quotes).
+Facts from official sources for Task 3 (pipeline, monitoring, experiment), read on 2026-12-12 by four research sub-agents working in parallel (Claude Opus 5.5; pages fetched with plain `curl` and saved). Each topic has its own source IDs: GH (GitHub), GC (Google Cloud), PT (PHP and frontend tooling), AN (Anthropic). Topic 5 (CI sources) was added on 2026-12-13 during step 3 (the CI workflow), read by Claude in the main session; it has its own quote check (49 quotes). Topic 6 (OP sources) was added on 2026-12-19, for the GitHub settings, the PHP version and the security releases of 2026-12-16/17, read the same way (46 quotes). Topic 7 (DR sources) was added on 2026-12-19, for keeping Dependabot away from Task 2's folders (decision 3q), read the same way (33 quotes). Topic 8 (TV sources) was added on 2026-12-19, for whether Trivy is legitimate and the decision against an image scan for now (decision 3r), read the same way (29 quotes). Topic 9 (DP sources) was added on 2026-12-19, for step 4 (decisions 4a–4f) and the setup that followed, read the same way (27 quotes). Topic 10 (CD sources) was added on 2026-12-19, for step 5 (decisions 5c–5g), the review of the Deploy job and the first deployment by the pipeline, read the same way (22 quotes). Topic 11 (PF sources) was added on 2026-12-19, for decision 5h (docs-only merges skip Deploy), the review of its pull request and the deployment that followed, read the same way (23 quotes). Topic 12 (EV sources) was added on 2026-12-19, for pipeline step 6 (the evaluation workflow, decision 5i), the review of its pull request and the first evaluation run, read the same way (18 quotes). Topic 13 (MO sources) was added on 2026-12-20, for step 7 (monitoring, alerts and kill switch), read the same way (32 quotes). Topic 14 (EX sources) was added on 2026-12-25, for step 8 (the experiment), read the same way (22 quotes). Topic 15 (BR sources) was added on 2026-12-25, for the branching strategy (decision 2) and for keeping GitHub's records of the pipeline, read the same way (48 quotes). Topic 16 (MG sources) was added on 2026-12-25, for database migrations in continuous delivery (decision 5j, review F6), read the same way (22 quotes).
 
 Every quote was checked by script against the saved page: by each agent (counts at the end of each topic) and again by the author's own script over all four topics (586 quote fragments: 585 found verbatim after normalising whitespace, typographic quotes, HTML entities, Markdown and icon labels such as "[Supported]"; one Semgrep rule ID found in the saved rules file in a different YAML layout). "Not stated" means the official pages read don't say it; such gaps are not filled from memory. Statements an agent marked as its own reading or arithmetic are interpretations. Text addressed to AI agents on the pages is listed per topic; none of it was followed.
 
@@ -2158,3 +2158,69 @@ GitHub's documentation pages (BR2, BR4–BR9) carry `data-llm-hint` attributes o
 ### Quote check
 
 By script, against the text of the saved pages (same normalisation as topic 11; script in the session's scratch folder, not committed): checked 48 quotes (the Details table and the phrases quoted in the Summary), all found verbatim. A negative test with three quotes changed was rejected (3 "not found").
+
+## 16 · Database migrations in continuous delivery (MG sources)
+
+Read 2026-12-25 by Claude in the main session, for decision 5j (step 5 review F6: the migrations run before the new revision). Official sources only: DORA (a program run by Google Cloud), Google Cloud's Cloud Run documentation, an AWS whitepaper that AWS marks as historical, and Laravel's documentation. Pages fetched with plain `curl` and saved in the session's scratch folder (not committed). Measurements are marked as measured. Google Cloud's guide to deployment strategies, wanted as a further source, now redirects to an index page (measured), so it isn't used.
+
+### Summary
+
+1. **Migrations as part of delivery.** Teams that do well at continuous delivery keep database changes as scripts in version control and manage them like application changes [MG1]; each database records which migrations have run, and a tool applies the missing ones [MG1]. Laravel Migrations is one of the tools DORA names [MG1]. **Measured (2026-12-25):** the app does this. Its Laravel migrations are in Git, and the job Deploy runs them as the Cloud Run job `migrate` (`artisan migrate --force`, defined in `deploy/deploy.sh`) before it deploys the service; `deploy/deploy.sh` does the same when it is run by hand. Task 3 has added or changed no migration: the folder `database/migrations` has one commit, the copy of Task 2's app (`010db77`), and its 11 files are identical to Task 2's.
+2. **Without downtime: parallel change.** Among its strategies, DORA names decoupling database changes from application changes with the parallel change pattern: existing database objects are never changed; new structures are added alongside the old ones, so the application can be rolled back without rolling back the database [MG1]. It also advises testing every schema change against a production-like data set [MG1]. AWS's whitepaper, marked "for historical reference only" [MG3], gives the same order: backward-compatible, mostly additive changes before the code; removals after it [MG3].
+3. **Why it applies to Cloud Run.** During a change of traffic, requests in flight may go to the new or the previous revision [MG2]; rolling traffic back to an earlier revision takes effect at once, without the deployment's health checks [MG2]. *Interpretation:* both times, code of a previous revision runs against the schema that the new migrations created. A migration that the previous revision can't work with would break requests during the switch and make a quick rollback unsafe.
+4. **Laravel's own guidance** covers the mechanics: `--force` runs migrations in production without asking for confirmation, and `--isolated` keeps two servers from migrating at the same time [MG4]. It says nothing about backward compatibility. *Interpretation:* `--isolated` isn't needed while the migrations start from one place at a time: the job Deploy runs in the concurrency group `production`, which never runs two deployments at once, and `deploy/deploy.sh` (decision 4b) runs the same job by hand.
+5. **Decision 5j.** The pull-request template asks, for every added or changed migration, that old and new code both work with it, in the parallel-change way.
+
+### Details
+
+| Fact | Quote | Src |
+|---|---|---|
+| Version control | Teams that do well at continuous delivery store their database changes as scripts in version control and manage these changes in the same way they manage production application changes. | MG1 |
+| Migration scripts | A widely used pattern for versioning database changes is to capture every change as a migration script which is kept in version control | MG1 |
+| A table of applied migrations | You then ensure that every database instance has a table that records which migrations have been run against that particular instance. | MG1 |
+| Laravel named | Laravel Migrations | MG1 |
+| Parallel change | Decouple database changes and application changes with the parallel change pattern. | MG1 |
+| … how | In this pattern, you never mutate existing database objects. Instead, you add new structures alongside old ones. | MG1 |
+| … rollback | allowing for application rollback without requiring a database rollback. | MG1 |
+| … the price | We have traded off some additional complexity in the application in order to reduce deployment pain. | MG1 |
+| Production-like data | Make sure you test every schema change against a production-like data set | MG1 |
+| Publisher | DORA is a program run by Google Cloud. | MG1 |
+| Requests in flight | In flight requests won't be dropped and may be directed to either a new revision or a previous revision during the transition period. | MG2 |
+| Rollback without checks | Rolling back traffic to a revision updates the routing configuration immediately; Cloud Run does not re-run deployment health checks or verify external dependencies before directing traffic to the revision. | MG2 |
+| Historical | This whitepaper is for historical reference only. | MG3 |
+| Decouple schema and code | A general recommendation is to decouple schema changes from the code changes. | MG3 |
+| Schema first | Database updates must be backward compatible, so the old version of the application can still interact with the data. | MG3 |
+| … additive | Schema modifications in the first approach are often additive. | MG3 |
+| Removals last | Schema modifications in the second approach are often deletive. | MG3 |
+| Several servers | you likely do not want two servers attempting to migrate the database at the same time. | MG4 |
+| `--isolated` | When the isolated option is provided, Laravel will acquire an atomic lock using your application's cache driver before attempting to run your migrations. | MG4 |
+| `--force` | In order to protect you from running these commands against your production database, you will be prompted for confirmation before the commands are executed. | MG4 |
+
+### Gaps
+
+- **DORA's data:** the page names the practices that predict performance, but the studies behind them were not read.
+- **How long both revisions serve:** Cloud Run's page names a "transition period" [MG2] without its length.
+- **Production-like data:** no test of the app runs against such data; CI's tests start from an empty database. Not done, as Task 3 has no new migration (measured above).
+
+### Contradictions
+
+None.
+
+### Sources
+
+All read 2026-12-25.
+
+| ID | URL | Saved as |
+|---|---|---|
+| MG1 | https://dora.dev/capabilities/database-change-management/ | dora-db.html |
+| MG2 | https://cloud.google.com/run/docs/rollouts-rollbacks-traffic-migration (redirected to docs.cloud.google.com) | run-rollouts.html |
+| MG3 | https://docs.aws.amazon.com/whitepapers/latest/blue-green-deployments/best-practices-for-managing-data-synchronization-and-schema-changes.html | aws-bg.html |
+| MG4 | https://laravel.com/docs/13.x/migrations (redirected to laravel.com/php/docs/13.x/migrations) | laravel-migrations.html |
+
+### AI-addressed text
+
+None addressed to agents. Cloud Run's navigation links to a page on building AI agents; AWS's and Laravel's pages link Markdown versions of themselves, and Laravel's also an `llms.txt`. None of it was followed.
+
+### Quote check
+
+By script, against the text of the saved pages (same normalisation as topic 11; script in the session's scratch folder, not committed): checked 22 quotes (the Details table and the phrases quoted in the Summary), all found verbatim. A negative test with three quotes changed was rejected (3 "not found").
