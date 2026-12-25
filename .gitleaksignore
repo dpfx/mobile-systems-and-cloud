@@ -1,0 +1,12 @@
+# False alarms of the secret scanning (gitleaks), one fingerprint per line:
+# commit:file:rule:line. Only these exact places are ignored.
+#
+# Task 3, Part C (decision 8.13): Suite B's test names three invented key IDs
+# KEY_A, KEY_B and KEY_UNLISTED. They are not secrets, and the raw AI output
+# stays unchanged. The record of the session contains the same lines.
+c468abbd2960c8a75d1c7e834f9b916a9a4802c0:aufgabe-3/docs/experiment/runs/suite-b.stream.jsonl:generic-api-key:8
+c468abbd2960c8a75d1c7e834f9b916a9a4802c0:aufgabe-3/docs/experiment/runs/suite-b.stream.jsonl:generic-api-key:9
+c468abbd2960c8a75d1c7e834f9b916a9a4802c0:aufgabe-3/docs/experiment/runs/suite-b.stream.jsonl:generic-api-key:11
+c468abbd2960c8a75d1c7e834f9b916a9a4802c0:aufgabe-3/fault-reports/tests/Experiment/SuiteB/FirebaseTokenVerifierTest.php:generic-api-key:48
+c468abbd2960c8a75d1c7e834f9b916a9a4802c0:aufgabe-3/fault-reports/tests/Experiment/SuiteB/FirebaseTokenVerifierTest.php:generic-api-key:49
+c468abbd2960c8a75d1c7e834f9b916a9a4802c0:aufgabe-3/fault-reports/tests/Experiment/SuiteB/FirebaseTokenVerifierTest.php:generic-api-key:50
