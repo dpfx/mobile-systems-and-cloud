@@ -1,0 +1,62 @@
+# Task 3, Part A: a successful run of the pipeline on main
+# CI run 51793416582 (event push, the merge of pull request #31, commit 3a7f0c6),
+# 2026-12-25 13:36 UTC: https://github.com/dpfx/mobile-systems-and-cloud/actions/runs/51793416582
+# Excerpts of the job logs, which GitHub deletes with the run after 90 days: the
+# command of each check step and its result lines. Removed: timestamps, colour
+# codes, the steps' shell/env lines; '[...]' marks left-out output lines,
+# '(no output)' a step that printed nothing. Nothing else changed. The job
+# Deploy of the same run is in deployments.txt.
+# Recorded: 2026-12-25
+
+## Lint (success): Pint
+$ vendor/bin/pint --test
+[...]
+    PASS   .......................................................... 89 files  
+
+## Lint (success): ESLint
+$ npx eslint .
+(no output)
+
+## Static analysis (success): PHPStan with Larastan, level 8
+$ vendor/bin/phpstan analyse --no-progress --error-format=github
+Note: Using configuration file /home/runner/work/mobile-systems-and-cloud/mobile-systems-and-cloud/aufgabe-3/fault-reports/phpstan.neon.
+
+## Tests (success): PHPUnit with PCOV
+$ php artisan test --coverage --min=95
+[...]
+  Tests:    355 passed (1397 assertions)
+  Duration: 11.99s
+                                                                 Total: 98.0 %  
+
+## Tests (success): Vitest
+$ npm test
+[...]
+ Test Files  1 passed (1)
+      Tests  28 passed (28)
+
+## Security analysis (success): Semgrep
+$ docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/src" -w /src semgrep/semgrep:1.188.0@sha256:6b9720fe4840fd9469f9189ce61a8cfa5ff6200c786e7ef5a822c3ec58f880c8 semgrep scan --config p/php --metrics=off --error --exclude vendor --exclude node_modules --exclude public/build --sarif-output=semgrep.sarif .
+[...]
+Digest: sha256:6b9720fe4840fd9469f9189ce61a8cfa5ff6200c786e7ef5a822c3ec58f880c8
+ • Findings: 0 (0 blocking)
+Ran 23 rules on 76 files: 0 findings.
+
+## Secret scanning (success): gitleaks
+$ docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git /repo --redact --no-banner --verbose
+[...]
+Digest: sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+1:36PM INF 226 commits scanned.
+1:36PM INF no leaks found
+
+## Dependency audit (success): Composer
+$ composer audit --locked --no-interaction
+No security vulnerability advisories found.
+
+## Dependency audit (success): npm
+$ npm audit
+found 0 vulnerabilities
+
+## Container image (success): Docker
+$ docker build --platform=linux/amd64 --provenance=false -t fault-reports:ci .
+[...]
+#30 naming to docker.io/library/fault-reports:ci done

@@ -1,0 +1,184 @@
+# Task 3, Part A: the deployments to production and the evaluation runs
+# Exported 2026-12-25 from GitHub's REST API (workflow runs, jobs, deployments
+# and their statuses, the review history of each run) and from the logs of the
+# Deploy jobs; section 3 from Cloud Run (gcloud run revisions list). GitHub
+# deletes workflow runs, their checks and logs after 90 days (the repository's
+# setting, the maximum for a public repository; research.md, topic 15), so this
+# file keeps the record. Times in UTC. Accounts: GitHub logins only.
+# Built by script; every value was checked against a fresh API answer.
+
+## 1. Deployments by the pipeline (job Deploy, environment "production")
+# waiting:  the deployment's first status "waiting" (the job waits for review)
+# approved: its status "queued", which follows the approval (interpretation),
+#           and the review history of the run (state, login, environment)
+# job:      start and end of the job Deploy; steps: their conclusions
+# log:      three lines from the job's log, verbatim
+
+run 50515186552  commit 52d6136  pull request #15  https://github.com/dpfx/mobile-systems-and-cloud/actions/runs/50515186552
+  waiting:  2026-12-19 17:08:16
+  approved: 2026-12-19 17:09:17, approved by dpfx for production
+  job:      2026-12-19 17:09:19 to 17:11:48 (2 min 29 s), success; steps: 12, conclusions success
+  deployment status: success
+  log: Service [fault-reports] revision [fault-reports-00009-5tf] has been deployed and is serving 100 percent of traffic.
+  log: Image:    europe-west1-docker.pkg.dev/free-fault-report-app/fault-reports/app@sha256:5df71d2c05144f292b3b7f35f421b0a519e71a7d2371975b6589bebfdcfce674
+  log: The new revision serves all traffic and /up answered with 200.
+
+run 50517075311  commit 34ebc31  pull request #16  https://github.com/dpfx/mobile-systems-and-cloud/actions/runs/50517075311
+  waiting:  2026-12-19 17:26:19
+  approved: 2026-12-19 17:26:40, approved by dpfx for production
+  job:      2026-12-19 17:26:42 to 17:28:50 (2 min 08 s), success; steps: 12, conclusions success
+  deployment status: success
+  log: Service [fault-reports] revision [fault-reports-00010-tmb] has been deployed and is serving 100 percent of traffic.
+  log: Image:    europe-west1-docker.pkg.dev/free-fault-report-app/fault-reports/app@sha256:e805f1e76ff14c129b82cec6e478007438c6bd5e0629519a577efe053176a13b
+  log: The new revision serves all traffic and /up answered with 200.
+
+run 50532073795  commit 5b7e8b6  pull request #17  https://github.com/dpfx/mobile-systems-and-cloud/actions/runs/50532073795
+  waiting:  2026-12-19 19:51:10
+  approved: 2026-12-19 19:52:28, approved by dpfx for production
+  job:      2026-12-19 19:52:29 to 19:54:55 (2 min 26 s), success; steps: 12, conclusions success
+  deployment status: success
+  log: Service [fault-reports] revision [fault-reports-00011-chn] has been deployed and is serving 100 percent of traffic.
+  log: Image:    europe-west1-docker.pkg.dev/free-fault-report-app/fault-reports/app@sha256:0b755723d3957b4748209578abb7f8dc3be6fca66fd0c37ebd10274ed1cdf9eb
+  log: The new revision serves all traffic and /up answered with 200.
+
+run 50538226759  commit eaa4184  pull request #19  https://github.com/dpfx/mobile-systems-and-cloud/actions/runs/50538226759
+  waiting:  2026-12-19 20:52:08
+  approved: 2026-12-19 20:52:49, approved by dpfx for production
+  job:      2026-12-19 20:52:50 to 20:55:08 (2 min 18 s), success; steps: 12, conclusions success
+  deployment status: success
+  log: Service [fault-reports] revision [fault-reports-00012-5c4] has been deployed and is serving 100 percent of traffic.
+  log: Image:    europe-west1-docker.pkg.dev/free-fault-report-app/fault-reports/app@sha256:6bfc2877ebce50fada8ea06bf2f3afd167bc6aa6bd421ffd5783e876640a2875
+  log: The new revision serves all traffic and /up answered with 200.
+
+run 50544476849  commit 514c99b  pull request #20  https://github.com/dpfx/mobile-systems-and-cloud/actions/runs/50544476849
+  waiting:  2026-12-19 21:54:52
+  approved: 2026-12-19 21:55:20, approved by dpfx for production
+  job:      2026-12-19 21:55:21 to 21:57:43 (2 min 22 s), success; steps: 12, conclusions success
+  deployment status: success
+  log: Service [fault-reports] revision [fault-reports-00013-ghp] has been deployed and is serving 100 percent of traffic.
+  log: Image:    europe-west1-docker.pkg.dev/free-fault-report-app/fault-reports/app@sha256:46d08729992ba40ffbc0bdf9e0590c495627a8080ce89efd1eda180e4e6dce1b
+  log: The new revision serves all traffic and /up answered with 200.
+
+run 50545494404  commit cbbcf0a  pull request #21  https://github.com/dpfx/mobile-systems-and-cloud/actions/runs/50545494404
+  waiting:  2026-12-19 22:05:08
+  approved: 2026-12-19 22:05:47, approved by dpfx for production
+  job:      2026-12-19 22:05:49 to 22:08:09 (2 min 20 s), success; steps: 12, conclusions success
+  deployment status: success
+  log: Service [fault-reports] revision [fault-reports-00014-kvn] has been deployed and is serving 100 percent of traffic.
+  log: Image:    europe-west1-docker.pkg.dev/free-fault-report-app/fault-reports/app@sha256:79879503e18e1679dd25c2dca27f44e847d3268694757dfd046b530bd5c07b67
+  log: The new revision serves all traffic and /up answered with 200.
+
+run 50546828989  commit e0d82f6  pull request #23  https://github.com/dpfx/mobile-systems-and-cloud/actions/runs/50546828989
+  waiting:  2026-12-19 22:18:20
+  approved: 2026-12-20 10:34:55, approved by dpfx for production
+  job:      2026-12-20 10:34:58 to 10:37:00 (2 min 02 s), success; steps: 12, conclusions success
+  deployment status: success
+  log: Service [fault-reports] revision [fault-reports-00015-dsf] has been deployed and is serving 100 percent of traffic.
+  log: Image:    europe-west1-docker.pkg.dev/free-fault-report-app/fault-reports/app@sha256:9f64f388cca7cd654d89bfdb436401562ec8eeaeb1db598e9160d2e237df7178
+  log: The new revision serves all traffic and /up answered with 200.
+
+run 50622574744  commit 1b7a195  pull request #25  https://github.com/dpfx/mobile-systems-and-cloud/actions/runs/50622574744
+  waiting:  2026-12-20 12:04:10
+  approved: 2026-12-20 12:06:04, approved by dpfx for production
+  job:      2026-12-20 12:06:06 to 12:07:46 (1 min 40 s), success; steps: 12, conclusions success
+  deployment status: success
+  log: Service [fault-reports] revision [fault-reports-00016-xn6] has been deployed and is serving 100 percent of traffic.
+  log: Image:    europe-west1-docker.pkg.dev/free-fault-report-app/fault-reports/app@sha256:e882908f5f876520708b3d6401baa300041262a9f871a214228c65481fbe18aa
+  log: The new revision serves all traffic and /up answered with 200.
+
+run 50628706174  commit 8ae56c1  pull request #28  https://github.com/dpfx/mobile-systems-and-cloud/actions/runs/50628706174
+  waiting:  2026-12-20 13:04:10
+  approved: 2026-12-20 13:04:51, approved by dpfx for production
+  job:      2026-12-20 13:04:53 to 13:07:10 (2 min 17 s), success; steps: 12, conclusions success
+  deployment status: success
+  log: Service [fault-reports] revision [fault-reports-00017-vcd] has been deployed and is serving 100 percent of traffic.
+  log: Image:    europe-west1-docker.pkg.dev/free-fault-report-app/fault-reports/app@sha256:e243d4eff339a4589f9449b7851c4db0419973b742c008cbdd00514835c4e1d3
+  log: The new revision serves all traffic and /up answered with 200.
+
+run 50641690473  commit 682eb48  pull request #22  https://github.com/dpfx/mobile-systems-and-cloud/actions/runs/50641690473
+  waiting:  2026-12-20 15:08:45
+  approved: 2026-12-20 15:10:22, approved by dpfx for production
+  job:      2026-12-20 15:10:23 to 15:12:43 (2 min 20 s), success; steps: 12, conclusions success
+  deployment status: success
+  log: Service [fault-reports] revision [fault-reports-00018-g5m] has been deployed and is serving 100 percent of traffic.
+  log: Image:    europe-west1-docker.pkg.dev/free-fault-report-app/fault-reports/app@sha256:b939bd3b311f0f923a19ea36bc51723a9ded6fccf9433ee0a256476d8d58fb57
+  log: The new revision serves all traffic and /up answered with 200.
+
+run 51790966897  commit c3e482e  pull request #30  https://github.com/dpfx/mobile-systems-and-cloud/actions/runs/51790966897
+  waiting:  2026-12-25 13:17:35
+  approved: 2026-12-25 13:18:13, approved by dpfx for production
+  job:      2026-12-25 13:18:15 to 13:20:18 (2 min 03 s), success; steps: 12, conclusions success
+  deployment status: success
+  log: Service [fault-reports] revision [fault-reports-00019-vph] has been deployed and is serving 100 percent of traffic.
+  log: Image:    europe-west1-docker.pkg.dev/free-fault-report-app/fault-reports/app@sha256:2ea9669b8d5f2801ba6b58edb9061f35e19dec28ace4e4f5158a90449941e1b7
+  log: The new revision serves all traffic and /up answered with 200.
+
+run 51793416582  commit 3a7f0c6  pull request #31  https://github.com/dpfx/mobile-systems-and-cloud/actions/runs/51793416582
+  waiting:  2026-12-25 13:37:44
+  approved: 2026-12-25 13:38:15, approved by dpfx for production
+  job:      2026-12-25 13:38:16 to 13:40:18 (2 min 02 s), success; steps: 12, conclusions success
+  deployment status: success
+  log: Service [fault-reports] revision [fault-reports-00020-pcf] has been deployed and is serving 100 percent of traffic.
+  log: Image:    europe-west1-docker.pkg.dev/free-fault-report-app/fault-reports/app@sha256:f6614ac9583da11f28adb955c2c5145c8064dfa74693e1e908be8343e5d068cd
+  log: The new revision serves all traffic and /up answered with 200.
+
+## 2. Merges into main that started no run (decision 5h: they change only docs)
+# commit, pull request, CI runs and runs of any workflow for that commit,
+# and how many files the merge changed under aufgabe-3/fault-reports/ (tests/
+# left out) or in .github/workflows/ci.yml, the paths that start a run
+dcd1d07  pull request #18  CI runs 0, runs of any workflow 0; files changed 2, of them in the run's paths 0
+3b12df4  pull request #24  CI runs 0, runs of any workflow 0; files changed 7, of them in the run's paths 0
+e32c79b  pull request #27  CI runs 0, runs of any workflow 0; files changed 8, of them in the run's paths 0
+459878e  pull request #29  CI runs 0, runs of any workflow 0; files changed 9, of them in the run's paths 0
+
+## 3. Revisions of the Cloud Run service fault-reports
+# name, created, created by (the revision's annotation serving.knative.dev/
+# creator: the deploy service account github-deploy, or another account,
+# which is not printed), image digest
+fault-reports-00001-cmb  2026-12-07 17:11:29  other account (not printed)   sha256:2017f4f46cb904c9efcce1b4947ad2083346338859f79dcebf7bd09a8468c10d
+fault-reports-00002-9jn  2026-12-07 18:40:40  other account (not printed)   sha256:e5bd110a1bd4a35b8682e5d9bff0f532d2a892f790b8ebee5e233af3a81e5b4a
+fault-reports-00003-r9t  2026-12-07 19:52:07  other account (not printed)   sha256:696d6d831b2f2399e8b259c951dd2dea85b7f2265e9d26478c5c16aa06f49ec0
+fault-reports-00004-h6j  2026-12-08 19:13:26  other account (not printed)   sha256:48a44ad5b2f29e6d0949220f78f69f2b1009d8960aca45dade435a102abb9064
+fault-reports-00005-p2p  2026-12-08 20:44:24  other account (not printed)   sha256:39b2a4c66e99b258f20455921ded31633019987e66d80aa7515a2ecf18aa0fec
+fault-reports-00006-jss  2026-12-08 21:18:54  other account (not printed)   sha256:1e6ab4651996009b656a9892444573df3c21230b96d06fc1caa539383cfe3a7a
+fault-reports-00007-bkx  2026-12-19 09:36:48  other account (not printed)   sha256:8f867c34abe7eb307ddecc16a382dd680a15235b26a45e08bbca3a11c84f1743
+fault-reports-00008-pn7  2026-12-19 14:33:42  other account (not printed)   sha256:dce8e48d0f513db2221dcc75af9ffe213e51844129656f0e237a9079f303c860
+fault-reports-00009-5tf  2026-12-19 17:11:23  github-deploy (CD)            sha256:5df71d2c05144f292b3b7f35f421b0a519e71a7d2371975b6589bebfdcfce674
+fault-reports-00010-tmb  2026-12-19 17:28:25  github-deploy (CD)            sha256:e805f1e76ff14c129b82cec6e478007438c6bd5e0629519a577efe053176a13b
+fault-reports-00011-chn  2026-12-19 19:54:27  github-deploy (CD)            sha256:0b755723d3957b4748209578abb7f8dc3be6fca66fd0c37ebd10274ed1cdf9eb
+fault-reports-00012-5c4  2026-12-19 20:54:43  github-deploy (CD)            sha256:6bfc2877ebce50fada8ea06bf2f3afd167bc6aa6bd421ffd5783e876640a2875
+fault-reports-00013-ghp  2026-12-19 21:57:18  github-deploy (CD)            sha256:46d08729992ba40ffbc0bdf9e0590c495627a8080ce89efd1eda180e4e6dce1b
+fault-reports-00014-kvn  2026-12-19 22:07:45  github-deploy (CD)            sha256:79879503e18e1679dd25c2dca27f44e847d3268694757dfd046b530bd5c07b67
+fault-reports-00015-dsf  2026-12-20 10:36:37  github-deploy (CD)            sha256:9f64f388cca7cd654d89bfdb436401562ec8eeaeb1db598e9160d2e237df7178
+fault-reports-00016-xn6  2026-12-20 12:07:25  github-deploy (CD)            sha256:e882908f5f876520708b3d6401baa300041262a9f871a214228c65481fbe18aa
+fault-reports-00017-vcd  2026-12-20 13:06:46  github-deploy (CD)            sha256:e243d4eff339a4589f9449b7851c4db0419973b742c008cbdd00514835c4e1d3
+fault-reports-00018-g5m  2026-12-20 15:12:18  github-deploy (CD)            sha256:b939bd3b311f0f923a19ea36bc51723a9ded6fccf9433ee0a256476d8d58fb57
+fault-reports-00019-vph  2026-12-25 13:19:52  github-deploy (CD)            sha256:2ea9669b8d5f2801ba6b58edb9061f35e19dec28ace4e4f5158a90449941e1b7
+fault-reports-00020-pcf  2026-12-25 13:39:51  github-deploy (CD)            sha256:f6614ac9583da11f28adb955c2c5145c8064dfa74693e1e908be8343e5d068cd
+
+## 4. Duration of each job in the 12 runs of section 1
+# job: shortest, median, longest (seconds)
+Lint: 22, 28, 35
+Static analysis: 16, 18, 22
+Tests: 41, 51, 63
+Security analysis: 25, 30, 47
+Secret scanning: 8, 10.5, 18
+Dependency audit: 8, 13, 20
+Container image: 33, 41, 56
+Deploy: 100, 137.5, 149
+
+## 5. Evaluation runs (workflow Evaluation, environment "evaluation")
+# started by: the run's actor; waiting, approved and job as in section 1;
+# the results of each run are committed in the folder named
+
+run 50538824480  commit eaa4184 on main  event workflow_dispatch  started by dpfx  https://github.com/dpfx/mobile-systems-and-cloud/actions/runs/50538824480
+  waiting:  2026-12-19 20:57:34
+  approved: 2026-12-19 20:58:17, approved by dpfx for evaluation
+  job:      2026-12-19 20:58:18 to 20:59:19 (1 min 01 s), success
+  results:  docs/evaluation/2026-12-19T2058Z/
+
+run 50546322028  commit cbbcf0a on main  event workflow_dispatch  started by dpfx  https://github.com/dpfx/mobile-systems-and-cloud/actions/runs/50546322028
+  waiting:  2026-12-19 22:12:21
+  approved: 2026-12-19 22:13:08, approved by dpfx for evaluation
+  job:      2026-12-19 22:13:09 to 22:13:47 (0 min 38 s), success
+  results:  docs/evaluation/2026-12-19T2213Z/

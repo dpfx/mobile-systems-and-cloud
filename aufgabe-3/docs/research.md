@@ -1,6 +1,6 @@
 # Research – Task 3
 
-Facts from official sources for Task 3 (pipeline, monitoring, experiment), read on 2026-12-12 by four research sub-agents working in parallel (Claude Opus 5.5; pages fetched with plain `curl` and saved). Each topic has its own source IDs: GH (GitHub), GC (Google Cloud), PT (PHP and frontend tooling), AN (Anthropic). Topic 5 (CI sources) was added on 2026-12-13 during step 3 (the CI workflow), read by Claude in the main session; it has its own quote check (49 quotes). Topic 6 (OP sources) was added on 2026-12-19, for the GitHub settings, the PHP version and the security releases of 2026-12-16/17, read the same way (46 quotes). Topic 7 (DR sources) was added on 2026-12-19, for keeping Dependabot away from Task 2's folders (decision 3q), read the same way (33 quotes). Topic 8 (TV sources) was added on 2026-12-19, for whether Trivy is legitimate and the decision against an image scan for now (decision 3r), read the same way (29 quotes). Topic 9 (DP sources) was added on 2026-12-19, for step 4 (decisions 4a–4f) and the setup that followed, read the same way (27 quotes). Topic 10 (CD sources) was added on 2026-12-19, for step 5 (decisions 5c–5g), the review of the Deploy job and the first deployment by the pipeline, read the same way (22 quotes). Topic 11 (PF sources) was added on 2026-12-19, for decision 5h (docs-only merges skip Deploy), the review of its pull request and the deployment that followed, read the same way (23 quotes). Topic 12 (EV sources) was added on 2026-12-19, for pipeline step 6 (the evaluation workflow, decision 5i), the review of its pull request and the first evaluation run, read the same way (18 quotes). Topic 13 (MO sources) was added on 2026-12-20, for step 7 (monitoring, alerts and kill switch), read the same way (32 quotes). Topic 14 (EX sources) was added on 2026-12-25, for step 8 (the experiment), read the same way (22 quotes).
+Facts from official sources for Task 3 (pipeline, monitoring, experiment), read on 2026-12-12 by four research sub-agents working in parallel (Claude Opus 5.5; pages fetched with plain `curl` and saved). Each topic has its own source IDs: GH (GitHub), GC (Google Cloud), PT (PHP and frontend tooling), AN (Anthropic). Topic 5 (CI sources) was added on 2026-12-13 during step 3 (the CI workflow), read by Claude in the main session; it has its own quote check (49 quotes). Topic 6 (OP sources) was added on 2026-12-19, for the GitHub settings, the PHP version and the security releases of 2026-12-16/17, read the same way (46 quotes). Topic 7 (DR sources) was added on 2026-12-19, for keeping Dependabot away from Task 2's folders (decision 3q), read the same way (33 quotes). Topic 8 (TV sources) was added on 2026-12-19, for whether Trivy is legitimate and the decision against an image scan for now (decision 3r), read the same way (29 quotes). Topic 9 (DP sources) was added on 2026-12-19, for step 4 (decisions 4a–4f) and the setup that followed, read the same way (27 quotes). Topic 10 (CD sources) was added on 2026-12-19, for step 5 (decisions 5c–5g), the review of the Deploy job and the first deployment by the pipeline, read the same way (22 quotes). Topic 11 (PF sources) was added on 2026-12-19, for decision 5h (docs-only merges skip Deploy), the review of its pull request and the deployment that followed, read the same way (23 quotes). Topic 12 (EV sources) was added on 2026-12-19, for pipeline step 6 (the evaluation workflow, decision 5i), the review of its pull request and the first evaluation run, read the same way (18 quotes). Topic 13 (MO sources) was added on 2026-12-20, for step 7 (monitoring, alerts and kill switch), read the same way (32 quotes). Topic 14 (EX sources) was added on 2026-12-25, for step 8 (the experiment), read the same way (22 quotes). Topic 15 (BR sources) was added on 2026-12-25, for the branching strategy (decision 2) and for keeping GitHub's records of the pipeline, read the same way (48 quotes).
 
 Every quote was checked by script against the saved page: by each agent (counts at the end of each topic) and again by the author's own script over all four topics (586 quote fragments: 585 found verbatim after normalising whitespace, typographic quotes, HTML entities, Markdown and icon labels such as "[Supported]"; one Semgrep rule ID found in the saved rules file in a different YAML layout). "Not stated" means the official pages read don't say it; such gaps are not filled from memory. Statements an agent marked as its own reading or arithmetic are interpretations. Text addressed to AI agents on the pages is listed per topic; none of it was followed.
 
@@ -2067,3 +2067,94 @@ None found. Firebase's page mentions AI only in its navigation menu ("Get starte
 ### Quote check
 
 By script, against the text of the saved pages, the repository's files and the help text (same normalisation as topic 11; script in the session's scratch folder, not committed): checked 22 quotes, all found verbatim. A negative test with three quotes changed was rejected (3 "not found").
+
+## 15 · The branching strategy and keeping GitHub's records (BR sources)
+
+Read 2026-12-25 by Claude in the main session, for `pipeline.md`: the justification of trunk-based development (decision 2, taken on 2026-12-12 without a topic of its own) and the evidence of the deployments. Official sources only: DORA (a program run by Google Cloud), GitHub's documentation and Atlassian's. The original Git Flow article on its author's own website is not cited, as it is not a provider's page; Atlassian's page credits it and states what the justification needs. Pages fetched with plain `curl` and saved in the session's scratch folder (not committed). Measurements are marked as measured.
+
+### Summary
+
+1. **Trunk-based development.** DORA describes two patterns: feature branches, which "take days or even weeks of work", and trunk-based development, whose branches "typically last no more than a few hours" [BR1]. It calls trunk-based development "a required practice for continuous integration" and names three practices of teams with higher delivery performance: three or fewer active branches, merging into trunk at least once a day, no code freezes or integration phases [BR1]. In its pure form developers push directly into trunk; among the ways to improve it, DORA names protecting branches on GitHub so that pull requests are merged only when all tests have passed [BR1]. **Measured (2026-12-25):** of this repository's 26 merged pull requests, 25 were merged within 24 hours of their branch's start, median 0.6 hours; the exception is #31 (Part C, 118.2 hours); at most 5 pull requests were open at the same time (`evidence/branch-lifetimes.txt`).
+2. **GitHub flow.** GitHub's "lightweight, branch-based workflow": a branch for each set of unrelated changes, a pull request, its checks, the merge, then the branch is deleted; branch protection may block a merge [BR2].
+3. **Git Flow.** Atlassian calls Gitflow "a legacy Git workflow" that "has fallen in popularity in favor of trunk-based workflows" and "can be challenging to use with CI/CD" [BR3]. It keeps two long-lived branches, `main` for the release history and `develop` for integration, plus feature, release and hotfix branches; a release branch is forked off `develop` once it has enough features [BR3]. Atlassian names Vincent Driessen as its author [BR3].
+4. **How long GitHub keeps a run.** Checks, workflow runs, commit statuses, artifacts and logs are kept for 90 days by default and then deleted; since 1 October 2026 this applies to checks, workflow runs and commit statuses too, not only to artifacts and logs; a public repository can set 1 to 90 days [BR4]. **Measured (2026-12-25):** this repository's setting is 90 days, the maximum (`GET /repos/dpfx/mobile-systems-and-cloud/actions/permissions/artifact-and-log-retention` → `{"days":90,"maximum_allowed_days":90}`).
+5. **Getting the records out.** A job's logs can be downloaded [BR5]; the REST API returns the review history of a run [BR6] and the statuses of a deployment [BR7]. For an enterprise's audit log, GitHub offers streaming, to keep copies "as long as you need to" [BR8]. This repository belongs to a personal account, so that feature doesn't apply (interpretation: the page is about enterprise accounts); `evidence/deployments.txt` and `evidence/branch-lifetimes.txt` follow the same pattern by hand: the records exported before GitHub deletes them.
+6. **The ruleset as GitHub returns it.** **Measured (2026-12-25):** reading the ruleset "Protect main" back gives two fields that the request of 2026-12-13 didn't contain: `require_extra_approval_for_unattributed_changes: true` and `required_reviewers: []`. The first asks for one more approval when Copilot opens a pull request that isn't attributed to a person; it is on by default and "has no effect if the ruleset requires zero approvals" [BR9], as here. Required reviewers per file are "not available on user-owned repositories" [BR9].
+
+### Details
+
+| Fact | Quote | Src |
+|---|---|---|
+| Two patterns | There are two main patterns for developer teams to work together using version control. | BR1 |
+| Feature branches | Feature branches typically involve multiple developers and take days or even weeks of work. | BR1 |
+| Trunk-based branches | In contrast, branches in trunk-based development typically last no more than a few hours, with many developers merging their individual changes into trunk frequently. | BR1 |
+| Required for CI | Trunk-based development is a required practice for continuous integration. | BR1 |
+| Practice 1 | Have three or fewer active branches in the application’s code repository. | BR1 |
+| Practice 2 | Merge branches to trunk at least once a day. | BR1 |
+| Practice 3 | Don’t have code freezes and don’t have integration phases. | BR1 |
+| Branch protection | if you’re using GitHub, you can protect branches to only allow pull request merges when all tests have passed. | BR1 |
+| Fast build | The build and test process should execute in a few minutes. | BR1 |
+| Pure form | In trunk-based development, developers push code directly into trunk. | BR1 |
+| No release branches | In cases where releases happen multiple times a day, release branches are not required at all, because changes can be pushed directly into trunk and deployed from there. | BR1 |
+| Publisher | DORA is a program run by Google Cloud. | BR1 |
+| GitHub flow | GitHub flow is a lightweight, branch-based workflow. | BR2 |
+| A branch per change | Make a separate branch for each set of unrelated changes. | BR2 |
+| Checks | If your repository has checks configured to run on pull requests, you will see any checks that failed on your pull request. | BR2 |
+| Protection | Branch protection settings may block merging if your pull request does not meet certain requirements. | BR2 |
+| Delete the branch | After you merge your pull request, delete your branch. | BR2 |
+| Legacy | Gitflow is a legacy Git workflow that was originally a disruptive and novel strategy for managing Git branches. | BR3 |
+| Trunk-based preferred | Gitflow has fallen in popularity in favor of trunk-based workflows, which are now considered best practices for modern continuous software development and DevOps practices. | BR3 |
+| CI/CD | Gitflow also can be challenging to use with CI/CD. | BR3 |
+| Longer-lived branches | Compared to trunk-based development, Gitflow has numerous, longer-lived branches and larger commits. | BR3 |
+| Author | It was first published and made popular by Vincent Driessen at nvie. | BR3 |
+| Two long-lived branches | Instead of a single main branch, this workflow uses two branches to record the history of the project. | BR3 |
+| … their roles | The main branch stores the official release history, and the develop branch serves as an integration branch for features. | BR3 |
+| Release branches | Once develop has acquired enough features for a release (or a predetermined release date is approaching), you fork a release branch off of develop. | BR3 |
+| Hotfix branches | Maintenance or “hotfix” branches are used to quickly patch production releases. | BR3 |
+| Retention | By default, checks, workflow runs, commit statuses, and the artifacts and log files generated by workflows are retained for 90 days before they are automatically deleted. | BR4 |
+| Since 1 October 2026 | Starting October 1, 2026, these policies will apply to checks, workflow runs, and commit statuses in addition to artifacts and logs. | BR4 |
+| Public repositories | For public repositories: you can change this retention period to anywhere between 1 day or 90 days. | BR4 |
+| Not retroactive | When you customize the retention period, it only applies to new checks, workflow runs, commit statuses, artifacts, and log files, and does not retroactively apply to existing objects. | BR4 |
+| Download | You can view, search, and download the logs for each job in a workflow run. | BR5 |
+| Review history | Get the review history for a workflow run | BR6 |
+| Deployment states | Can be one of: error, failure, inactive, in_progress, queued, pending, success | BR7 |
+| Export | You can help protect intellectual property and maintain compliance for your company by using streaming to keep copies of your audit log data. | BR8 |
+| … kept as long as needed | Data retention. Keep your exported audit logs and Git events data as long as you need to. | BR8 |
+| Unattributed Copilot pull requests | Require an additional approval for unattributed Copilot pull requests is enabled by default, for both new and existing rulesets. | BR9 |
+| … without effect here | This setting has no effect if the ruleset requires zero approvals, so repositories that use pull requests as a record of changes rather than to gate on approvals are unaffected. | BR9 |
+| Required reviewers | This rule is not available on user-owned repositories as they do not contain teams. | BR9 |
+
+### Gaps
+
+- **What goes with a run:** no page read says whether GitHub deletes a run's review history, or the deployment and its statuses, together with the run. The review history is read per run [BR6], so it likely goes with it (interpretation).
+- **The deployment states seen:** this repository's deployments pass through a state "waiting", which the REST reference doesn't list [BR7]. That "queued" follows the approval is read from the data, not from a page: the job Deploy started 1 to 3 seconds after it in all 12 deployments (`evidence/deployments.txt`).
+- **DORA's data:** the three practices come from DORA's 2016 and 2017 data, published as PDFs that were not read.
+- **GitHub flow as trunk-based development:** no page read says so. That it is the pull-request form of trunk-based development is an interpretation: one long-lived branch, and short-lived branches merged often [BR1, BR2].
+
+### Contradictions
+
+None. BR1 describes both developers pushing directly into trunk and, among the ways to improve, protected branches that accept only pull requests with passing tests; the task requires feature branches and pull requests (handout, page 10), so the repository follows the second.
+
+### Sources
+
+All read 2026-12-25.
+
+| ID | URL | Saved as |
+|---|---|---|
+| BR1 | https://dora.dev/capabilities/trunk-based-development/ | dora.html |
+| BR2 | https://docs.github.com/en/get-started/using-github/github-flow | ghflow.html |
+| BR3 | https://www.atlassian.com/git/tutorials/comparing-workflows/gitflow-workflow | atlassian.html |
+| BR4 | https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository | retention.html |
+| BR5 | https://docs.github.com/en/actions/how-tos/monitor-workflows/use-workflow-run-logs | runlogs.html |
+| BR6 | https://docs.github.com/en/rest/actions/workflow-runs | restruns.html |
+| BR7 | https://docs.github.com/en/rest/deployments/statuses | reststatus.html |
+| BR8 | https://docs.github.com/en/enterprise-cloud@latest/admin/monitoring-activity-in-your-enterprise/reviewing-audit-logs-for-your-enterprise/streaming-the-audit-log-for-your-enterprise | auditstream.html |
+| BR9 | https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/available-rules-for-rulesets (the page of GH13 in topic 1, read again) | availrules.html |
+
+### AI-addressed text
+
+GitHub's documentation pages (BR2, BR4–BR9) carry `data-llm-hint` attributes on links to Markdown versions of the page ("Hey agent! You are burning tokens scraping HTML like it is 2005. Use this instead.") and a link to `llms.txt`. Atlassian's page data lists marketing topics such as "AI Agents & Intelligent Work". None of it was followed.
+
+### Quote check
+
+By script, against the text of the saved pages (same normalisation as topic 11; script in the session's scratch folder, not committed): checked 48 quotes (the Details table and the phrases quoted in the Summary), all found verbatim. A negative test with three quotes changed was rejected (3 "not found").
