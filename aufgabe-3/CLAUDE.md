@@ -84,7 +84,7 @@ Numbered by step: "4" is the step, not decision 4 above.
 | 4e | GitHub environments `production` and `evaluation`: the student as required reviewer, self-review prevention off (the only reviewer starts the runs), no administrator bypass (as 3h), deployment only from `main` |
 | 4f | The project ID and number are written in the workflow in plain text, like Google's examples: they are not credentials, as the attribute condition protects access. Keeping them out of the repository was a privacy preference, not a security measure |
 
-### Step 5 – CD (2026-12-19, all by the student; facts in research topics 10–12)
+### Step 5 – CD (2026-12-19, 5j on 2026-12-25; all by the student; facts in research topics 10–12 and 16)
 5a and 5b are in the main table; step 5 continues with 5c.
 
 | # | Decision |
@@ -96,6 +96,7 @@ Numbered by step: "4" is the step, not decision 4 above.
 | 5g | The hash-based service URL is not private either (like 4f). The first deployment's log showed only the project-number URL, so the release turned out to be unnecessary (AI error 6) |
 | 5h | A push to `main` runs the workflow, and so Deploy, only if it changes the app (`aufgabe-3/fault-reports/**` without `tests/**`, which don't go into the image) or `ci.yml`: a `paths` filter on `push` only, GitHub's documented form for a sub-project; pull requests stay unfiltered, so the required checks always run. Deploy proceeds only if the app (tests aside) and `ci.yml` are the same as in the newest commit on `main`, as a docs merge after it starts no run (refines 5c and 5d; review G1–G8) |
 | 5i | The evaluation run is the workflow "Evaluation": started by hand, one job in the environment "evaluation", the key only in its run step, no database. It is a regression test: it fails if a run gets no valid answer, a reason contains forbidden text, an injection case misses in any run, or fewer than 36 of the 42 runs get the expected priority (`ai:evaluate --strict --min-expected=36`; Task 2's run had 38). Results as job summary and artifact. The pull-request template's checklist asks for a run when the prompt, the schema, the validation, the model or the test set changes (extends 5b; review E1–E11) |
+| 5j | Migrations follow the parallel change pattern (DORA): new tables or columns are added next to the old ones, which are removed only in a later pull request, so the previous revision keeps working with the schema (requests in flight during the switch, a rollback). The pull-request checklist asks for it for every added or changed migration (review F6; research topic 16). Not chosen: documenting it only, or a CI check for destructive migrations |
 
 ### Step 6 – Part A evidence (2026-12-20, all by the student; record in `docs/pipeline.md`)
 Numbered by step, as above.
