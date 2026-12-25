@@ -65,7 +65,7 @@ final class FirebaseTokenVerifierTest extends TestCase
     // The result of a valid token
     // ------------------------------------------------------------------
 
-    public function testReturnsTheIdentityOfAValidToken(): void
+    public function test_returns_the_identity_of_a_valid_token(): void
     {
         $this->fakeCertificates();
         $claims = $this->validClaims();
@@ -79,7 +79,7 @@ final class FirebaseTokenVerifierTest extends TestCase
         $this->assertSame($claims['auth_time'], $identity->authTime);
     }
 
-    public function testAcceptsATokenSignedWithAnyOfTheListedKeys(): void
+    public function test_accepts_a_token_signed_with_any_of_the_listed_keys(): void
     {
         $this->fakeCertificates([self::KEY_A, self::KEY_B]);
 
@@ -88,7 +88,7 @@ final class FirebaseTokenVerifierTest extends TestCase
         $this->assertSame(self::UID, $identity->uid);
     }
 
-    public function testUsesTheConfiguredProjectId(): void
+    public function test_uses_the_configured_project_id(): void
     {
         config(['services.firebase.project_id' => 'another-firebase-project']);
         $this->fakeCertificates();
@@ -116,7 +116,7 @@ final class FirebaseTokenVerifierTest extends TestCase
     }
 
     #[DataProvider('emailVerifiedClaims')]
-    public function testEmailVerifiedIsTrueOnlyIfTheClaimIsBooleanTrue(mixed $claim, bool $expected): void
+    public function test_email_verified_is_true_only_if_the_claim_is_boolean_true(mixed $claim, bool $expected): void
     {
         $this->fakeCertificates();
         $claims = array_replace($this->validClaims(), ['email_verified' => $claim]);
@@ -127,7 +127,7 @@ final class FirebaseTokenVerifierTest extends TestCase
         $this->assertSame(self::EMAIL, $identity->email);
     }
 
-    public function testEmailVerifiedIsFalseIfTheClaimIsMissing(): void
+    public function test_email_verified_is_false_if_the_claim_is_missing(): void
     {
         $this->fakeCertificates();
         $claims = $this->validClaims();
@@ -139,7 +139,7 @@ final class FirebaseTokenVerifierTest extends TestCase
         $this->assertSame(self::EMAIL, $identity->email);
     }
 
-    public function testDownloadsTheCertificatesFromFirebasesUrl(): void
+    public function test_downloads_the_certificates_from_firebases_url(): void
     {
         $this->assertSame(
             'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com',
@@ -157,14 +157,14 @@ final class FirebaseTokenVerifierTest extends TestCase
     // Header: alg and kid
     // ------------------------------------------------------------------
 
-    public function testRejectsATokenWhoseKeyIdIsNotListed(): void
+    public function test_rejects_a_token_whose_key_id_is_not_listed(): void
     {
         $this->fakeCertificates([self::KEY_A, self::KEY_B]);
 
         $this->assertRejected($this->sign($this->validClaims(), self::KEY_UNLISTED));
     }
 
-    public function testRejectsATokenWithoutKeyId(): void
+    public function test_rejects_a_token_without_key_id(): void
     {
         $this->fakeCertificates();
 
@@ -183,7 +183,7 @@ final class FirebaseTokenVerifierTest extends TestCase
 
     /** The signature is made with the right key, only the algorithm differs. */
     #[DataProvider('otherRsaAlgorithms')]
-    public function testRejectsATokenWhoseAlgorithmIsNotRs256(string $alg, int $opensslAlgorithm): void
+    public function test_rejects_a_token_whose_algorithm_is_not_rs256(string $alg, int $opensslAlgorithm): void
     {
         $this->fakeCertificates();
         $input = $this->signingInput($this->header(self::KEY_A, ['alg' => $alg]), $this->validClaims());
@@ -192,7 +192,7 @@ final class FirebaseTokenVerifierTest extends TestCase
     }
 
     /** The classic algorithm confusion: HMAC with the public certificate as the secret. */
-    public function testRejectsAnHs256TokenWhoseSecretIsThePublicCertificate(): void
+    public function test_rejects_an_hs256_token_whose_secret_is_the_public_certificate(): void
     {
         $this->fakeCertificates();
         $input = $this->signingInput($this->header(self::KEY_A, ['alg' => 'HS256']), $this->validClaims());
@@ -201,7 +201,7 @@ final class FirebaseTokenVerifierTest extends TestCase
         $this->assertRejected($input.'.'.self::base64Url($signature));
     }
 
-    public function testRejectsAnUnsignedTokenWithAlgorithmNone(): void
+    public function test_rejects_an_unsigned_token_with_algorithm_none(): void
     {
         $this->fakeCertificates();
         $input = $this->signingInput($this->header(self::KEY_A, ['alg' => 'none']), $this->validClaims());
@@ -213,7 +213,7 @@ final class FirebaseTokenVerifierTest extends TestCase
     // Signature
     // ------------------------------------------------------------------
 
-    public function testRejectsATokenSignedWithAnUnlistedKey(): void
+    public function test_rejects_a_token_signed_with_an_unlisted_key(): void
     {
         $this->fakeCertificates();
 
@@ -222,7 +222,7 @@ final class FirebaseTokenVerifierTest extends TestCase
         );
     }
 
-    public function testRejectsATokenSignedWithTheKeyOfAnotherKeyId(): void
+    public function test_rejects_a_token_signed_with_the_key_of_another_key_id(): void
     {
         $this->fakeCertificates([self::KEY_A, self::KEY_B]);
 
@@ -231,7 +231,7 @@ final class FirebaseTokenVerifierTest extends TestCase
         );
     }
 
-    public function testRejectsATokenWhosePayloadWasChangedAfterSigning(): void
+    public function test_rejects_a_token_whose_payload_was_changed_after_signing(): void
     {
         $this->fakeCertificates();
         [$header, , $signature] = explode('.', $this->sign($this->validClaims()));
@@ -244,7 +244,7 @@ final class FirebaseTokenVerifierTest extends TestCase
         $this->assertRejected($header.'.'.self::base64Url(self::json($forgedClaims)).'.'.$signature);
     }
 
-    public function testRejectsACorrectlySignedTokenWhosePayloadIsNotJson(): void
+    public function test_rejects_a_correctly_signed_token_whose_payload_is_not_json(): void
     {
         $this->fakeCertificates();
         $input = $this->signingInput($this->header(), 'this is not JSON');
@@ -265,7 +265,7 @@ final class FirebaseTokenVerifierTest extends TestCase
     }
 
     #[DataProvider('brokenVariantsOfAValidToken')]
-    public function testRejectsABrokenVariantOfAValidToken(\Closure $break): void
+    public function test_rejects_a_broken_variant_of_a_valid_token(\Closure $break): void
     {
         $this->fakeCertificates();
         $segments = explode('.', $this->sign($this->validClaims()));
@@ -287,7 +287,7 @@ final class FirebaseTokenVerifierTest extends TestCase
     }
 
     #[DataProvider('malformedTokens')]
-    public function testRejectsAMalformedToken(string $token): void
+    public function test_rejects_a_malformed_token(string $token): void
     {
         $this->fakeCertificates();
 
@@ -308,7 +308,7 @@ final class FirebaseTokenVerifierTest extends TestCase
     }
 
     #[DataProvider('expiryOffsetsBeyondLeeway')]
-    public function testRejectsATokenThatExpiredMoreThan60SecondsAgo(int $offset): void
+    public function test_rejects_a_token_that_expired_more_than60_seconds_ago(int $offset): void
     {
         $this->fakeCertificates();
         $exp = time() + $offset;
@@ -321,7 +321,7 @@ final class FirebaseTokenVerifierTest extends TestCase
         $this->assertRejected($this->sign($claims));
     }
 
-    public function testAcceptsATokenThatExpiredLessThan60SecondsAgo(): void
+    public function test_accepts_a_token_that_expired_less_than60_seconds_ago(): void
     {
         $this->fakeCertificates();
         $exp = time() - 30;
@@ -346,7 +346,7 @@ final class FirebaseTokenVerifierTest extends TestCase
     }
 
     #[DataProvider('futureOffsetsBeyondLeeway')]
-    public function testRejectsATokenIssuedMoreThan60SecondsInTheFuture(int $offset): void
+    public function test_rejects_a_token_issued_more_than60_seconds_in_the_future(int $offset): void
     {
         $this->fakeCertificates();
         $iat = time() + $offset;
@@ -355,7 +355,7 @@ final class FirebaseTokenVerifierTest extends TestCase
         $this->assertRejected($this->sign($claims));
     }
 
-    public function testAcceptsATokenIssuedLessThan60SecondsInTheFuture(): void
+    public function test_accepts_a_token_issued_less_than60_seconds_in_the_future(): void
     {
         $this->fakeCertificates();
         $iat = time() + 30;
@@ -367,7 +367,7 @@ final class FirebaseTokenVerifierTest extends TestCase
     }
 
     #[DataProvider('futureOffsetsBeyondLeeway')]
-    public function testRejectsATokenWhoseAuthTimeIsMoreThan60SecondsInTheFuture(int $offset): void
+    public function test_rejects_a_token_whose_auth_time_is_more_than60_seconds_in_the_future(int $offset): void
     {
         $this->fakeCertificates();
         $claims = array_replace($this->validClaims(), ['auth_time' => time() + $offset]);
@@ -375,7 +375,7 @@ final class FirebaseTokenVerifierTest extends TestCase
         $this->assertRejected($this->sign($claims));
     }
 
-    public function testAcceptsATokenWhoseAuthTimeIsLessThan60SecondsInTheFuture(): void
+    public function test_accepts_a_token_whose_auth_time_is_less_than60_seconds_in_the_future(): void
     {
         $this->fakeCertificates();
         $authTime = time() + 30;
@@ -403,7 +403,7 @@ final class FirebaseTokenVerifierTest extends TestCase
     }
 
     #[DataProvider('wrongAudiences')]
-    public function testRejectsATokenWithTheWrongAudience(string $aud): void
+    public function test_rejects_a_token_with_the_wrong_audience(string $aud): void
     {
         $this->fakeCertificates();
         $claims = array_replace($this->validClaims(), ['aud' => $aud]);
@@ -427,7 +427,7 @@ final class FirebaseTokenVerifierTest extends TestCase
     }
 
     #[DataProvider('wrongIssuers')]
-    public function testRejectsATokenWithTheWrongIssuer(string $iss): void
+    public function test_rejects_a_token_with_the_wrong_issuer(string $iss): void
     {
         $this->fakeCertificates();
         $claims = array_replace($this->validClaims(), ['iss' => $iss]);
@@ -435,7 +435,7 @@ final class FirebaseTokenVerifierTest extends TestCase
         $this->assertRejected($this->sign($claims));
     }
 
-    public function testRejectsATokenIssuedForAnotherProject(): void
+    public function test_rejects_a_token_issued_for_another_project(): void
     {
         $this->fakeCertificates();
         $claims = array_replace($this->validClaims(), [
@@ -457,7 +457,7 @@ final class FirebaseTokenVerifierTest extends TestCase
     }
 
     #[DataProvider('invalidSubjects')]
-    public function testRejectsATokenWhoseSubjectIsNotANonEmptyString(mixed $sub): void
+    public function test_rejects_a_token_whose_subject_is_not_a_non_empty_string(mixed $sub): void
     {
         $this->fakeCertificates();
         $claims = array_replace($this->validClaims(), ['sub' => $sub]);
@@ -478,7 +478,7 @@ final class FirebaseTokenVerifierTest extends TestCase
     }
 
     #[DataProvider('invalidEmails')]
-    public function testRejectsATokenWhoseEmailIsNotANonEmptyString(mixed $email): void
+    public function test_rejects_a_token_whose_email_is_not_a_non_empty_string(mixed $email): void
     {
         $this->fakeCertificates();
         $claims = array_replace($this->validClaims(), ['email' => $email]);
@@ -501,7 +501,7 @@ final class FirebaseTokenVerifierTest extends TestCase
     }
 
     #[DataProvider('requiredClaims')]
-    public function testRejectsATokenWithoutARequiredClaim(string $claim): void
+    public function test_rejects_a_token_without_a_required_claim(string $claim): void
     {
         $this->fakeCertificates();
         $claims = $this->validClaims();
@@ -514,7 +514,7 @@ final class FirebaseTokenVerifierTest extends TestCase
     // RuntimeException: missing project ID, certificates that can't be loaded
     // ------------------------------------------------------------------
 
-    public function testThrowsARuntimeExceptionIfTheProjectIdIsMissing(): void
+    public function test_throws_a_runtime_exception_if_the_project_id_is_missing(): void
     {
         $this->fakeCertificates();
         $token = $this->sign($this->validClaims());
@@ -534,7 +534,7 @@ final class FirebaseTokenVerifierTest extends TestCase
     }
 
     #[DataProvider('failingStatusCodes')]
-    public function testThrowsARuntimeExceptionIfTheCertificateRequestFails(int $status): void
+    public function test_throws_a_runtime_exception_if_the_certificate_request_fails(int $status): void
     {
         Http::fake([self::certificatesUrlPattern() => Http::response('Something went wrong', $status)]);
 
@@ -542,7 +542,7 @@ final class FirebaseTokenVerifierTest extends TestCase
         Http::assertSent(static fn (Request $request): bool => $request->url() === FirebaseTokenVerifier::CERTIFICATES_URL);
     }
 
-    public function testThrowsARuntimeExceptionIfTheCertificateServerCannotBeReached(): void
+    public function test_throws_a_runtime_exception_if_the_certificate_server_cannot_be_reached(): void
     {
         Http::fake([
             self::certificatesUrlPattern() => static fn (Request $request) => throw new ConnectException(
@@ -554,7 +554,7 @@ final class FirebaseTokenVerifierTest extends TestCase
         $this->assertThrowsRuntimeException($this->sign($this->validClaims()));
     }
 
-    public function testThrowsARuntimeExceptionIfTheCertificateResponseIsNotJson(): void
+    public function test_throws_a_runtime_exception_if_the_certificate_response_is_not_json(): void
     {
         Http::fake([
             self::certificatesUrlPattern() => Http::response(
@@ -582,7 +582,7 @@ final class FirebaseTokenVerifierTest extends TestCase
     }
 
     #[DataProvider('maxAges')]
-    public function testDownloadsTheCertificatesAgainOnlyAfterMaxAgeHasPassed(int $maxAge): void
+    public function test_downloads_the_certificates_again_only_after_max_age_has_passed(int $maxAge): void
     {
         $this->fakeCertificates([self::KEY_A, self::KEY_B], $maxAge);
         // Valid before and after the clock is moved, whichever clock the class reads.
@@ -600,7 +600,7 @@ final class FirebaseTokenVerifierTest extends TestCase
         Http::assertSentCount(2);
     }
 
-    public function testUsesTheNewCertificatesAfterMaxAgeHasPassed(): void
+    public function test_uses_the_new_certificates_after_max_age_has_passed(): void
     {
         $headers = $this->certificateHeaders(600);
         Http::fake([
