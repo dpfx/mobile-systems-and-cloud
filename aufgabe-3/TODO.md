@@ -42,6 +42,6 @@ Deliverables from `../aufgabe-3.pdf` (pages 10–11) and the general rules (page
 ## Submission
 - [ ] Link to the Git repository (including the pipeline configuration) or zipped source code
 - [ ] PDF: pipeline overview as a diagram, screenshots (successful run, blocked pull request, deployment, dashboard and alert), justification of the branching strategy, table of findings and tools, description of the kill switch, results and analysis of the experiment
-- [ ] Cloud and development environment info
+- [x] Cloud and development environment info: `docs/environment.md`
 - [ ] Title page with name and matriculation number; file name `aufgabe_3_<surname>.pdf`
 - [ ] Upload to Ilias
