@@ -1,6 +1,6 @@
 # AI errors – Task 3
 
-Chronological record of the errors the AI (Claude Code with Claude Opus 5.5, since 2026-12-25 with Claude Opus 5.6) made in this task, with how they were noticed and how they were corrected. Listed are errors that produced a wrong result or forced a step to be redone; command slips fixed in the next attempt are not listed. Times are local German time (CET, UTC+1). This is the raw material for the one-page AI log (`ai-log.md`), in particular its question where the AI made errors and how they were noticed.
+Chronological record of the errors the AI (Claude Code with Claude Opus 5.5; on 2026-12-25 from 11:58 to 13:44 UTC with Claude Opus 5.6, `environment.md`) made in this task, with how they were noticed and how they were corrected. Listed are errors that produced a wrong result or forced a step to be redone; command slips fixed in the next attempt are not listed. Times are local German time (CET, UTC+1). This is the raw material for the one-page AI log (`ai-log.md`), in particular its question where the AI made errors and how they were noticed.
 
 Categories: **Build** (build configuration, dependencies, CI), **Code** (app code), **Knowledge** (outdated or wrong facts), **Reasoning** (flawed argument or justification), **Tooling** (commands and scripts the AI runs), **Workflow** (acting against how the user wants to work).
 

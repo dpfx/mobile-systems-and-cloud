@@ -37,7 +37,7 @@ Deliverables from `../aufgabe-3.pdf` (pages 10–11) and the general rules (page
 - [x] Bugs found are fixed; the better suite is improved until every surviving mutant is killed by an extra test or justified as irrelevant to the domain: no bugs found; Suite B improved (MSI 83.33 %, 14 survivors justified; decisions 8.10, 8.11)
 
 ## AI log (`docs/ai-log.md`, max. one page)
-- [ ] Template table (page 4 of the PDF) and answers: where the AI saved time; where it made errors and how they were noticed (source: `docs/ai-errors.md`)
+- [x] Template table (page 4 of the PDF) and answers: where the AI saved time; where it made errors and how they were noticed (source: `docs/ai-errors.md`): `docs/ai-log.md`
 
 ## Submission
 - [ ] Link to the Git repository (including the pipeline configuration) or zipped source code
