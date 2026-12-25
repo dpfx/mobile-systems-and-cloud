@@ -1,0 +1,81 @@
+result	assertions	test
+pass	5	test_returns_the_identity_of_a_valid_token
+pass	1	test_accepts_a_token_signed_with_any_of_the_listed_keys
+pass	1	test_uses_the_configured_project_id
+pass	2	test_email_verified_is_true_only_if_the_claim_is_boolean_true with data set "boolean true"
+pass	2	test_email_verified_is_true_only_if_the_claim_is_boolean_true with data set "boolean false"
+pass	2	test_email_verified_is_true_only_if_the_claim_is_boolean_true with data set "string "true""
+pass	2	test_email_verified_is_true_only_if_the_claim_is_boolean_true with data set "string "1""
+pass	2	test_email_verified_is_true_only_if_the_claim_is_boolean_true with data set "integer 1"
+pass	2	test_email_verified_is_true_only_if_the_claim_is_boolean_true with data set "null"
+pass	2	test_email_verified_is_false_if_the_claim_is_missing
+pass	2	test_downloads_the_certificates_from_firebases_url
+pass	1	test_rejects_a_token_whose_key_id_is_not_listed
+pass	1	test_rejects_a_token_without_key_id
+pass	1	test_rejects_a_token_whose_algorithm_is_not_rs256 with data set "RS384"
+pass	1	test_rejects_a_token_whose_algorithm_is_not_rs256 with data set "RS512"
+pass	1	test_rejects_a_token_whose_algorithm_is_not_rs256 with data set "lower-case rs256"
+pass	1	test_rejects_an_hs256_token_whose_secret_is_the_public_certificate
+pass	1	test_rejects_an_unsigned_token_with_algorithm_none
+pass	1	test_rejects_a_token_signed_with_an_unlisted_key
+pass	1	test_rejects_a_token_signed_with_the_key_of_another_key_id
+pass	1	test_rejects_a_token_whose_payload_was_changed_after_signing
+pass	1	test_rejects_a_correctly_signed_token_whose_payload_is_not_json
+pass	1	test_rejects_a_broken_variant_of_a_valid_token with data set "signature removed"
+pass	1	test_rejects_a_broken_variant_of_a_valid_token with data set "signature segment missing"
+pass	1	test_rejects_a_broken_variant_of_a_valid_token with data set "extra segment"
+pass	1	test_rejects_a_broken_variant_of_a_valid_token with data set "random signature"
+pass	1	test_rejects_a_broken_variant_of_a_valid_token with data set "header and payload swapped"
+pass	1	test_rejects_a_malformed_token with data set "empty string"
+pass	1	test_rejects_a_malformed_token with data set "no dots"
+pass	1	test_rejects_a_malformed_token with data set "two segments"
+pass	1	test_rejects_a_malformed_token with data set "three garbage segments"
+pass	1	test_rejects_a_malformed_token with data set "only dots"
+pass	1	test_rejects_a_malformed_token with data set "header is not JSON"
+pass	1	test_rejects_a_token_that_expired_more_than60_seconds_ago with data set "90 seconds ago"
+pass	1	test_rejects_a_token_that_expired_more_than60_seconds_ago with data set "a day ago"
+pass	1	test_accepts_a_token_that_expired_less_than60_seconds_ago
+pass	1	test_rejects_a_token_issued_more_than60_seconds_in_the_future with data set "90 seconds ahead"
+pass	1	test_rejects_a_token_issued_more_than60_seconds_in_the_future with data set "an hour ahead"
+pass	1	test_accepts_a_token_issued_less_than60_seconds_in_the_future
+pass	1	test_rejects_a_token_whose_auth_time_is_more_than60_seconds_in_the_future with data set "90 seconds ahead"
+pass	1	test_rejects_a_token_whose_auth_time_is_more_than60_seconds_in_the_future with data set "an hour ahead"
+pass	1	test_accepts_a_token_whose_auth_time_is_less_than60_seconds_in_the_future
+pass	1	test_rejects_a_token_with_the_wrong_audience with data set "another project"
+pass	1	test_rejects_a_token_with_the_wrong_audience with data set "empty string"
+pass	1	test_rejects_a_token_with_the_wrong_audience with data set "different case"
+pass	1	test_rejects_a_token_with_the_wrong_audience with data set "project ID with a suffix"
+pass	1	test_rejects_a_token_with_the_wrong_audience with data set "the issuer instead of the project ID"
+pass	1	test_rejects_a_token_with_the_wrong_issuer with data set "another project"
+pass	1	test_rejects_a_token_with_the_wrong_issuer with data set "no project"
+pass	1	test_rejects_a_token_with_the_wrong_issuer with data set "trailing slash"
+pass	1	test_rejects_a_token_with_the_wrong_issuer with data set "http instead of https"
+pass	1	test_rejects_a_token_with_the_wrong_issuer with data set "another host"
+pass	1	test_rejects_a_token_with_the_wrong_issuer with data set "only the project ID"
+pass	1	test_rejects_a_token_with_the_wrong_issuer with data set "Google accounts"
+pass	1	test_rejects_a_token_with_the_wrong_issuer with data set "empty string"
+pass	1	test_rejects_a_token_issued_for_another_project
+pass	1	test_rejects_a_token_whose_subject_is_not_a_non_empty_string with data set "empty string"
+pass	1	test_rejects_a_token_whose_subject_is_not_a_non_empty_string with data set "integer"
+pass	1	test_rejects_a_token_whose_subject_is_not_a_non_empty_string with data set "null"
+pass	1	test_rejects_a_token_whose_email_is_not_a_non_empty_string with data set "empty string"
+pass	1	test_rejects_a_token_whose_email_is_not_a_non_empty_string with data set "integer"
+pass	1	test_rejects_a_token_whose_email_is_not_a_non_empty_string with data set "boolean"
+pass	1	test_rejects_a_token_whose_email_is_not_a_non_empty_string with data set "null"
+pass	1	test_rejects_a_token_whose_email_is_not_a_non_empty_string with data set "array"
+pass	1	test_rejects_a_token_without_a_required_claim with data set "exp"
+pass	1	test_rejects_a_token_without_a_required_claim with data set "iat"
+pass	1	test_rejects_a_token_without_a_required_claim with data set "aud"
+pass	1	test_rejects_a_token_without_a_required_claim with data set "iss"
+pass	1	test_rejects_a_token_without_a_required_claim with data set "sub"
+pass	1	test_rejects_a_token_without_a_required_claim with data set "auth_time"
+pass	1	test_rejects_a_token_without_a_required_claim with data set "email"
+pass	2	test_throws_a_runtime_exception_if_the_project_id_is_missing
+pass	3	test_throws_a_runtime_exception_if_the_certificate_request_fails with data set "404 Not Found"
+pass	3	test_throws_a_runtime_exception_if_the_certificate_request_fails with data set "500 Internal Server Error"
+pass	3	test_throws_a_runtime_exception_if_the_certificate_request_fails with data set "503 Service Unavailable"
+pass	2	test_throws_a_runtime_exception_if_the_certificate_server_cannot_be_reached
+pass	3	test_throws_a_runtime_exception_if_the_certificate_response_is_not_json
+pass	3	test_downloads_the_certificates_again_only_after_max_age_has_passed with data set "10 minutes"
+pass	3	test_downloads_the_certificates_again_only_after_max_age_has_passed with data set "6 hours"
+pass	2	test_uses_the_new_certificates_after_max_age_has_passed

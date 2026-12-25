@@ -1,0 +1,14 @@
+
+
+Code Coverage Report:
+  2026-12-25 12:14:44
+
+ Summary:
+  Classes:    0.00% (0/1)
+  Methods:   66.66% (2/3)
+  Paths:     18.00% (18/100)
+  Branches:  98.11% (52/53)
+  Lines:    100.00% (39/39)
+
+App\Services\FirebaseTokenVerifier
+  Methods:  66.66% ( 2/ 3)   Paths:  18.00% ( 18/100)   Branches:  98.11% ( 52/ 53)   Lines: 100.00% ( 39/ 39)

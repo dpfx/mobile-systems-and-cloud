@@ -1,0 +1,26 @@
+result	assertions	test
+pass	4	test_a_valid_token_returns_the_user_id_email_and_sign_in_time
+pass	4	test_an_unverified_or_odd_email_verified_claim_counts_as_not_verified
+pass	1	test_a_token_with_a_wrong_claim_is_rejected with data set "another project (aud)"
+pass	1	test_a_token_with_a_wrong_claim_is_rejected with data set "wrong issuer (iss)"
+pass	1	test_a_token_with_a_wrong_claim_is_rejected with data set "expired (exp)"
+pass	1	test_a_token_with_a_wrong_claim_is_rejected with data set "no expiry (exp)"
+pass	1	test_a_token_with_a_wrong_claim_is_rejected with data set "no issue time (iat)"
+pass	1	test_a_token_with_a_wrong_claim_is_rejected with data set "issued in the future although nbf is set (iat)"
+pass	1	test_a_token_with_a_wrong_claim_is_rejected with data set "issued in the future (iat)"
+pass	1	test_a_token_with_a_wrong_claim_is_rejected with data set "signed in in the future (auth_time)"
+pass	1	test_a_token_with_a_wrong_claim_is_rejected with data set "no sign-in time (auth_time)"
+pass	1	test_a_token_with_a_wrong_claim_is_rejected with data set "no user ID (sub)"
+pass	1	test_a_token_with_a_wrong_claim_is_rejected with data set "no email"
+pass	1	test_a_token_with_an_unknown_key_id_is_rejected
+pass	1	test_a_token_signed_with_another_key_is_rejected
+pass	1	test_an_unsigned_token_is_rejected
+pass	1	test_a_token_without_a_key_id_is_rejected
+pass	5	test_a_malformed_token_is_rejected
+pass	1	test_a_token_with_another_algorithm_is_rejected
+pass	1	test_the_certificates_are_downloaded_once_and_cached
+pass	2	test_the_certificates_are_kept_for_max_age_seconds
+pass	1	test_it_fails_when_the_certificates_cannot_be_loaded
+pass	1	test_it_fails_cleanly_when_google_cannot_be_reached
+pass	1	test_a_malformed_answer_from_google_is_not_cached
+pass	1	test_it_fails_when_the_project_id_is_missing

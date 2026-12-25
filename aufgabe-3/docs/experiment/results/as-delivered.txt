@@ -1,0 +1,38 @@
+=== SuiteA, raw file as delivered
+PHP Fatal error:  Cannot make non static method Illuminate\Foundation\Testing\TestCase::json() static in class Tests\Experiment\SuiteA\FirebaseTokenVerifierTest in raw/SuiteA/FirebaseTokenVerifierTest.php on line 579
+Stack trace:
+#0 vendor/phpunit/phpunit/src/Runner/TestSuiteLoader.php(134): require_once()
+#1 vendor/phpunit/phpunit/src/Runner/TestSuiteLoader.php(56): PHPUnit\Runner\TestSuiteLoader->loadSuiteClassFile()
+#2 vendor/phpunit/phpunit/src/Framework/TestSuite.php(278): PHPUnit\Runner\TestSuiteLoader->load()
+#3 vendor/phpunit/phpunit/src/TextUI/Configuration/Xml/TestSuiteMapper.php(87): PHPUnit\Framework\TestSuite->addTestFile()
+#4 vendor/phpunit/phpunit/src/Runner/TestIndex/NullTestFileSkipper.php(43): PHPUnit\TextUI\XmlConfiguration\TestSuiteMapper::{closure:PHPUnit\TextUI\XmlConfiguration\TestSuiteMapper::map():85}()
+#5 vendor/phpunit/phpunit/src/TextUI/Configuration/Xml/TestSuiteMapper.php(83): PHPUnit\Runner\TestIndex\NullTestFileSkipper->record()
+#6 vendor/phpunit/phpunit/src/TextUI/Configuration/TestSuiteBuilder.php(90): PHPUnit\TextUI\XmlConfiguration\TestSuiteMapper->map()
+#7 vendor/phpunit/phpunit/src/TextUI/Application.php(768): PHPUnit\TextUI\Configuration\TestSuiteBuilder->build()
+#8 vendor/phpunit/phpunit/src/TextUI/Application.php(349): PHPUnit\TextUI\Application->buildTestSuite()
+#9 vendor/phpunit/phpunit/phpunit(104): PHPUnit\TextUI\Application->run()
+#10 vendor/bin/phpunit(122): include('...')
+#11 {main}
+PHPUnit 13.5.4 by Sebastian Bergmann and contributors.
+
+Fatal error: Premature end of PHP process while the test suite was loaded.
+
+=== SuiteB, raw file as delivered
+PHP Fatal error:  Cannot make non static method Illuminate\Foundation\Testing\TestCase::json() static in class Tests\Experiment\SuiteB\FirebaseTokenVerifierTest in raw/SuiteB/FirebaseTokenVerifierTest.php on line 783
+Stack trace:
+#0 vendor/phpunit/phpunit/src/Runner/TestSuiteLoader.php(134): require_once()
+#1 vendor/phpunit/phpunit/src/Runner/TestSuiteLoader.php(56): PHPUnit\Runner\TestSuiteLoader->loadSuiteClassFile()
+#2 vendor/phpunit/phpunit/src/Framework/TestSuite.php(278): PHPUnit\Runner\TestSuiteLoader->load()
+#3 vendor/phpunit/phpunit/src/TextUI/Configuration/Xml/TestSuiteMapper.php(87): PHPUnit\Framework\TestSuite->addTestFile()
+#4 vendor/phpunit/phpunit/src/Runner/TestIndex/NullTestFileSkipper.php(43): PHPUnit\TextUI\XmlConfiguration\TestSuiteMapper::{closure:PHPUnit\TextUI\XmlConfiguration\TestSuiteMapper::map():85}()
+#5 vendor/phpunit/phpunit/src/TextUI/Configuration/Xml/TestSuiteMapper.php(83): PHPUnit\Runner\TestIndex\NullTestFileSkipper->record()
+#6 vendor/phpunit/phpunit/src/TextUI/Configuration/TestSuiteBuilder.php(90): PHPUnit\TextUI\XmlConfiguration\TestSuiteMapper->map()
+#7 vendor/phpunit/phpunit/src/TextUI/Application.php(768): PHPUnit\TextUI\Configuration\TestSuiteBuilder->build()
+#8 vendor/phpunit/phpunit/src/TextUI/Application.php(349): PHPUnit\TextUI\Application->buildTestSuite()
+#9 vendor/phpunit/phpunit/phpunit(104): PHPUnit\TextUI\Application->run()
+#10 vendor/bin/phpunit(122): include('...')
+#11 {main}
+PHPUnit 13.5.4 by Sebastian Bergmann and contributors.
+
+Fatal error: Premature end of PHP process while the test suite was loaded.
+

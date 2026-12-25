@@ -1,0 +1,103 @@
+Note: Pass `--log-verbosity=all` to log information about killed and errored mutants.
+Note: Pass `--debug` to log test-framework output.
+
+Escaped mutants:
+================
+
+1) app/Services/FirebaseTokenVerifier.php:86    [M] GreaterThan [ID] 0305e78841fc18e8a89160e2634a6cfa
+
+@@ @@
+             // Present means php-jwt has already checked it is in the future.
+             throw new InvalidFirebaseToken('Token has no expiry time (exp).');
+         }
+-        if (! is_int($claims->iat ?? null) || $claims->iat > time() + self::LEEWAY_SECONDS) {
++        if (! is_int($claims->iat ?? null) || $claims->iat >= time() + self::LEEWAY_SECONDS) {
+             throw new InvalidFirebaseToken('Token has no valid issue time (iat).');
+         }
+         if (! is_int($claims->auth_time ?? null) || $claims->auth_time > time() + self::LEEWAY_SECONDS) {
+
+
+2) app/Services/FirebaseTokenVerifier.php:89    [M] GreaterThan [ID] 83b6d27eb67039954431c791630221de
+
+@@ @@
+         if (! is_int($claims->iat ?? null) || $claims->iat > time() + self::LEEWAY_SECONDS) {
+             throw new InvalidFirebaseToken('Token has no valid issue time (iat).');
+         }
+-        if (! is_int($claims->auth_time ?? null) || $claims->auth_time > time() + self::LEEWAY_SECONDS) {
++        if (! is_int($claims->auth_time ?? null) || $claims->auth_time >= time() + self::LEEWAY_SECONDS) {
+             throw new InvalidFirebaseToken('Token has no valid sign-in time (auth_time).');
+         }
+         if (! is_string($claims->email ?? null) || $claims->email === '') {
+
+
+3) app/Services/FirebaseTokenVerifier.php:119    [M] IncrementInteger [ID] 395bdf410b013885b7c398253ef280d0
+
+@@ @@
+         // RuntimeException; turn it into one, so the caller handles every
+         // "keys not available" case the same way (review finding R2).
+         try {
+-            $response = Http::timeout(5)->get(self::CERTIFICATES_URL);
++            $response = Http::timeout(6)->get(self::CERTIFICATES_URL);
+         } catch (ConnectionException $e) {
+             throw new RuntimeException('Could not reach Google for the Firebase certificates.', previous: $e);
+         }
+
+
+4) app/Services/FirebaseTokenVerifier.php:119    [M] DecrementInteger [ID] 98e5954db4327d226c3248d118a1b815
+
+@@ @@
+         // RuntimeException; turn it into one, so the caller handles every
+         // "keys not available" case the same way (review finding R2).
+         try {
+-            $response = Http::timeout(5)->get(self::CERTIFICATES_URL);
++            $response = Http::timeout(4)->get(self::CERTIFICATES_URL);
+         } catch (ConnectionException $e) {
+             throw new RuntimeException('Could not reach Google for the Firebase certificates.', previous: $e);
+         }
+
+
+5) app/Services/FirebaseTokenVerifier.php:140    [M] ArrayOneItem [ID] d88d90aa87b25835a151a64ede867f97
+
+@@ @@
+
+         Cache::put(self::CACHE_KEY, $certificates, $this->maxAge($response->header('Cache-Control')));
+
+-        return $certificates;
++        return count($certificates) > 1 ? array_slice($certificates, 0, 1, true) : $certificates;
+     }
+
+     /**
+
+
+6) app/Services/FirebaseTokenVerifier.php:149    [M] CastInt [ID] 6b88cc9f6dab37aad7332fc7e8f2f33e
+
+@@ @@
+      */
+     private function maxAge(string $cacheControl): int
+     {
+-        return preg_match('/max-age=(\d+)/', $cacheControl, $match) ? (int) $match[1] : 300;
++        return preg_match('/max-age=(\d+)/', $cacheControl, $match) ? $match[1] : 300;
+     }
+ }
+
+
+7) app/Services/FirebaseTokenVerifier.php:149    [M] IncrementInteger [ID] 9df77dbca2fd905f2179f8b0300088ae
+
+@@ @@
+      */
+     private function maxAge(string $cacheControl): int
+     {
+-        return preg_match('/max-age=(\d+)/', $cacheControl, $match) ? (int) $match[1] : 300;
++        return preg_match('/max-age=(\d+)/', $cacheControl, $match) ? (int) $match[1] : 301;
+     }
+ }
+
+
+Timed Out mutants:
+==================
+
+Skipped mutants:
+================
+
+Not Covered mutants:
+====================
