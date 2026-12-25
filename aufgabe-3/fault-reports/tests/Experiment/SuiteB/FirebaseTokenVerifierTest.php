@@ -241,7 +241,7 @@ final class FirebaseTokenVerifierTest extends TestCase
             'email' => 'attacker@example.com',
         ]);
 
-        $this->assertRejected($header.'.'.self::base64Url(self::json($forgedClaims)).'.'.$signature);
+        $this->assertRejected($header.'.'.self::base64Url(self::encodeJson($forgedClaims)).'.'.$signature);
     }
 
     public function test_rejects_a_correctly_signed_token_whose_payload_is_not_json(): void
@@ -702,9 +702,9 @@ final class FirebaseTokenVerifierTest extends TestCase
     /** @param array<string, mixed>|string $payload claims, or a raw (possibly broken) payload */
     private function signingInput(array $header, array|string $payload): string
     {
-        $payloadJson = is_array($payload) ? self::json($payload) : $payload;
+        $payloadJson = is_array($payload) ? self::encodeJson($payload) : $payload;
 
-        return self::base64Url(self::json($header)).'.'.self::base64Url($payloadJson);
+        return self::base64Url(self::encodeJson($header)).'.'.self::base64Url($payloadJson);
     }
 
     private function rsaSignature(string $input, string $key, int $algorithm = OPENSSL_ALGO_SHA256): string
@@ -780,7 +780,7 @@ final class FirebaseTokenVerifierTest extends TestCase
         return ['private' => $privatePem, 'certificate' => $certificatePem];
     }
 
-    private static function json(array $data): string
+    private static function encodeJson(array $data): string
     {
         return json_encode($data, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
     }

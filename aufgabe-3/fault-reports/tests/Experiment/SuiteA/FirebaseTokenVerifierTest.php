@@ -187,7 +187,7 @@ class FirebaseTokenVerifierTest extends TestCase
             [$header, , $signature] = explode('.', self::token());
             $forgedClaims = [...self::validClaims(), 'sub' => 'someone-else', 'user_id' => 'someone-else'];
 
-            return $header.'.'.self::base64Url(self::json($forgedClaims)).'.'.$signature;
+            return $header.'.'.self::base64Url(self::encodeJson($forgedClaims)).'.'.$signature;
         }];
     }
 
@@ -559,7 +559,7 @@ class FirebaseTokenVerifierTest extends TestCase
      */
     private static function encode(array $header, array $claims, Closure $sign): string
     {
-        $signingInput = self::base64Url(self::json($header)).'.'.self::base64Url(self::json($claims));
+        $signingInput = self::base64Url(self::encodeJson($header)).'.'.self::base64Url(self::encodeJson($claims));
 
         return $signingInput.'.'.self::base64Url($sign($signingInput));
     }
@@ -576,7 +576,7 @@ class FirebaseTokenVerifierTest extends TestCase
     /**
      * @param  array<mixed>  $data
      */
-    private static function json(array $data): string
+    private static function encodeJson(array $data): string
     {
         return json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
     }
