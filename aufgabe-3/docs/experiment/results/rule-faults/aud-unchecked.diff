@@ -1,0 +1,12 @@
+--- a/app/Services/FirebaseTokenVerifier.php
++++ b/app/Services/FirebaseTokenVerifier.php
+@@ -70,9 +70,6 @@
+         }
+ 
+         // The rest of Firebase's checklist, which php-jwt doesn't do.
+-        if (($claims->aud ?? null) !== $projectId) {
+-            throw new InvalidFirebaseToken('Token is for another project (aud).');
+-        }
+         if (($claims->iss ?? null) !== 'https://securetoken.google.com/'.$projectId) {
+             throw new InvalidFirebaseToken('Token has the wrong issuer (iss).');
+         }

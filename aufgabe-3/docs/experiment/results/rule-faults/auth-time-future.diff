@@ -1,0 +1,11 @@
+--- a/app/Services/FirebaseTokenVerifier.php
++++ b/app/Services/FirebaseTokenVerifier.php
+@@ -86,7 +86,7 @@
+         if (! is_int($claims->iat ?? null) || $claims->iat > time() + self::LEEWAY_SECONDS) {
+             throw new InvalidFirebaseToken('Token has no valid issue time (iat).');
+         }
+-        if (! is_int($claims->auth_time ?? null) || $claims->auth_time > time() + self::LEEWAY_SECONDS) {
++        if (! is_int($claims->auth_time ?? null)) {
+             throw new InvalidFirebaseToken('Token has no valid sign-in time (auth_time).');
+         }
+         if (! is_string($claims->email ?? null) || $claims->email === '') {

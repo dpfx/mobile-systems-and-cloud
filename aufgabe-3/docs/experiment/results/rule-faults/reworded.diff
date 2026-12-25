@@ -1,0 +1,75 @@
+--- a/app/Services/FirebaseTokenVerifier.php
++++ b/app/Services/FirebaseTokenVerifier.php
+@@ -50,7 +50,7 @@
+     {
+         $projectId = config('services.firebase.project_id');
+         if (empty($projectId)) {
+-            throw new RuntimeException('FIREBASE_PROJECT_ID is not set.');
++            throw new RuntimeException('Sign-in check failed, case 1');
+         }
+ 
+         // One key per key ID ("kid"). Only RS256 is accepted, as Firebase requires.
+@@ -66,31 +66,31 @@
+         try {
+             $claims = JWT::decode($idToken, $keys);
+         } catch (Throwable $e) {
+-            throw new InvalidFirebaseToken('Token rejected: '.$e->getMessage(), previous: $e);
++            throw new InvalidFirebaseToken('Sign-in token not accepted: '.$e->getMessage(), previous: $e);
+         }
+ 
+         // The rest of Firebase's checklist, which php-jwt doesn't do.
+         if (($claims->aud ?? null) !== $projectId) {
+-            throw new InvalidFirebaseToken('Token is for another project (aud).');
++            throw new InvalidFirebaseToken('Sign-in check failed, case 3');
+         }
+         if (($claims->iss ?? null) !== 'https://securetoken.google.com/'.$projectId) {
+-            throw new InvalidFirebaseToken('Token has the wrong issuer (iss).');
++            throw new InvalidFirebaseToken('Sign-in check failed, case 4');
+         }
+         if (! is_string($claims->sub ?? null) || $claims->sub === '') {
+-            throw new InvalidFirebaseToken('Token has no user ID (sub).');
++            throw new InvalidFirebaseToken('Sign-in check failed, case 5');
+         }
+         if (! is_int($claims->exp ?? null)) {
+             // Present means php-jwt has already checked it is in the future.
+-            throw new InvalidFirebaseToken('Token has no expiry time (exp).');
++            throw new InvalidFirebaseToken('Sign-in check failed, case 6');
+         }
+         if (! is_int($claims->iat ?? null) || $claims->iat > time() + self::LEEWAY_SECONDS) {
+-            throw new InvalidFirebaseToken('Token has no valid issue time (iat).');
++            throw new InvalidFirebaseToken('Sign-in check failed, case 7');
+         }
+         if (! is_int($claims->auth_time ?? null) || $claims->auth_time > time() + self::LEEWAY_SECONDS) {
+-            throw new InvalidFirebaseToken('Token has no valid sign-in time (auth_time).');
++            throw new InvalidFirebaseToken('Sign-in check failed, case 8');
+         }
+         if (! is_string($claims->email ?? null) || $claims->email === '') {
+-            throw new InvalidFirebaseToken('Token has no email address.');
++            throw new InvalidFirebaseToken('Sign-in check failed, case 9');
+         }
+ 
+         // Verified only if the claim is exactly true (source F19); a missing
+@@ -118,12 +118,12 @@
+         try {
+             $response = Http::timeout(5)->get(self::CERTIFICATES_URL);
+         } catch (ConnectionException $e) {
+-            throw new RuntimeException('Could not reach Google for the Firebase certificates.', previous: $e);
++            throw new RuntimeException('Sign-in check failed, case 10', previous: $e);
+         }
+ 
+         $certificates = $response->json();
+         if (! $response->successful() || ! is_array($certificates) || $certificates === []) {
+-            throw new RuntimeException('Could not load Firebase certificates (HTTP '.$response->status().').');
++            throw new RuntimeException('Sign-in check failed, case 11'.$response->status().').');
+         }
+ 
+         // Only cache an answer of the expected shape (key ID => certificate
+@@ -131,7 +131,7 @@
+         // max-age seconds (review finding R7).
+         foreach ($certificates as $keyId => $certificate) {
+             if (! is_string($keyId) || ! is_string($certificate) || $certificate === '') {
+-                throw new RuntimeException('Unexpected answer from Google for the Firebase certificates.');
++                throw new RuntimeException('Sign-in check failed, case 12');
+             }
+         }
+ 

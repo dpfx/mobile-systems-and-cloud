@@ -1,0 +1,21 @@
+--- a/app/Services/FirebaseTokenVerifier.php
++++ b/app/Services/FirebaseTokenVerifier.php
+@@ -76,9 +76,6 @@
+         if (($claims->iss ?? null) !== 'https://securetoken.google.com/'.$projectId) {
+             throw new InvalidFirebaseToken('Token has the wrong issuer (iss).');
+         }
+-        if (! is_string($claims->sub ?? null) || $claims->sub === '') {
+-            throw new InvalidFirebaseToken('Token has no user ID (sub).');
+-        }
+         if (! is_int($claims->exp ?? null)) {
+             // Present means php-jwt has already checked it is in the future.
+             throw new InvalidFirebaseToken('Token has no expiry time (exp).');
+@@ -97,7 +94,7 @@
+         // or odd value counts as not verified.
+         $emailVerified = ($claims->email_verified ?? false) === true;
+ 
+-        return new FirebaseIdentity($claims->sub, $claims->email, $emailVerified, $claims->auth_time);
++        return new FirebaseIdentity((string) ($claims->sub ?? ''), $claims->email, $emailVerified, $claims->auth_time);
+     }
+ 
+     /**

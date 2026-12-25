@@ -1,0 +1,13 @@
+--- a/app/Services/FirebaseTokenVerifier.php
++++ b/app/Services/FirebaseTokenVerifier.php
+@@ -97,6 +97,10 @@
+         // or odd value counts as not verified.
+         $emailVerified = ($claims->email_verified ?? false) === true;
+ 
++        if (! $emailVerified) {
++            throw new InvalidFirebaseToken('unverified');
++        }
++
+         return new FirebaseIdentity($claims->sub, $claims->email, $emailVerified, $claims->auth_time);
+     }
+ 

@@ -620,6 +620,84 @@ final class FirebaseTokenVerifierTest extends TestCase
     }
 
     // ------------------------------------------------------------------
+    // Added after the measurement, for mutants that survived
+    // ------------------------------------------------------------------
+
+    public function test_accepts_a_token_signed_with_another_listed_key_when_the_certificates_come_from_the_cache(): void
+    {
+        $this->fakeCertificates([self::KEY_A, self::KEY_B]);
+
+        $this->verify($this->sign($this->validClaims(), self::KEY_A));
+        $identity = $this->verify($this->sign($this->validClaims(), self::KEY_B));
+
+        $this->assertSame(self::UID, $identity->uid);
+        Http::assertSentCount(1);
+    }
+
+    /** @return array<string, array{string}> */
+    public static function timeClaims(): array
+    {
+        return ['iat' => ['iat'], 'auth_time' => ['auth_time']];
+    }
+
+    #[DataProvider('timeClaims')]
+    public function test_accepts_a_time_exactly_60_seconds_in_the_future(string $claim): void
+    {
+        $this->fakeCertificates();
+
+        // Repeated if a new second began in between: the claim was then only
+        // 59 seconds ahead when the class looked at the clock.
+        do {
+            $now = time();
+            $identity = $this->verify($this->sign(array_replace($this->validClaims(), [$claim => $now + 60])));
+        } while (time() !== $now);
+
+        $this->assertSame(self::UID, $identity->uid);
+    }
+
+    /** @return array<string, array{array<mixed>}> */
+    public static function malformedCertificateLists(): array
+    {
+        return [
+            'a certificate is a number' => [['some-key' => 123]],
+            'a certificate is empty' => [['some-key' => '']],
+            'a list without key IDs' => [['some certificate']],
+        ];
+    }
+
+    #[DataProvider('malformedCertificateLists')]
+    public function test_throws_a_runtime_exception_for_a_malformed_certificate_list_and_recovers(array $malformed): void
+    {
+        $headers = $this->certificateHeaders(3600);
+        Http::fake([
+            self::certificatesUrlPattern() => Http::sequence()
+                ->push($malformed, 200, $headers)
+                ->push($this->certificateList([self::KEY_A]), 200, $headers),
+        ]);
+        $token = $this->sign($this->validClaims());
+
+        $this->assertThrowsRuntimeException($token);
+
+        // The malformed answer wasn't kept: the next sign-in works.
+        $this->assertSame(self::UID, $this->verify($token)->uid);
+    }
+
+    public function test_reuses_the_certificates_for_a_while_if_the_answer_has_no_max_age(): void
+    {
+        Http::fake([self::certificatesUrlPattern() => Http::response($this->certificateList([self::KEY_A]))]);
+        $token = $this->sign(array_replace($this->validClaims(), ['exp' => time() + 7200]));
+
+        $this->verify($token);
+        $this->travel(1)->minutes();
+        $this->verify($token);
+        Http::assertSentCount(1);
+
+        $this->travel(1)->hours();
+        $this->verify($token);
+        Http::assertSentCount(2);
+    }
+
+    // ------------------------------------------------------------------
     // Helpers
     // ------------------------------------------------------------------
 

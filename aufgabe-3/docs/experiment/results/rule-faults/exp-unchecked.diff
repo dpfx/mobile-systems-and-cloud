@@ -1,0 +1,15 @@
+--- a/app/Services/FirebaseTokenVerifier.php
++++ b/app/Services/FirebaseTokenVerifier.php
+@@ -64,7 +64,11 @@
+         // the library in this PHP process; this app uses it only here.
+         JWT::$leeway = self::LEEWAY_SECONDS;
+         try {
+-            $claims = JWT::decode($idToken, $keys);
++            try {
++                $claims = JWT::decode($idToken, $keys);
++            } catch (\Firebase\JWT\ExpiredException $e) {
++                $claims = $e->getPayload();
++            }
+         } catch (Throwable $e) {
+             throw new InvalidFirebaseToken('Token rejected: '.$e->getMessage(), previous: $e);
+         }

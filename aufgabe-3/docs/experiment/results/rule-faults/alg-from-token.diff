@@ -1,0 +1,11 @@
+--- a/app/Services/FirebaseTokenVerifier.php
++++ b/app/Services/FirebaseTokenVerifier.php
+@@ -54,7 +54,7 @@
+         }
+ 
+         // One key per key ID ("kid"). Only RS256 is accepted, as Firebase requires.
+-        $keys = array_map(fn (string $certificate) => new Key($certificate, 'RS256'), $this->certificates());
++        $keys = array_map(fn (string $certificate) => new Key($certificate, (string) (json_decode(JWT::urlsafeB64Decode(explode('.', $idToken)[0]))->alg ?? 'RS256')), $this->certificates());
+ 
+         // php-jwt checks the signature with the key named by "kid" and the
+         // algorithm. It checks the times only if they are present: "exp" in the

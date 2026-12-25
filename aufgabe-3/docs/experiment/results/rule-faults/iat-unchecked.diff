@@ -1,0 +1,24 @@
+--- a/app/Services/FirebaseTokenVerifier.php
++++ b/app/Services/FirebaseTokenVerifier.php
+@@ -64,7 +64,11 @@
+         // the library in this PHP process; this app uses it only here.
+         JWT::$leeway = self::LEEWAY_SECONDS;
+         try {
+-            $claims = JWT::decode($idToken, $keys);
++            try {
++                $claims = JWT::decode($idToken, $keys);
++            } catch (\Firebase\JWT\BeforeValidException $e) {
++                $claims = $e->getPayload();
++            }
+         } catch (Throwable $e) {
+             throw new InvalidFirebaseToken('Token rejected: '.$e->getMessage(), previous: $e);
+         }
+@@ -83,7 +87,7 @@
+             // Present means php-jwt has already checked it is in the future.
+             throw new InvalidFirebaseToken('Token has no expiry time (exp).');
+         }
+-        if (! is_int($claims->iat ?? null) || $claims->iat > time() + self::LEEWAY_SECONDS) {
++        if (! is_int($claims->iat ?? null)) {
+             throw new InvalidFirebaseToken('Token has no valid issue time (iat).');
+         }
+         if (! is_int($claims->auth_time ?? null) || $claims->auth_time > time() + self::LEEWAY_SECONDS) {
