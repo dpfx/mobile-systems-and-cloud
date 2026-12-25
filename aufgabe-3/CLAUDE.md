@@ -133,6 +133,7 @@ Numbered 8.1, 8.2, …, as 8a and 8b are in the main table.
 | 8.9 | Both suites failed to load because of a helper's name; it was renamed in both, as a separate commit, and the results name both states |
 | 8.10 | The better suite: first Suite A by the numbers, then changed to **Suite B**. It notices the same 18 rule faults, but none of its tests fails when only message texts change (Suite A: 52 of 74) |
 | 8.11 | Suite B's 21 undetected mutants: 7 killed by new tests, 14 justified as irrelevant to the domain. Tests check behaviour, not message texts or exact numbers that nothing requires |
+| 8.12 | The improved Suite B runs in CI, as the suite "Specification" in the main `phpunit.xml`, from its place in `tests/Experiment/`. Task 2's tests of the class stay; Suite A stays out of CI (refines 8.3) |
 
 ## Documentation (`docs/`, English)
 Same pattern as Tasks 1 and 2: `docs/` is the full record; the PDF is built from condensed versions in `submission/` (reuse `../aufgabe-2/submission/build.sh` and its stylesheet).

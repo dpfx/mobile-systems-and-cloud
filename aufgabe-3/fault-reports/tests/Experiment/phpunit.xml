@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Part C of Task 3: the experiment with AI-generated tests (decisions 8.3, 8.7, 8.8).
-     Not part of CI: the main phpunit.xml runs only tests/Unit and tests/Feature.
+<!-- Part C of Task 3: the experiment with AI-generated tests (decisions 8.3, 8.7, 8.8, 8.12).
+     Of these suites, CI runs SuiteB (as "Specification" in the main phpunit.xml)
+     and Reference (part of tests/Feature); SuiteA is not part of CI.
      Run from the app folder with this file as configuration (option -c) and
      one suite at a time (PHPUnit's testsuite option: SuiteA, SuiteB, Reference).
      SuiteA: generated from the source code only; SuiteB: from the specification

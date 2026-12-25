@@ -120,6 +120,8 @@ Four test methods (seven test cases) were added, and no existing test was change
 
 Every surviving mutant is therefore killed or justified, as the task asks. The details are in [`results/README.md`](experiment/results/README.md).
 
+The improved suite now also runs in CI, next to Task 2's tests of the class (decision 8.12). Those miss the two faults in the 60 seconds of leeway, so CI would not have noticed them before.
+
 ### Suite A improved (first choice)
 
 Suite A had seven surviving mutants. Three new test methods killed four of them, and three were justified; the score rose from 91.67 % to 96.43 % (commit `1b3324a`). The work stays documented, but it isn't the result we would build on.
