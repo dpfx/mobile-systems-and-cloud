@@ -1,6 +1,6 @@
 # AI errors – Task 3
 
-Chronological record of the errors the AI (Claude Code, Claude Opus 5.5) made in this task, with how they were noticed and how they were corrected. Listed are errors that produced a wrong result or forced a step to be redone; command slips fixed in the next attempt are not listed. Times are local German time (CET, UTC+1). This is the raw material for the one-page AI log (`ai-log.md`), in particular its question where the AI made errors and how they were noticed.
+Chronological record of the errors the AI (Claude Code with Claude Opus 5.5, since 2026-12-25 with Claude Opus 5.6) made in this task, with how they were noticed and how they were corrected. Listed are errors that produced a wrong result or forced a step to be redone; command slips fixed in the next attempt are not listed. Times are local German time (CET, UTC+1). This is the raw material for the one-page AI log (`ai-log.md`), in particular its question where the AI made errors and how they were noticed.
 
 Categories: **Build** (build configuration, dependencies, CI), **Code** (app code), **Knowledge** (outdated or wrong facts), **Reasoning** (flawed argument or justification), **Tooling** (commands and scripts the AI runs), **Workflow** (acting against how the user wants to work).
 
@@ -54,6 +54,27 @@ A separate section at the end lists errors from Task 2 that Task 3's pipeline fo
 - **How it was noticed:** the AI noticed it itself when it checked the updated branch, before the merge. The lock changed 26 packages, 16 of them by a major version (Symfony 7.4 to 8.2), added 1 and removed 2. Laravel 13 allows Symfony `^7.4 || ^8.0` and `composer.json` doesn't pin Symfony, so Composer resolved the other dependencies anew. The group rule (decision 3g, minor and patch updates only) concerns the four named updates.
 - **Impact:** one more decision for the student, who chose to merge it as is. Nothing was merged on the wrong description. #21 was merged (`cbbcf0a`) and deployed after the checks, and an evaluation run passed on it.
 - **Correction:** before describing a Dependabot pull request, the AI now compares the lock files, not only the description.
+
+## 8 · 2026-12-20 · Knowledge · Gave the app's own rules a wrong origin
+
+- **What the AI did:** in `CLAUDE.md` (`eb96b1f`, 2026-12-12) it called the app's three own rules for checking a token "decided before the code": an email address is required, `email_verified` counts only if exactly `true`, and 60 seconds of clock leeway. There is no record of such a decision. Two of the rules came with Task 2's raw AI code (`2006730`), the third with a review fix (`d3f68c5`). When correcting this, the AI first named the wrong commit for the third rule (`d6d443a`), because it relied on that commit's message instead of its changes.
+- **How it was noticed:** the AI looked up each rule's origin in the Git history while preparing the experiment's specification. It found the wrong commit the same day, when it read the changes themselves.
+- **Impact:** a wrong statement in a committed file for 13 days. Suite B's specification names the right origins, so the experiment wasn't affected.
+- **Correction:** `CLAUDE.md` was corrected (`011c8c6`). The AI now takes the origin of a rule from a commit's changes, not from its message.
+
+## 9 · 2026-12-25 · Code · Both AI-generated test suites failed to load
+
+- **What the AI did:** both AI sessions of the experiment (Part C) wrote a private static helper `json()` into their test class. Laravel's base test class has a public method of the same name, so PHP stops while loading the file. The setup note, drafted by the AI of the main session, contributed: it told both sessions to extend that base class, but they could neither read it nor run their tests.
+- **How it was noticed:** in the first test run, after both suites had been committed unchanged (`bd2db78`, `c468abb`): "Cannot make non static method Illuminate\Foundation\Testing\TestCase::json() static".
+- **Impact:** as delivered, no test of either suite ran.
+- **Correction:** the helper was renamed in both suites in a commit of its own (`380643f`), without changing any test's logic. The results name both states (decision 8.9).
+
+## 10 · 2026-12-25 · Reasoning · Recommended the better test suite by its score
+
+- **What the AI did:** it recommended Suite A as the better suite because it was ahead in line coverage, branch coverage and mutation score (91.67 % against 75.00 %). It knew that part of this lead comes from tests for exact message texts, but treated that as a point for the analysis, not for the choice. Its commit message for Suite A's improvement (`1b3324a`) also says "in every measure", which is wrong: Suite B has more tests (80 against 74).
+- **How it was noticed:** the student asked whether Suite B isn't the better suite, because it doesn't test for texts that can always change. The AI noticed the wrong commit message itself while checking its drafts of the analysis.
+- **Impact:** Suite A had already been improved as the better suite. The choice was revised, Suite B was improved as well, and the analysis was rewritten.
+- **Correction:** decision 8.10. The documents give the right comparison; the commit message stays as it is. The AI no longer recommends by a score alone.
 
 ## Errors from Task 2 found in Task 3
 
