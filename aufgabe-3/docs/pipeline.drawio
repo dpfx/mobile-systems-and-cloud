@@ -1,0 +1,135 @@
+<mxfile host="drawio">
+  <diagram id="task3-pipeline" name="CI/CD pipeline">
+    <mxGraphModel dx="1200" dy="800" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1420" pageHeight="1060" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Title -->
+        <mxCell id="title" value="Fault reports: the CI/CD pipeline (Task 3, Part A)" style="text;html=1;align=left;verticalAlign=middle;fontSize=18;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="20" y="20" width="1000" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- Frames (where it runs), drawn first so they stay behind -->
+        <mxCell id="fr-local" value="Development: WSL, local Git" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;fillColor=none;strokeColor=#B85450;verticalAlign=top;align=left;spacingLeft=8;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="20" y="70" width="300" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="fr-github" value="GitHub: public repository, workflows on GitHub-hosted runners" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;fillColor=none;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=8;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="20" y="220" width="980" height="600" as="geometry" />
+        </mxCell>
+        <mxCell id="fr-google" value="Google Cloud: europe-west1 (Belgium)" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;fillColor=none;strokeColor=#6C8EBF;verticalAlign=top;align=left;spacingLeft=8;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1030" y="220" width="370" height="480" as="geometry" />
+        </mxCell>
+        <mxCell id="fr-anthropic" value="Anthropic" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;fillColor=none;strokeColor=#666666;verticalAlign=top;align=left;spacingLeft=8;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="1030" y="720" width="370" height="100" as="geometry" />
+        </mxCell>
+
+        <!-- Development -->
+        <mxCell id="dev" value="&lt;b&gt;Short-lived feature branch&lt;/b&gt;&lt;br&gt;the student commits and pushes;&lt;br&gt;Claude opens the pull request" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="40" y="105" width="260" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- GitHub: Dependabot -->
+        <mxCell id="dependabot" value="&lt;b&gt;Dependabot&lt;/b&gt;&lt;br&gt;version updates (weekly) and security updates as pull requests" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="40" y="270" width="210" height="80" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ghchecks" value="&lt;b&gt;GitHub's own checks&lt;/b&gt;&lt;br&gt;secret scanning with push protection; Dependabot alerts" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="40" y="380" width="210" height="80" as="geometry" />
+        </mxCell>
+
+        <!-- GitHub: pull request checks -->
+        <mxCell id="pr" value="&lt;b&gt;Pull request into main: workflow CI&lt;/b&gt;&lt;br&gt;7 jobs in parallel, each a required check:&lt;br&gt;• Lint: Pint, ESLint&lt;br&gt;• Static analysis: PHPStan level 8 with Larastan&lt;br&gt;• Tests: PHPUnit on Postgres, Claude faked, ≥ 95 % line coverage; Vitest&lt;br&gt;• Security analysis: Semgrep (p/php), results to code scanning&lt;br&gt;• Secret scanning: gitleaks over the whole history&lt;br&gt;• Dependency audit: composer audit, npm audit&lt;br&gt;• Container image: docker build" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;" vertex="1" parent="1">
+          <mxGeometry x="280" y="260" width="340" height="200" as="geometry" />
+        </mxCell>
+
+        <!-- GitHub: ruleset -->
+        <mxCell id="ruleset" value="&lt;b&gt;Ruleset “Protect main”&lt;/b&gt;&lt;br&gt;merge only by pull request, with all 7 checks passed on a branch that is up to date with main; merge commits only; nobody can bypass it" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFF2CC;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="650" y="260" width="330" height="100" as="geometry" />
+        </mxCell>
+
+        <!-- GitHub: push to main -->
+        <mxCell id="main" value="&lt;b&gt;Push to main (the merge commit): workflow CI&lt;/b&gt;&lt;br&gt;only if the app (tests aside) or ci.yml changed (paths filter); the 7 checks again" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="650" y="390" width="330" height="70" as="geometry" />
+        </mxCell>
+
+        <!-- GitHub: deploy job -->
+        <mxCell id="deploy" value="&lt;b&gt;Job Deploy, environment “production”&lt;/b&gt; (after the 7 checks)&lt;br&gt;a. waits for the student's approval (required reviewer)&lt;br&gt;b. guard: deploys only if the app and ci.yml equal the newest commit on main&lt;br&gt;c. signs in to Google Cloud without a key (4)&lt;br&gt;d. builds the image and pushes it; from here on it uses the image's digest&lt;br&gt;e. runs the migrations as the Cloud Run job migrate, then deploys the service&lt;br&gt;f. checks: the new revision serves 100 % of the traffic, /up answers 200" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#DAE8FC;strokeColor=#333333;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;" vertex="1" parent="1">
+          <mxGeometry x="280" y="500" width="700" height="160" as="geometry" />
+        </mxCell>
+
+        <!-- GitHub: evaluation workflow -->
+        <mxCell id="eval" value="&lt;b&gt;Workflow Evaluation, environment “evaluation”&lt;/b&gt;&lt;br&gt;started by hand on main (workflow_dispatch); waits for the student's approval; php artisan ai:evaluate: Task 2's 14 cases, 3 runs each, against the real model; fails below the thresholds of decision 5i; summary and results as an artifact. The Claude key is a secret of this environment" style="rounded=1;arcSize=4;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;" vertex="1" parent="1">
+          <mxGeometry x="280" y="700" width="700" height="100" as="geometry" />
+        </mxCell>
+
+        <!-- Google Cloud -->
+        <mxCell id="wif" value="&lt;b&gt;Workload Identity Federation&lt;/b&gt;&lt;br&gt;pool github: accepts GitHub's token only for this repository, main and the environment production" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="260" width="330" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="sa" value="&lt;b&gt;Service account github-deploy&lt;/b&gt;&lt;br&gt;no key; 5 roles, each on one resource" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="370" width="330" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="ar" value="&lt;b&gt;Artifact Registry&lt;/b&gt;: fault-reports/app:&amp;lt;commit&amp;gt;" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="505" width="330" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="job" value="&lt;b&gt;Cloud Run job migrate&lt;/b&gt;: database migrations" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="560" width="330" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="service" value="&lt;b&gt;Cloud Run service fault-reports&lt;/b&gt;&lt;br&gt;production; its secrets come from Secret Manager" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="615" width="330" height="60" as="geometry" />
+        </mxCell>
+
+        <!-- Anthropic -->
+        <mxCell id="claude" value="&lt;b&gt;Claude API&lt;/b&gt;&lt;br&gt;the model production is configured with" style="rounded=1;arcSize=8;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="1050" y="750" width="330" height="55" as="geometry" />
+        </mxCell>
+
+        <!-- Edges -->
+        <mxCell id="e1" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0.5;entryY=0;" edge="1" parent="1" source="dev" target="pr">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e1b" value="1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.2;" edge="1" parent="1" source="dependabot" target="pr">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" value="2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.25;entryX=0;entryY=0.5;" edge="1" parent="1" source="pr" target="ruleset">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" value="3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="ruleset" target="main">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3b" value="3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;entryX=0.8;entryY=0;" edge="1" parent="1" source="main" target="deploy">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" value="4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.06;entryX=0;entryY=0.5;" edge="1" parent="1" source="deploy" target="wif">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="1012" y="510" />
+              <mxPoint x="1012" y="300" />
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="e4b" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="wif" target="sa">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5a" value="5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.156;entryX=0;entryY=0.5;" edge="1" parent="1" source="deploy" target="ar">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5b" value="5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="deploy" target="job">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5c" value="5" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.906;entryX=0;entryY=0.5;" edge="1" parent="1" source="deploy" target="service">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" value="6" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=1;fontStyle=1;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.775;entryX=0;entryY=0.5;" edge="1" parent="1" source="eval" target="claude">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <!-- Legend -->
+        <mxCell id="legend" value="&lt;b&gt;Flows&lt;/b&gt;&lt;br&gt;&lt;b&gt;1&lt;/b&gt; The student commits on a short-lived branch and pushes it; Claude opens the pull request. Dependabot opens its pull requests itself.&lt;br&gt;&lt;b&gt;2&lt;/b&gt; Every pull request runs the 7 checks; the ruleset blocks the merge until all 7 have passed on a branch that is up to date with main.&lt;br&gt;&lt;b&gt;3&lt;/b&gt; The student merges. The merge commit on main runs the workflow again if it changes the app (tests aside) or ci.yml; then the job Deploy waits for approval.&lt;br&gt;&lt;b&gt;4&lt;/b&gt; After the approval, GitHub's OIDC token is exchanged for a short-lived token of github-deploy: no key is stored anywhere.&lt;br&gt;&lt;b&gt;5&lt;/b&gt; Push of the image, the migrations with the new image, then the service with the same image (by digest).&lt;br&gt;&lt;b&gt;6&lt;/b&gt; The evaluation run, started by hand and approved: 42 requests to the Claude API with the key of the environment “evaluation”.&lt;br&gt;&lt;b&gt;Dashed frame&lt;/b&gt; = where it runs. Blue = the only job that changes production; yellow = the rule that guards main." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#999999;align=left;verticalAlign=middle;spacingLeft=8;spacingRight=8;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="20" y="850" width="1380" height="150" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
