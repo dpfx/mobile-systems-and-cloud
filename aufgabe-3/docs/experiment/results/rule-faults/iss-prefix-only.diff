@@ -1,0 +1,11 @@
+--- a/app/Services/FirebaseTokenVerifier.php
++++ b/app/Services/FirebaseTokenVerifier.php
+@@ -73,7 +73,7 @@
+         if (($claims->aud ?? null) !== $projectId) {
+             throw new InvalidFirebaseToken('Token is for another project (aud).');
+         }
+-        if (($claims->iss ?? null) !== 'https://securetoken.google.com/'.$projectId) {
++        if (! str_starts_with((string) ($claims->iss ?? ''), 'https://securetoken.google.com/')) {
+             throw new InvalidFirebaseToken('Token has the wrong issuer (iss).');
+         }
+         if (! is_string($claims->sub ?? null) || $claims->sub === '') {

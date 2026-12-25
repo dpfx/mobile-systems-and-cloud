@@ -1,0 +1,26 @@
+--- a/app/Services/FirebaseTokenVerifier.php
++++ b/app/Services/FirebaseTokenVerifier.php
+@@ -118,12 +118,12 @@
+         try {
+             $response = Http::timeout(5)->get(self::CERTIFICATES_URL);
+         } catch (ConnectionException $e) {
+-            throw new RuntimeException('Could not reach Google for the Firebase certificates.', previous: $e);
++            throw new InvalidFirebaseToken('Could not reach Google for the Firebase certificates.', previous: $e);
+         }
+ 
+         $certificates = $response->json();
+         if (! $response->successful() || ! is_array($certificates) || $certificates === []) {
+-            throw new RuntimeException('Could not load Firebase certificates (HTTP '.$response->status().').');
++            throw new InvalidFirebaseToken('Could not load Firebase certificates (HTTP '.$response->status().').');
+         }
+ 
+         // Only cache an answer of the expected shape (key ID => certificate
+@@ -131,7 +131,7 @@
+         // max-age seconds (review finding R7).
+         foreach ($certificates as $keyId => $certificate) {
+             if (! is_string($keyId) || ! is_string($certificate) || $certificate === '') {
+-                throw new RuntimeException('Unexpected answer from Google for the Firebase certificates.');
++                throw new InvalidFirebaseToken('Unexpected answer from Google for the Firebase certificates.');
+             }
+         }
+ 

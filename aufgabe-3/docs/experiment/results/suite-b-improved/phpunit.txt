@@ -1,0 +1,11 @@
+PHPUnit 13.5.4 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.5.13
+Configuration: tests/Experiment/phpunit.xml
+
+................................................................. 65 / 87 ( 74%)
+......................                                            87 / 87 (100%)
+
+Time: 00:01.490, Memory: 56.50 MB
+
+OK (87 tests, 122 assertions)

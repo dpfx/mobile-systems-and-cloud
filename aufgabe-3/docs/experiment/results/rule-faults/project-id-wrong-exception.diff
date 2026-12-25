@@ -1,0 +1,11 @@
+--- a/app/Services/FirebaseTokenVerifier.php
++++ b/app/Services/FirebaseTokenVerifier.php
+@@ -50,7 +50,7 @@
+     {
+         $projectId = config('services.firebase.project_id');
+         if (empty($projectId)) {
+-            throw new RuntimeException('FIREBASE_PROJECT_ID is not set.');
++            throw new InvalidFirebaseToken('FIREBASE_PROJECT_ID is not set.');
+         }
+ 
+         // One key per key ID ("kid"). Only RS256 is accepted, as Firebase requires.

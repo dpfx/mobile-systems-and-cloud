@@ -11,6 +11,11 @@
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
         </testsuite>
+        <!-- Part C's better suite: tests written from the specification of
+             FirebaseTokenVerifier (decision 8.12). -->
+        <testsuite name="Specification">
+            <directory>tests/Experiment/SuiteB</directory>
+        </testsuite>
     </testsuites>
     <source>
         <include>

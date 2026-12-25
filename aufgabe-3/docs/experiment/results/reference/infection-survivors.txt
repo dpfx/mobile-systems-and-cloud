@@ -1,0 +1,269 @@
+Note: Pass `--log-verbosity=all` to log information about killed and errored mutants.
+Note: Pass `--debug` to log test-framework output.
+
+Escaped mutants:
+================
+
+1) app/Services/FirebaseTokenVerifier.php:69    [M] Concat [ID] 21e4b0bd0cea61561a04a62d20fac3fd
+
+@@ @@
+         try {
+             $claims = JWT::decode($idToken, $keys);
+         } catch (Throwable $e) {
+-            throw new InvalidFirebaseToken('Token rejected: '.$e->getMessage(), previous: $e);
++            throw new InvalidFirebaseToken($e->getMessage() . 'Token rejected: ', previous: $e);
+         }
+
+         // The rest of Firebase's checklist, which php-jwt doesn't do.
+
+
+2) app/Services/FirebaseTokenVerifier.php:69    [M] ConcatOperandRemoval [ID] 1b8d30be556a2acd6c898decce0792ef
+
+@@ @@
+         try {
+             $claims = JWT::decode($idToken, $keys);
+         } catch (Throwable $e) {
+-            throw new InvalidFirebaseToken('Token rejected: '.$e->getMessage(), previous: $e);
++            throw new InvalidFirebaseToken($e->getMessage(), previous: $e);
+         }
+
+         // The rest of Firebase's checklist, which php-jwt doesn't do.
+
+
+3) app/Services/FirebaseTokenVerifier.php:69    [M] ConcatOperandRemoval [ID] 17e835d9667d1a03e44e29e3ea2d3b68
+
+@@ @@
+         try {
+             $claims = JWT::decode($idToken, $keys);
+         } catch (Throwable $e) {
+-            throw new InvalidFirebaseToken('Token rejected: '.$e->getMessage(), previous: $e);
++            throw new InvalidFirebaseToken('Token rejected: ', previous: $e);
+         }
+
+         // The rest of Firebase's checklist, which php-jwt doesn't do.
+
+
+4) app/Services/FirebaseTokenVerifier.php:69    [M] Throw_ [ID] a7251a2f47984494177f575da00c235d
+
+@@ @@
+         try {
+             $claims = JWT::decode($idToken, $keys);
+         } catch (Throwable $e) {
+-            throw new InvalidFirebaseToken('Token rejected: '.$e->getMessage(), previous: $e);
++            new InvalidFirebaseToken('Token rejected: '.$e->getMessage(), previous: $e);
+         }
+
+         // The rest of Firebase's checklist, which php-jwt doesn't do.
+
+
+5) app/Services/FirebaseTokenVerifier.php:86    [M] GreaterThan [ID] 0305e78841fc18e8a89160e2634a6cfa
+
+@@ @@
+             // Present means php-jwt has already checked it is in the future.
+             throw new InvalidFirebaseToken('Token has no expiry time (exp).');
+         }
+-        if (! is_int($claims->iat ?? null) || $claims->iat > time() + self::LEEWAY_SECONDS) {
++        if (! is_int($claims->iat ?? null) || $claims->iat >= time() + self::LEEWAY_SECONDS) {
+             throw new InvalidFirebaseToken('Token has no valid issue time (iat).');
+         }
+         if (! is_int($claims->auth_time ?? null) || $claims->auth_time > time() + self::LEEWAY_SECONDS) {
+
+
+6) app/Services/FirebaseTokenVerifier.php:89    [M] GreaterThan [ID] 83b6d27eb67039954431c791630221de
+
+@@ @@
+         if (! is_int($claims->iat ?? null) || $claims->iat > time() + self::LEEWAY_SECONDS) {
+             throw new InvalidFirebaseToken('Token has no valid issue time (iat).');
+         }
+-        if (! is_int($claims->auth_time ?? null) || $claims->auth_time > time() + self::LEEWAY_SECONDS) {
++        if (! is_int($claims->auth_time ?? null) || $claims->auth_time >= time() + self::LEEWAY_SECONDS) {
+             throw new InvalidFirebaseToken('Token has no valid sign-in time (auth_time).');
+         }
+         if (! is_string($claims->email ?? null) || $claims->email === '') {
+
+
+7) app/Services/FirebaseTokenVerifier.php:112    [M] ArrayOneItem [ID] 4852aa67e4bc1bd80b576326de1112a3
+
+@@ @@
+     {
+         $cached = Cache::get(self::CACHE_KEY);
+         if (is_array($cached)) {
+-            return $cached;
++            return count($cached) > 1 ? array_slice($cached, 0, 1, true) : $cached;
+         }
+
+         // A timeout or DNS failure is a ConnectionException, which is not a
+
+
+8) app/Services/FirebaseTokenVerifier.php:119    [M] DecrementInteger [ID] 98e5954db4327d226c3248d118a1b815
+
+@@ @@
+         // RuntimeException; turn it into one, so the caller handles every
+         // "keys not available" case the same way (review finding R2).
+         try {
+-            $response = Http::timeout(5)->get(self::CERTIFICATES_URL);
++            $response = Http::timeout(4)->get(self::CERTIFICATES_URL);
+         } catch (ConnectionException $e) {
+             throw new RuntimeException('Could not reach Google for the Firebase certificates.', previous: $e);
+         }
+
+
+9) app/Services/FirebaseTokenVerifier.php:119    [M] IncrementInteger [ID] 395bdf410b013885b7c398253ef280d0
+
+@@ @@
+         // RuntimeException; turn it into one, so the caller handles every
+         // "keys not available" case the same way (review finding R2).
+         try {
+-            $response = Http::timeout(5)->get(self::CERTIFICATES_URL);
++            $response = Http::timeout(6)->get(self::CERTIFICATES_URL);
+         } catch (ConnectionException $e) {
+             throw new RuntimeException('Could not reach Google for the Firebase certificates.', previous: $e);
+         }
+
+
+10) app/Services/FirebaseTokenVerifier.php:125    [M] LogicalOr [ID] a68c11e7033ab5625cf8c160c9d4d86e
+
+@@ @@
+         }
+
+         $certificates = $response->json();
+-        if (! $response->successful() || ! is_array($certificates) || $certificates === []) {
++        if (! $response->successful() && ! is_array($certificates) || $certificates === []) {
+             throw new RuntimeException('Could not load Firebase certificates (HTTP '.$response->status().').');
+         }
+
+
+11) app/Services/FirebaseTokenVerifier.php:125    [M] LogicalOr [ID] 228e45abd7c1911b1a4d4967f5440df4
+
+@@ @@
+         }
+
+         $certificates = $response->json();
+-        if (! $response->successful() || ! is_array($certificates) || $certificates === []) {
++        if (! $response->successful() || ! is_array($certificates) && $certificates === []) {
+             throw new RuntimeException('Could not load Firebase certificates (HTTP '.$response->status().').');
+         }
+
+
+12) app/Services/FirebaseTokenVerifier.php:126    [M] Concat [ID] a946eb995c29721cf6c78f190e4386f1
+
+@@ @@
+
+         $certificates = $response->json();
+         if (! $response->successful() || ! is_array($certificates) || $certificates === []) {
+-            throw new RuntimeException('Could not load Firebase certificates (HTTP '.$response->status().').');
++            throw new RuntimeException($response->status() . 'Could not load Firebase certificates (HTTP '.').');
+         }
+
+         // Only cache an answer of the expected shape (key ID => certificate
+
+
+13) app/Services/FirebaseTokenVerifier.php:126    [M] ConcatOperandRemoval [ID] 9ca71b86e4bbc3fd58724f94800e50ba
+
+@@ @@
+
+         $certificates = $response->json();
+         if (! $response->successful() || ! is_array($certificates) || $certificates === []) {
+-            throw new RuntimeException('Could not load Firebase certificates (HTTP '.$response->status().').');
++            throw new RuntimeException($response->status().').');
+         }
+
+         // Only cache an answer of the expected shape (key ID => certificate
+
+
+14) app/Services/FirebaseTokenVerifier.php:126    [M] Concat [ID] d3d536cee29a91cc86a41124aa7435e7
+
+@@ @@
+
+         $certificates = $response->json();
+         if (! $response->successful() || ! is_array($certificates) || $certificates === []) {
+-            throw new RuntimeException('Could not load Firebase certificates (HTTP '.$response->status().').');
++            throw new RuntimeException('Could not load Firebase certificates (HTTP ' . ').' . $response->status());
+         }
+
+         // Only cache an answer of the expected shape (key ID => certificate
+
+
+15) app/Services/FirebaseTokenVerifier.php:126    [M] ConcatOperandRemoval [ID] b0ffbcd3781f9f6e44104e587eb3f284
+
+@@ @@
+
+         $certificates = $response->json();
+         if (! $response->successful() || ! is_array($certificates) || $certificates === []) {
+-            throw new RuntimeException('Could not load Firebase certificates (HTTP '.$response->status().').');
++            throw new RuntimeException('Could not load Firebase certificates (HTTP '.').');
+         }
+
+         // Only cache an answer of the expected shape (key ID => certificate
+
+
+16) app/Services/FirebaseTokenVerifier.php:126    [M] ConcatOperandRemoval [ID] 2c072df6374a0bf73e5cd7d475dc317d
+
+@@ @@
+
+         $certificates = $response->json();
+         if (! $response->successful() || ! is_array($certificates) || $certificates === []) {
+-            throw new RuntimeException('Could not load Firebase certificates (HTTP '.$response->status().').');
++            throw new RuntimeException('Could not load Firebase certificates (HTTP '.$response->status());
+         }
+
+         // Only cache an answer of the expected shape (key ID => certificate
+
+
+17) app/Services/FirebaseTokenVerifier.php:140    [M] ArrayOneItem [ID] d88d90aa87b25835a151a64ede867f97
+
+@@ @@
+
+         Cache::put(self::CACHE_KEY, $certificates, $this->maxAge($response->header('Cache-Control')));
+
+-        return $certificates;
++        return count($certificates) > 1 ? array_slice($certificates, 0, 1, true) : $certificates;
+     }
+
+     /**
+
+
+18) app/Services/FirebaseTokenVerifier.php:149    [M] CastInt [ID] 6b88cc9f6dab37aad7332fc7e8f2f33e
+
+@@ @@
+      */
+     private function maxAge(string $cacheControl): int
+     {
+-        return preg_match('/max-age=(\d+)/', $cacheControl, $match) ? (int) $match[1] : 300;
++        return preg_match('/max-age=(\d+)/', $cacheControl, $match) ? $match[1] : 300;
+     }
+ }
+
+
+19) app/Services/FirebaseTokenVerifier.php:149    [M] DecrementInteger [ID] 06f58ff9f431bca84f53008241523cdd
+
+@@ @@
+      */
+     private function maxAge(string $cacheControl): int
+     {
+-        return preg_match('/max-age=(\d+)/', $cacheControl, $match) ? (int) $match[1] : 300;
++        return preg_match('/max-age=(\d+)/', $cacheControl, $match) ? (int) $match[1] : 299;
+     }
+ }
+
+
+20) app/Services/FirebaseTokenVerifier.php:149    [M] IncrementInteger [ID] 9df77dbca2fd905f2179f8b0300088ae
+
+@@ @@
+      */
+     private function maxAge(string $cacheControl): int
+     {
+-        return preg_match('/max-age=(\d+)/', $cacheControl, $match) ? (int) $match[1] : 300;
++        return preg_match('/max-age=(\d+)/', $cacheControl, $match) ? (int) $match[1] : 301;
+     }
+ }
+
+
+Timed Out mutants:
+==================
+
+Skipped mutants:
+================
+
+Not Covered mutants:
+====================

@@ -1,0 +1,19 @@
+--- a/app/Services/FirebaseTokenVerifier.php
++++ b/app/Services/FirebaseTokenVerifier.php
+@@ -89,15 +89,12 @@
+         if (! is_int($claims->auth_time ?? null) || $claims->auth_time > time() + self::LEEWAY_SECONDS) {
+             throw new InvalidFirebaseToken('Token has no valid sign-in time (auth_time).');
+         }
+-        if (! is_string($claims->email ?? null) || $claims->email === '') {
+-            throw new InvalidFirebaseToken('Token has no email address.');
+-        }
+ 
+         // Verified only if the claim is exactly true (source F19); a missing
+         // or odd value counts as not verified.
+         $emailVerified = ($claims->email_verified ?? false) === true;
+ 
+-        return new FirebaseIdentity($claims->sub, $claims->email, $emailVerified, $claims->auth_time);
++        return new FirebaseIdentity($claims->sub, (string) ($claims->email ?? ''), $emailVerified, $claims->auth_time);
+     }
+ 
+     /**

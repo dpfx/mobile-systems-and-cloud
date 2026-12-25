@@ -1,6 +1,6 @@
 # Research – Task 3
 
-Facts from official sources for Task 3 (pipeline, monitoring, experiment), read on 2026-12-12 by four research sub-agents working in parallel (Claude Opus 5.5; pages fetched with plain `curl` and saved). Each topic has its own source IDs: GH (GitHub), GC (Google Cloud), PT (PHP and frontend tooling), AN (Anthropic). Topic 5 (CI sources) was added on 2026-12-13 during step 3 (the CI workflow), read by Claude in the main session; it has its own quote check (49 quotes). Topic 6 (OP sources) was added on 2026-12-19, for the GitHub settings, the PHP version and the security releases of 2026-12-16/17, read the same way (46 quotes). Topic 7 (DR sources) was added on 2026-12-19, for keeping Dependabot away from Task 2's folders (decision 3q), read the same way (33 quotes). Topic 8 (TV sources) was added on 2026-12-19, for whether Trivy is legitimate and the decision against an image scan for now (decision 3r), read the same way (29 quotes). Topic 9 (DP sources) was added on 2026-12-19, for step 4 (decisions 4a–4f) and the setup that followed, read the same way (27 quotes). Topic 10 (CD sources) was added on 2026-12-19, for step 5 (decisions 5c–5g), the review of the Deploy job and the first deployment by the pipeline, read the same way (22 quotes). Topic 11 (PF sources) was added on 2026-12-19, for decision 5h (docs-only merges skip Deploy), the review of its pull request and the deployment that followed, read the same way (23 quotes). Topic 12 (EV sources) was added on 2026-12-19, for pipeline step 6 (the evaluation workflow, decision 5i), the review of its pull request and the first evaluation run, read the same way (18 quotes).
+Facts from official sources for Task 3 (pipeline, monitoring, experiment), read on 2026-12-12 by four research sub-agents working in parallel (Claude Opus 5.5; pages fetched with plain `curl` and saved). Each topic has its own source IDs: GH (GitHub), GC (Google Cloud), PT (PHP and frontend tooling), AN (Anthropic). Topic 5 (CI sources) was added on 2026-12-13 during step 3 (the CI workflow), read by Claude in the main session; it has its own quote check (49 quotes). Topic 6 (OP sources) was added on 2026-12-19, for the GitHub settings, the PHP version and the security releases of 2026-12-16/17, read the same way (46 quotes). Topic 7 (DR sources) was added on 2026-12-19, for keeping Dependabot away from Task 2's folders (decision 3q), read the same way (33 quotes). Topic 8 (TV sources) was added on 2026-12-19, for whether Trivy is legitimate and the decision against an image scan for now (decision 3r), read the same way (29 quotes). Topic 9 (DP sources) was added on 2026-12-19, for step 4 (decisions 4a–4f) and the setup that followed, read the same way (27 quotes). Topic 10 (CD sources) was added on 2026-12-19, for step 5 (decisions 5c–5g), the review of the Deploy job and the first deployment by the pipeline, read the same way (22 quotes). Topic 11 (PF sources) was added on 2026-12-19, for decision 5h (docs-only merges skip Deploy), the review of its pull request and the deployment that followed, read the same way (23 quotes). Topic 12 (EV sources) was added on 2026-12-19, for pipeline step 6 (the evaluation workflow, decision 5i), the review of its pull request and the first evaluation run, read the same way (18 quotes). Topic 13 (MO sources) was added on 2026-12-20, for step 7 (monitoring, alerts and kill switch), read the same way (32 quotes). Topic 14 (EX sources) was added on 2026-12-25, for step 8 (the experiment), read the same way (22 quotes).
 
 Every quote was checked by script against the saved page: by each agent (counts at the end of each topic) and again by the author's own script over all four topics (586 quote fragments: 585 found verbatim after normalising whitespace, typographic quotes, HTML entities, Markdown and icon labels such as "[Supported]"; one Semgrep rule ID found in the saved rules file in a different YAML layout). "Not stated" means the official pages read don't say it; such gaps are not filled from memory. Statements an agent marked as its own reading or arithmetic are interpretations. Text addressed to AI agents on the pages is listed per topic; none of it was followed.
 
@@ -1989,3 +1989,81 @@ None found. The pricing page and Cloud Run's monitoring page mention AI only in 
 ### Quote check
 
 `python3 -I check_quotes.py` on this topic's Details table against the text of the saved pages and help texts (script in the session's scratch folder, not committed; same normalisation as topic 11): checked 32 quotes; all found verbatim; none needed the fallback without whitespace. A negative test with three numbers changed was rejected (3 "not found").
+
+## 14 · Step 8: the experiment with AI-generated tests (EX sources)
+
+Read 2026-12-20 and again 2026-12-25 by Claude in the main session, for Part C (decisions 8.1–8.11). Official sources only: Infection's documentation and repository, PHPUnit's and Xdebug's documentation, Firebase's documentation, and the help text of the installed Claude Code. Pages fetched with plain `curl` and saved in the session's scratch folder (not committed). Measurements are marked as measured. Coverage and mutation testing in general are in topic 3.
+
+### Summary
+
+1. **Infection (decision 8.1).** Its documentation recommends the PHAR, signed with the project's GPG key [EX1]; an installation per project with Composer isn't on that page. **Measured (2026-12-20):** the repository belongs to the GitHub organization `infection` (since 2017, BSD-3-Clause); neither it nor GitHub's advisory database lists a security advisory for it. `infection.phar` 0.35.16 has the SHA-256 `151ebb47ad0d5b74529c35cc774d370e33f94496e337ba05f7e166452fdaa649`, the same as the digest GitHub shows for the release; its signature is valid and made with the key named in the documentation.
+2. **PHPUnit 13 (decisions 3m, 8.2).** Infection tests itself with PHPUnit 12.5 [EX5]; its release notes mention PHPUnit 13 [EX6], but no page read states that it is supported. **Measured (2026-12-20):** Infection 0.35.16 with Task 2's tests of `FirebaseTokenVerifier`, once with PHPUnit 12.5.45 and once with 13.5.4: the same 84 mutants with the same result each (64 killed, 20 survived). Pull request #22 (PHPUnit 13) was merged after that.
+3. **Measuring (decision 8.7).** Infection needs a suite in which every test passes [EX4]. By default it leaves out code that no test runs (*interpretation* of the option `--with-uncovered` [EX3]), so the option is needed to compare suites over the same mutants. PHPUnit can read a configuration of its own per run and select one suite [EX7]; the main configuration names only one default suite [EX9], so the experiment has its own file (decision 8.3). Branch coverage needs Xdebug [EX8]. Xdebug's compatibility table marks versions 3.5 and 3.6 for PHP 8.5 [EX10]; installed is 3.5.3.
+4. **Specification (decision 8.5).** Firebase's checklist for verifying ID tokens [EX12] is quoted in `experiment/specification.md`; the quotes were checked against the page on 2026-12-20 and the checklist's again on 2026-12-25.
+5. **The headless sessions (decision 8.6).** Claude Code runs a session without a user interface with `-p`; `--tools`, `--strict-mcp-config` and `--disable-slash-commands` limit what it can use [EX11]. **Measured (2026-12-25):** a session with these options was refused when it tried to read a file outside its folder. Claude Code 2.1.183 refused the model Opus 5.5 and asked for 2.1.280 or newer.
+
+### Details
+
+| Fact | Quote | Src |
+|---|---|---|
+| Infection's own recommendation | Phar distribution is the best and recommended way of installing Infection on your computer. | EX1 |
+| Signed | The PHAR is signed with our GPG key. | EX1 |
+| The key | gpg --recv-keys C6D76C329EBADE2FB9C458CFC5095986493B4AA0 | EX1 |
+| Mutation score | The MSI is the primary Mutation Testing metric. | EX2 |
+| … its formula | MSI = (TotalDefeatedMutants / TotalMutantsCount) * 100; | EX2 |
+| … defeated means | TotalDefeatedMutants = KilledCount + TimedOutCount + ErrorCount; | EX2 |
+| Covered Code MSI | CoveredCodeMSI = (TotalDefeatedMutants / TotalCoveredByTestsMutants) * 100; | EX2 |
+| Uncovered code | Allow mutation of code not covered by tests. | EX3 |
+| Options for PHPUnit | Please note that if you choose to use --configuration, --filter, or --testsuite for PHPUnit, these options will only be applied to the initial test run. | EX3 |
+| All tests must pass | Infection will quit if any of your tests are failing. | EX4 |
+| Infection's own PHPUnit version | "phpunit/phpunit": "^12.5.29" | EX5 |
+| PHPUnit 13 in its release notes | Validate configurations with PHPUnit 13.2 and newer | EX6 |
+| Another PHPUnit configuration | Reads configuration from the specified XML file instead of the default phpunit.xml. This allows you to maintain multiple configuration files for different testing scenarios. | EX7 |
+| One suite | Restricts test execution to the specified test suite or suites. | EX7 |
+| A script before the tests | Specifies a PHP script that is included before any tests are executed. | EX7 |
+| Path coverage | Enables path coverage reporting in addition to line coverage. | EX7 |
+| Branch coverage needs Xdebug | using Xdebug as PCOV only supports line coverage. | EX8 |
+| The default suite | This attribute configures the name of the default test suite. | EX9 |
+| Headless session | Print response and exit (useful for pipes). | EX11 |
+| Limited tools | Built-in tools to make available: "" for none, "default" for the default set, or tool names | EX11 |
+| No other MCP servers | Only use built-in MCP servers and those from --mcp-config, ignoring all other MCP configurations | EX11 |
+| No skills | Disable all skills and commands | EX11 |
+
+Two sources have no row here: EX10 is a table of ticks without a sentence to quote, and the quotes from EX12 are in `experiment/specification.md`.
+
+### Gaps
+
+- **Infection and PHPUnit 13:** support isn't stated; the measurement above covers one class and its tests.
+- **Mutants for uncovered code:** no page read says outright that Infection leaves them out by default.
+- **Constants:** no page read says whether Infection changes the values of class constants. Measured: none of the 84 mutants changes the constant with the 60 seconds of leeway.
+
+### Contradictions
+
+None.
+
+### Sources
+
+All read 2026-12-25 (EX1–EX6, EX8, EX10 and EX12 also 2026-12-20).
+
+| ID | URL | Saved as |
+|---|---|---|
+| EX1 | https://infection.github.io/guide/installation.html | infection-installation.html |
+| EX2 | https://infection.github.io/guide/ | infection-guide.html |
+| EX3 | https://infection.github.io/guide/command-line-options.html | infection-cli.html |
+| EX4 | https://infection.github.io/guide/usage.html | infection-usage.html |
+| EX5 | https://github.com/infection/infection/blob/0.35.16/composer.json | infection-composer.txt |
+| EX6 | https://github.com/infection/infection/releases/tag/0.35.7 | infection-0.35.7.txt |
+| EX7 | https://docs.phpunit.de/en/13.5/cli-options.html | phpunit-cli.html |
+| EX8 | https://docs.phpunit.de/en/13.5/code-coverage.html | phpunit-coverage.html |
+| EX9 | https://docs.phpunit.de/en/13.5/xml-configuration-file.html | phpunit-xml.html |
+| EX10 | https://xdebug.org/docs/compat | xdebug-compat.html |
+| EX11 | `claude --help` (Claude Code 2.1.358, as installed) | claude-help.txt |
+| EX12 | https://firebase.google.com/docs/auth/admin/verify-id-tokens | firebase-verify.html |
+
+### AI-addressed text
+
+None found. Firebase's page mentions AI only in its navigation menu ("Get started with AI agents").
+
+### Quote check
+
+By script, against the text of the saved pages, the repository's files and the help text (same normalisation as topic 11; script in the session's scratch folder, not committed): checked 22 quotes, all found verbatim. A negative test with three quotes changed was rejected (3 "not found").

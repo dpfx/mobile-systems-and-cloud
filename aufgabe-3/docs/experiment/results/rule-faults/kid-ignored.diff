@@ -1,0 +1,21 @@
+--- a/app/Services/FirebaseTokenVerifier.php
++++ b/app/Services/FirebaseTokenVerifier.php
+@@ -64,7 +64,17 @@
+         // the library in this PHP process; this app uses it only here.
+         JWT::$leeway = self::LEEWAY_SECONDS;
+         try {
+-            $claims = JWT::decode($idToken, $keys);
++            $claims = null;
++            foreach ($keys as $key) {
++                try {
++                    $claims = JWT::decode($idToken, $key);
++                    break;
++                } catch (\Firebase\JWT\SignatureInvalidException) {
++                }
++            }
++            if ($claims === null) {
++                throw new RuntimeException('no key fits');
++            }
+         } catch (Throwable $e) {
+             throw new InvalidFirebaseToken('Token rejected: '.$e->getMessage(), previous: $e);
+         }

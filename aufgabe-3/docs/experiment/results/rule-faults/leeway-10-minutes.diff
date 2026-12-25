@@ -1,0 +1,11 @@
+--- a/app/Services/FirebaseTokenVerifier.php
++++ b/app/Services/FirebaseTokenVerifier.php
+@@ -38,7 +38,7 @@
+     /**
+      * Allowed clock difference between Google's servers and ours, in seconds.
+      */
+-    private const LEEWAY_SECONDS = 60;
++    private const LEEWAY_SECONDS = 600;
+ 
+     /**
+      * Returns who the token belongs to, or throws InvalidFirebaseToken.
