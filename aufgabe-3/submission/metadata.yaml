@@ -1,0 +1,11 @@
+# Title page of the submission PDF (see template.html).
+# For the hand-in copy, build.sh also reads title.local.yaml (gitignored), whose author lines
+# (name, matriculation number) replace the neutral line below; its 'surname:' line names the file.
+# Links point to the tag aufgabe-3-submission, the submitted state (set before handing in). The
+# pipeline configuration lives at the repository's root, in .github/, hence its own link.
+title: "Fault Reports"
+subtitle: "Task 3 – DevOps: quality assurance when the AI co-writes the code"
+course: "Praktikum Mobile Systeme und Cloud · winter semester 2026/27 · Hochschule Albstadt-Sigmaringen"
+author: "Name and matriculation number: on the submitted copy"
+repo: "https://github.com/dpfx/mobile-systems-and-cloud/tree/aufgabe-3-submission/aufgabe-3"
+pipeline: "https://github.com/dpfx/mobile-systems-and-cloud/tree/aufgabe-3-submission/.github"

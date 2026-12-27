@@ -1,0 +1,110 @@
+/* Stylesheet of the Task 3 submission PDF, rendered by WeasyPrint (taken over from Task 2). */
+
+@page {
+    size: A4;
+    margin: 2cm;
+    @bottom-center {
+        content: counter(page) " / " counter(pages);
+        font-family: "DejaVu Sans", sans-serif;
+        font-size: 8pt;
+        color: #555;
+    }
+}
+
+@page :first {
+    @bottom-center { content: none; }
+}
+
+body {
+    font-family: "DejaVu Sans", sans-serif;
+    font-size: 9.5pt;
+    line-height: 1.3;
+    color: #111;
+}
+
+h1 { font-size: 15pt; margin: 0 0 8pt; }
+h2 { font-size: 11.5pt; margin: 12pt 0 4pt; }
+h3 { font-size: 10pt; margin: 9pt 0 3pt; }
+h2, h3 { break-after: avoid; }
+p, ul, ol { margin: 4pt 0; }
+li { margin: 1pt 0; }
+a { color: #1a4d8f; text-decoration: none; }
+
+code { font-family: "DejaVu Sans Mono", monospace; font-size: 0.9em; }
+pre { font-size: 7pt; white-space: pre-wrap; background: #f4f4f4; padding: 4pt; margin: 4pt 0; }
+pre code { font-size: 1em; }
+
+table { border-collapse: collapse; width: 100%; font-size: 8pt; margin: 6pt 0; }
+th, td { border: 0.5pt solid #999; padding: 2pt 3pt; vertical-align: top; text-align: left; }
+/* Fixed column widths include padding and border, so that tables keep to the right margin. */
+th, td { box-sizing: border-box; }
+th { background: #eee; }
+tr { break-inside: avoid; }
+/* Long file paths in narrow table cells may break anywhere instead of overflowing the cell. */
+td code { overflow-wrap: anywhere; }
+
+/* Screenshots and drawings: full text width at most, caption below. */
+figure { margin: 6pt 0; break-inside: avoid; }
+figure img { max-width: 100%; border: 0.5pt solid #ccc; }
+figcaption { font-size: 8pt; text-align: center; margin-top: 3pt; }
+
+/* Each part of the documentation starts on a new page (build.sh wraps every part in a .part div),
+   except the short environment info, which follows the experiment on its page. */
+.part { break-before: page; }
+#environment { break-before: auto; margin-top: 1cm; }
+
+/* Title page */
+.titlepage { text-align: center; padding-top: 5cm; }
+.titlepage h1 { font-size: 28pt; margin: 10pt 0; }
+.titlepage .course { font-size: 10pt; color: #444; }
+.titlepage .subtitle { font-size: 16pt; }
+.titlepage .author { font-size: 11pt; margin-top: 3cm; }
+.titlepage .date { font-size: 10pt; color: #444; }
+.titlepage .repo { font-size: 9pt; margin-top: 2cm; }
+
+/* Part A: the pipeline diagram on a landscape page of its own (pipeline.md wraps it in a .drawing
+   div), so its labels are large enough to read; its height must leave room for the caption. */
+@page landscape { size: A4 landscape; }
+#pipeline .drawing { page: landscape; }
+#pipeline .drawing img { max-width: 100%; max-height: 16cm; border: none; }
+
+/* Part A: fixed column widths for the wide tables (each wrapped in a div of its own), so that the
+   long cells don't squeeze the short ones. With table-layout: fixed the widths come from the header
+   row, hence th as well as td. */
+.steps table, .findings table, .blocked table { table-layout: fixed; }
+.steps th:nth-child(1), .steps td:nth-child(1) { width: 11%; }
+.steps th:nth-child(2), .steps td:nth-child(2) { width: 12%; }
+.steps th:nth-child(3), .steps td:nth-child(3) { width: 31%; }
+.steps th:nth-child(4), .steps td:nth-child(4) { width: 17%; }
+.steps th:nth-child(5), .steps td:nth-child(5) { width: 18%; }
+.steps th:nth-child(6), .steps td:nth-child(6) { width: 11%; }
+.findings th:nth-child(1), .findings td:nth-child(1) { width: 27%; }
+.findings th:nth-child(2), .findings td:nth-child(2) { width: 7%; }
+.findings th:nth-child(3), .findings td:nth-child(3) { width: 14%; }
+.findings th:nth-child(4), .findings td:nth-child(4) { width: 52%; }
+.blocked th:nth-child(1), .blocked td:nth-child(1) { width: 14%; }
+.blocked th:nth-child(2), .blocked td:nth-child(2) { width: 66%; }
+.blocked th:nth-child(3), .blocked td:nth-child(3) { width: 20%; }
+
+/* Part B: the table of the app's log lines (monitoring.md wraps it in a .logfields div); its long
+   lists of field names wrap at the commas. */
+.logfields table { table-layout: fixed; }
+.logfields th:nth-child(1), .logfields td:nth-child(1) { width: 30%; }
+.logfields th:nth-child(2), .logfields td:nth-child(2) { width: 70%; }
+
+/* Part B: the two phone-wide kill-switch screenshots side by side (monitoring.md wraps them in a
+   .shots div), as in Tasks 1 and 2; WeasyPrint ignores gap, hence the margin. */
+.shots { display: flex; align-items: flex-start; break-inside: avoid; }
+.shots figure { flex: 1; min-width: 0; margin: 0; }
+.shots figure + figure { margin-left: 10pt; }
+.shots img { width: 100%; }
+
+/* The AI log must fit on one page (course rules, page 4) without changing its text, which is taken
+   unchanged from docs/ai-log.md: smaller type and fixed column widths for its table. */
+#ai-log { font-size: 8.5pt; line-height: 1.25; }
+#ai-log table { font-size: 7.5pt; table-layout: fixed; }
+#ai-log th:nth-child(1), #ai-log td:nth-child(1) { width: 15%; }
+#ai-log th:nth-child(2), #ai-log td:nth-child(2) { width: 15%; }
+#ai-log th:nth-child(3), #ai-log td:nth-child(3) { width: 24%; }
+#ai-log th:nth-child(4), #ai-log td:nth-child(4) { width: 20%; }
+#ai-log th:nth-child(5), #ai-log td:nth-child(5) { width: 26%; }
