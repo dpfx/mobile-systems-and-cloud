@@ -22,7 +22,7 @@ COPY resources ./resources
 RUN npm run build
 
 # Composer from its official image [DK4], copied into the image below.
-FROM composer:2@sha256:7300b1d7254fa3d1db0d6b30f006f7898fc768f28db6720607cb66e59566032f AS composer
+FROM composer:2@sha256:e9b7acaf51666397cca0df2e570b7e1bf01a3bb8154737244025b6e215baaa0e AS composer
 
 # Stage 2: the image that runs. PHP 8.5 with Apache on Debian trixie [DK1].
 FROM php:8.5-apache-trixie@sha256:22d567865e54b930ac219143e9a83c469e602b487fa5e952153c5e69ced9231c
